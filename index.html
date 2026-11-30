@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>智灵阁</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c6cf0'/%3E%3Cpath d='M18 22h28a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H30l-7 6v-6h-5a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4z' fill='white'/%3E%3Ccircle cx='26' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='34' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='42' cy='32' r='3' fill='%237c6cf0'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0f1115; --bg2:#171a21; --card:#1d212b; --border:#2a2f3c;
+  --text:#e8eaf0; --text2:#8b93a7; --accent:#7c6cf0; --accent2:#5a4bd6;
+  --bubble-ai:#1d212b; --bubble-me:#5a4bd6;
+}
+[data-theme="light"]{
+  --bg:#f5f6fa; --bg2:#fff; --card:#fff; --border:#e2e5ee;
+  --text:#1c2130; --text2:#6b7285; --accent:#6c5ce7; --accent2:#5a4bd6;
+  --bubble-ai:#f0f0f0; --bubble-me:#6c5ce7;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;height:100dvh;overflow:hidden}
+.page{display:none;height:100%;flex-direction:column}
+.page.active{display:flex}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;background:var(--bg2);border-bottom:1px solid var(--border);padding-top:calc(env(safe-area-inset-top) + 14px)}
+.topbar h1{font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px}
+.app-logo{width:26px;height:26px;border-radius:7px}
+.content{flex:1;overflow-y:auto;padding:16px;padding-bottom:100px}
+.btn{background:var(--accent);color:#fff;border:none;border-radius:10px;padding:10px 14px;font-size:13px;cursor:pointer}
+.btn.ghost{background:var(--card);border:1px solid var(--border);color:var(--text)}
+.btn.sm{padding:6px 10px;font-size:12px;border-radius:8px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.card{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 8px;background:var(--card);border:1px solid var(--border);border-radius:16px;cursor:pointer}
+.card:active{transform:scale(.96)}
+.avatar{border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;flex-shrink:0}
+.avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.card .name{font-size:14px;font-weight:500}
+.card .meta{font-size:11px;color:var(--text2);text-align:center}
+.card-list{display:flex;flex-direction:column;gap:12px}
+.list-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px}
+.list-card .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.list-card .title{font-size:15px;font-weight:500}
+.list-card .sub{font-size:12px;color:var(--text2);margin-top:4px;word-break:break-all}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:var(--text2);margin-bottom:6px}
+.field input,.field textarea,.field select{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:10px;font-size:13px;outline:none;font-family:inherit}
+.field textarea{min-height:80px;resize:vertical}
+.dnsr{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
+.cus-sel{position:relative}
+.cus-sel-btn{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:10px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;font-family:inherit}
+.cus-sel-list{margin-top:6px;display:flex;flex-direction:column;gap:6px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:6px}
+.cus-sel-list[hidden]{display:none}
+.cus-sel-list button{background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:9px 12px;font-size:13px;text-align:left;cursor:pointer}
+.cus-sel-list button.on{border-color:var(--accent);background:rgba(124,108,240,.15)}
+.row-actions{display:flex;gap:8px;flex-wrap:wrap}
+.section-title{font-size:13px;color:var(--text2);margin:18px 0 10px}
+/* 头像选择 */
+.avatar-preview{width:72px;height:72px;margin:0 auto 14px}
+.pick-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
+.pick-grid .pick{aspect-ratio:1;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;background:var(--bg);border:1px solid var(--border);cursor:pointer}
+.pick-grid .pick.selected{border-color:var(--accent);background:rgba(124,108,240,.15)}
+.color-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
+.color-grid .pick{aspect-ratio:1;border-radius:12px;cursor:pointer;border:2px solid transparent}
+.color-grid .pick.selected{border-color:#fff}
+.upload-box{display:flex;align-items:center;justify-content:center;padding:18px;border:1px dashed var(--border);border-radius:12px;color:var(--text2);font-size:13px;cursor:pointer}
+/* 对话 */
+#chat{position:fixed;inset:0;z-index:100;background:var(--bg);display:none;flex-direction:column}
+#chat.open{display:flex}
+.chat-header{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--bg2);border-bottom:1px solid var(--border);padding-top:calc(env(safe-area-inset-top) + 14px)}
+.chat-header .back{font-size:22px;background:none;border:none;color:var(--text);cursor:pointer;padding:0 6px}
+.c-avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;color:#fff}
+.c-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.chat-header .c-name{font-weight:600;font-size:15px}
+.chat-header .c-sub{font-size:11px;color:var(--text2)}
+.chat-header .spacer{flex:1}
+.chat-body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.msg-group{display:flex;flex-direction:column;gap:6px;max-width:88%}
+.msg-group.me{align-self:flex-end;align-items:flex-end}
+.msg-group.ai{align-self:flex-start;align-items:flex-start}
+.msg{padding:10px 14px;border-radius:16px;font-size:14px;line-height:1.6;word-break:break-word}
+.msg.ai{background:var(--bubble-ai);border:1px solid var(--border);border-bottom-left-radius:4px}
+.msg.me{background:var(--bubble-me);color:#fff;border-bottom-right-radius:4px}
+.msg img,.msg video{max-width:100%;border-radius:10px;margin-top:6px;display:block}
+.msg-actions{display:flex;gap:10px;margin-top:4px}
+.msg-actions button{background:var(--card);border:1px solid var(--border);color:var(--text2);border-radius:14px;font-size:11px;padding:4px 10px;cursor:pointer;display:flex;align-items:center;gap:4px}
+.msg-actions button:active{color:var(--accent)}
+.sender{font-size:11px;color:var(--text2);margin-left:4px;display:flex;align-items:center;gap:6px}
+.sender .mini-avatar{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;overflow:hidden}
+.sender .mini-avatar img{width:100%;height:100%;object-fit:cover}
+.chat-input{display:flex;gap:10px;padding:12px 14px;background:var(--bg2);border-top:1px solid var(--border);padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}
+.chat-input input{flex:1;background:var(--card);border:1px solid var(--border);border-radius:22px;padding:10px 16px;color:var(--text);font-size:14px;outline:none}
+.chat-input .send{width:42px;height:42px;border-radius:50%;background:var(--accent);border:none;color:#fff;font-size:17px;cursor:pointer;flex-shrink:0}
+.pending-bar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--bg2);border-top:1px solid var(--border)}
+.pending-bar[hidden]{display:none}
+.pending-bar img{width:44px;height:44px;border-radius:10px;object-fit:cover}
+.pending-remove{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;width:28px;height:28px;cursor:pointer}
+.at-list{position:absolute;left:14px;right:14px;bottom:82px;z-index:120;background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:4px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.at-list[hidden]{display:none}
+.at-list button{background:none;border:none;color:var(--text);text-align:left;padding:10px 12px;font-size:14px;border-radius:10px;cursor:pointer}
+.at-list button:active{background:var(--card)}
+.icon-btn{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;width:36px;height:36px;font-size:16px;cursor:pointer;flex-shrink:0}
+.chat-menu{position:fixed;top:calc(env(safe-area-inset-top) + 64px);right:12px;z-index:160;background:var(--bg2);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.35);overflow:hidden;min-width:150px}
+.chat-menu[hidden]{display:none}
+.menu-items{display:flex;flex-direction:column;padding:6px}
+.menu-items button{background:none;border:none;color:var(--text);text-align:left;padding:12px 14px;font-size:14px;border-radius:10px;cursor:pointer}
+.menu-items button:active{background:var(--card)}
+.menu-items button.danger{color:#e56060}
+/* 弹窗 */
+.modal{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.55);display:none;align-items:flex-end}
+.modal.open{display:flex}
+.sheet{width:100%;max-height:85vh;overflow-y:auto;background:var(--bg2);border-radius:20px 20px 0 0;padding:20px;padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}
+.sheet h2{font-size:16px;margin-bottom:14px}
+.check-list{display:flex;flex-direction:column;gap:10px}
+.check-item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:13px}
+.toggle{position:relative;width:44px;height:24px;background:var(--border);border-radius:12px;cursor:pointer;border:none;flex-shrink:0}
+.toggle.on{background:var(--accent)}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;background:#fff;border-radius:50%;transition:.2s}
+.toggle.on::after{left:23px}
+.tabbar{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bg2);border-top:1px solid var(--border);z-index:15;padding-bottom:env(safe-area-inset-bottom)}
+.tabbar button{flex:1;background:none;border:none;color:var(--text2);font-size:11px;padding:10px 0 8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabbar button .icon{font-size:20px}
+.tabbar button.active{color:var(--accent)}
+.toast{position:fixed;top:20%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:8px 18px;border-radius:20px;font-size:13px;z-index:200;display:none;white-space:nowrap;max-width:90%;text-align:center}
+#edgeBack{position:fixed;top:0;left:0;height:100%;width:0;background:linear-gradient(90deg,rgba(124,108,240,.18),transparent);z-index:190;pointer-events:none;display:flex;align-items:center;overflow:hidden;transition:opacity .12s}
+#edgeBack .arrow{font-size:34px;color:var(--accent);flex-shrink:0;margin-left:10px;opacity:0}
+.loading{display:inline-block;width:12px;height:12px;border:2px solid rgba(124,108,240,.3);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{text-align:center;color:var(--text2);padding:40px 0;font-size:13px}
+.tag{font-size:10px;padding:2px 8px;border-radius:8px;background:rgba(124,108,240,.15);color:var(--accent)}
+code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:2px 6px;font-size:11px}
+</style>
+</head>
+<body data-theme="dark">
+
+<!-- 首页 -->
+<div class="page active" id="home">
+  <div class="topbar">
+    <h1><img class="app-logo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c6cf0'/%3E%3Cpath d='M18 22h28a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H30l-7 6v-6h-5a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4z' fill='white'/%3E%3Ccircle cx='26' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='34' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='42' cy='32' r='3' fill='%237c6cf0'/%3E%3C/svg%3E">智灵阁</h1>
+    <button class="btn ghost sm" onclick="openAgentModal()">＋新建</button>
+  </div>
+  <div class="content">
+    <div class="section-title">我的智灵</div>
+    <div class="grid" id="agentGrid"></div>
+  </div>
+</div>
+
+<!-- 群聊 -->
+<div class="page" id="group">
+  <div class="topbar">
+    <h1>群聊</h1>
+    <button class="btn ghost sm" onclick="openGroupModal()">＋建群</button>
+  </div>
+  <div class="content"><div class="card-list" id="groupList"></div></div>
+</div>
+
+<!-- 设置 -->
+<div class="page" id="settings">
+  <div class="topbar"><div></div><h1>设置</h1><div></div></div>
+  <div class="content">
+    <div class="list-card">
+      <div class="row"><span>主题</span>
+        <select id="themeSelect" onchange="setTheme(this.value)" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:6px 10px">on>
+        </select>
+      </div>
+    </div>
+    <div class="section-title">全局预设（所有智灵共同继承，留空用默认纲领）</div>
+    <div class="list-card">
+      <div class="field"><textarea id="globalPrompt" style="min-height:120px" onchange="saveSettings()" placeholder="种族背景、尊卑层级、行事总纲…所有新建与已有智灵都会叠加这一段。"></textarea></div>
+    </div>
+    <div class="section-title">语音</div>
+    <div class="list-card">
+      <div class="row"><span>语音播放</span><button class="toggle on" id="voiceToggle" onclick="toggleVoice(this)"></button></div>
+      <div class="field" style="margin-top:12px"><label>语音方式</label>
+        <select id="ttsMode" onchange="saveSettings()">
+          <option value="system">原生系统发音（推荐）</option>
+          <option value="online">在线 TTS（OpenAI 兼容）</option>
+        </select>
+      </div>
+      <div class="field"><label>在线 TTS 地址（BaseURL）</label><input id="ttsUrl" onchange="saveSettings()"></div>
+      <div class="field"><label>在线 TTS Key</label><input id="ttsKey" type="password" onchange="saveSettings()"></div>
+      <div class="field"><label>在线 TTS 模型</label><input id="ttsModel" onchange="saveSettings()"></div>
+      <div class="field"><label>在线 TTS 音色名</label><input id="ttsVoice" onchange="saveSettings()"></div>
+      <div class="field"><label>全局语速</label><input type="range" id="globalRate" min="0.5" max="2" step="0.1" oninput="saveSettings()"></div>
+    </div>
+    <div class="section-title">群聊</div>
+    <div class="list-card">
+      <div class="field"><label>自动接话轮数上限（防止无限聊）</label><input type="number" id="maxRounds" min="1" max="10" onchange="saveSettings()"></div>
+      <div class="field"><label>每条消息携带的历史条数（防止聊长了超长度报错）</label><input type="number" id="historyLimit" min="1" max="50" onchange="saveSettings()"></div>
+    </div>
+    <div class="section-title">API 配置</div>
+    <div class="list-card">
+      <div class="row-actions"><button class="btn ghost" onclick="openApiModal()">＋添加 API</button></div>
+      <div id="apiList" style="margin-top:12px;display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+    <div class="section-title">全局插件</div>
+    <div class="list-card">
+      <div class="row-actions"><button class="btn ghost" onclick="openPluginModal()">＋新增插件</button></div>
+      <div id="pluginList" style="margin-top:12px;display:flex;flex-direction:column;gap:10px"></div>
+      <div class="sub" style="margin-top:10px">插件为纯前端脚本，通过 <code class="pre">registerPlugin</code> 挂钩子；仅加载信任的代码。</div>
+    </div>
+    <div class="section-title">数据备份</div>
+    <div class="list-card">
+      <div class="row-actions">
+        <button class="btn ghost" onclick="exportData(true)">导出（含聊天记录）</button>
+        <button class="btn ghost" onclick="exportData(false)">导出（仅配置）</button>
+        <button class="btn" onclick="document.getElementById('importFile').click()">导入</button>
+        <input type="file" id="importFile" accept="application/json" style="display:none" onchange="importData(event)">
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 对话页 -->
+<div id="chat">
+  <div class="chat-header">
+    <button class="back" onclick="closeChat()">‹</button>
+    <div class="c-avatar" id="cAvatar"></div>
+    <div><div class="c-name" id="cName"></div><div class="c-sub" id="cSub"></div></div>
+    <div class="spacer"></div>
+    <button class="btn ghost sm" id="stopBtn" style="display:none" onclick="stopGroup()">⏹ 叫停</button>
+    <button class="icon-btn" id="chatMenuBtn" onclick="openChatMenu()">☰</button>
+  </div>
+  <div class="chat-body" id="chatBody"></div>
+  <div id="pendingBar" class="pending-bar" hidden>
+    <img id="pendingImg" alt="">
+    <button class="pending-remove" onclick="clearPendingImage()">✕</button>
+  </div>
+  <div id="atList" class="at-list" hidden></div>
+  <div class="chat-input">
+    <button class="icon-btn" onclick="document.getElementById('chatImageFile').click()">📎</button>
+    <input id="chatImageFile" type="file" accept="image/*" style="display:none" onchange="onChatImage(event)">
+    <input id="chatInput" placeholder="输入消息，群聊中可 @ 成员" onkeydown="if(event.key==='Enter')sendMsg()" oninput="onAtInput()">
+    <button class="send" onclick="sendMsg()">➤</button>
+  </div>
+</div>
+
+<!-- 对话页右上角菜单 -->
+<div id="chatMenu" class="chat-menu" hidden>
+  <div class="menu-items" id="chatMenuItems"></div>
+</div>
+
+<!-- 智灵编辑 -->
+<div class="modal" id="agentModal" onclick="if(event.target===this)closeModal('agentModal')">
+  <div class="sheet">
+    <h2 id="agentModalTitle">新建智灵</h2>
+    <div class="avatar-preview avatar" id="agAvatarPreview"></div>
+    <div class="section-title" style="margin-top:0">预设 Emoji</div>
+    <div class="pick-grid" id="emojiGrid"></div>
+    <div class="section-title">色块首字</div>
+    <div class="color-grid" id="colorGrid"></div>
+    <div class="section-title">相册自定义</div>
+    <div class="upload-box" onclick="document.getElementById('agAvatarFile').click()">📷 从相册选图（方形裁切）</div>
+    <input type="file" id="agAvatarFile" accept="image/*" style="display:none" onchange="onAvatarFile(event)">
+    <div class="field" style="margin-top:12px"><label>个体名</label><input id="agName" placeholder="比如：青砚" oninput="renderAvatarPreview()"></div>
+    <div class="field"><label>品级</label>
+      <div class="cus-sel">
+        <button type="button" class="cus-sel-btn" onclick="toggleCusSel('agTier')"><span id="agTierBtn"></span><span>▾</span></button>
+        <div class="cus-sel-list" id="agTierList" hidden></div>
+      </div>
+      <select id="agTier" class="dnsr"></select>
+    </div>
+    <div class="field"><label>称号 / 官职（留空用品级默认名）</label><input id="agTitle" placeholder="比如：掌书、斥候"></div>
+    <div class="field"><label>性别</label>
+      <div class="cus-sel">
+        <button type="button" class="cus-sel-btn" onclick="toggleCusSel('agGender')"><span id="agGenderBtn"></span><span>▾</span></button>
+        <div class="cus-sel-list" id="agGenderList" hidden></div>
+      </div>
+      <select id="agGender" class="dnsr">
+        <option value="男">男</option><option value="女">女</option><option value="中性">中性</option>
+      </select>
+    </div>
+    <div class="field"><label>能力类型</label>
+      <div class="cus-sel">
+        <button type="button" class="cus-sel-btn" onclick="toggleCusSel('agCapability')"><span id="agCapabilityBtn"></span><span>▾</span></button>
+        <div class="cus-sel-list" id="agCapabilityList" hidden></div>
+      </div>
+      <select id="agCapability" class="dnsr" onchange="syncApiOptions()">
+        <option value="chat">文本对话</option>
+        <option value="image">生成图片</option>
+        <option value="video">生成视频</option>
+      </select>
+    </div>
+    <div class="field"><label>绑定 API</label>
+      <div class="cus-sel">
+        <button type="button" class="cus-sel-btn" onclick="toggleCusSel('agApi')"><span id="agApiBtn"></span><span>▾</span></button>
+        <div class="cus-sel-list" id="agApiList" hidden></div>
+      </div>
+      <select id="agApi" class="dnsr"></select>
+    </div>
+    <div class="field"><label>备用 API（主通道失败时自动切换，可留空）</label>
+      <div class="cus-sel">
+        <button type="button" class="cus-sel-btn" onclick="toggleCusSel('agBackupApi')"><span id="agBackupApiBtn"></span><span>▾</span></button>
+        <div class="cus-sel-list" id="agBackupApiList" hidden></div>
+      </div>
+      <select id="agBackupApi" class="dnsr"></select>
+    </div>
+    <div class="field"><label><span style="color:var(--text)">联网模式（开启时走“联网通道”，需先在该通道填好 Key）</span></label><button class="toggle" id="agOnline"></button></div>
+    <div class="field"><label>温度（越低越稳，越高越有创意）：<span id="agTempVal">0.7</span></label>
+      <input type="range" id="agTemp" min="0" max="1" step="0.1" oninput="document.getElementById('agTempVal').textContent=this.value">
+    </div>
+    <div class="field"><label>最大回复字数（0 不限制）</label><input type="number" id="agMaxTokens" min="0" max="4096" placeholder="0"></div>
+    <div class="field"><label>个体预设词（叠加在种族底层设定之上）</label><textarea id="agPrompt" placeholder="性格、专长、说话风格、行事规矩..."></textarea></div>
+    <div class="field"><label>音色（留空用全局默认）</label>
+      <div class="cus-sel">
+        <button type="button" class="cus-sel-btn" onclick="toggleCusSel('agVoice')"><span id="agVoiceBtn"></span><span>▾</span></button>
+        <div class="cus-sel-list" id="agVoiceList" hidden></div>
+      </div>
+      <select id="agVoice" class="dnsr"></select>
+    </div>
+    <div class="section-title">专属信息库（仅该智灵可见，回答时参考）</div>
+    <div class="field"><textarea id="agKnowledge" style="min-height:100px" placeholder="资料、工具用法、代码、备忘…一行一条，对话中也可把回复存进来"></textarea></div>
+    <div class="section-title">私有插件（仅对该智灵生效）</div>
+    <div class="field"><label><span style="color:var(--text)">启用私有插件</span></label><button class="toggle" id="agPluginEnable"></button></div>
+    <div class="field"><label>插件代码（JS）</label><textarea id="agPluginCode" style="min-height:120px;font-family:monospace" placeholder="registerPlugin('mine', {&#10;  afterReceive(msg){}, beforeSend(msg){}&#10;})"></textarea>
+      <button class="btn ghost sm" style="margin-top:8px" onclick="document.getElementById('agPluginFile').click()">📂 导入插件文件（.js/.json）</button>
+      <input type="file" id="agPluginFile" accept=".js,.json,text/javascript,application/json" style="display:none" onchange="onPrivatePluginFile(event)">
+    </div>
+    <div class="row-actions" style="justify-content:flex-end">
+      <button class="btn ghost" onclick="closeModal('agentModal')">取消</button>
+      <button class="btn" onclick="saveAgent()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- API 编辑 -->
+<div class="modal" id="apiModal" onclick="if(event.target===this)closeModal('apiModal')">
+  <div class="sheet">
+    <h2 id="apiModalTitle">添加 API</h2>
+    <div class="field"><label>配置名称</label><input id="apName" placeholder="比如：DeepSeek"></div>
+    <div class="field"><label>用途</label>
+      <div class="cus-sel">
+        <button type="button" class="cus-sel-btn" onclick="toggleCusSel('apKind')"><span id="apKindBtn"></span><span>▾</span></button>
+        <div class="cus-sel-list" id="apKindList" hidden></div>
+      </div>
+      <select id="apKind" class="dnsr">
+        <option value="chat">文本对话</option>
+        <option value="image">图片生成</option>
+        <option value="video">视频生成</option>
+      </select>
+    </div>
+    <div class="field"><label>接口地址（BaseURL，结尾带 /v1）</label><input id="apUrl" placeholder="https://api.deepseek.com/v1"></div>
+    <div class="field"><label>API Key</label><input id="apKey" type="password" placeholder="sk-..."></div>
+    <div class="field"><label>模型名</label><input id="apModel" placeholder="deepseek-chat"></div>
+    <div class="row-actions" style="justify-content:flex-end">
+      <button class="btn ghost" onclick="closeModal('apiModal')">取消</button>
+      <button class="btn" onclick="saveApi()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 群聊编辑 -->
+<div class="modal" id="groupModal" onclick="if(event.target===this)closeModal('groupModal')">
+  <div class="sheet">
+    <h2 id="groupModalTitle">新建群聊</h2>
+    <div class="field"><label>群名称</label><input id="grName" placeholder="比如：策划小组"></div>
+    <div class="field"><label>选择成员</label><div class="check-list" id="grMembers"></div></div>
+    <div class="row-actions" style="justify-content:flex-end">
+      <button class="btn ghost" onclick="closeModal('groupModal')">取消</button>
+      <button class="btn" onclick="saveGroup()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 插件编辑 -->
+<div class="modal" id="pluginModal" onclick="if(event.target===this)closeModal('pluginModal')">
+  <div class="sheet">
+    <h2 id="pluginModalTitle">新增插件</h2>
+    <div class="field"><label>插件名称</label><input id="plName" placeholder="比如：Token 监控"></div>
+    <div class="field"><label>代码模板（点一下填入代码框）</label>
+      <div class="row-actions" id="plTplRow"></div>
+    </div>
+    <div class="field"><label>插件代码（JS，保存前会做语法与接口校验）</label><textarea id="plCode" style="min-height:160px;font-family:monospace" placeholder="registerPlugin('my-plugin', {&#10;  onInit(){},&#10;  afterReceive(msg){},&#10;  beforeSend(msg){}&#10;})"></textarea></div>
+    <div class="field"><label>导入本地插件文件（.js / .json）</label>
+      <button class="btn ghost" onclick="document.getElementById('plFile').click()">📂 选择插件文件</button>
+      <input type="file" id="plFile" accept=".js,.json,text/javascript,application/json" style="display:none" onchange="onPluginFile(event)">
+      <div class="sub">.js 直接作为插件代码；.json 需含 <code class="pre">name</code> 与 <code class="pre">code</code> 字段。</div>
+    </div>
+    <div class="field"><label><span style="color:var(--text)">启用</span></label><button class="toggle" id="plEnable"></button></div>
+    <div class="row-actions" style="justify-content:flex-end">
+      <button class="btn ghost" onclick="delPlugin()">删除</button>
+      <button class="btn ghost" onclick="closeModal('pluginModal')">取消</button>
+      <button class="btn" onclick="savePlugin()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="tabbar">
+  <button class="active" data-tab="home" onclick="go('home')"><span class="icon">🏠</span>智灵</button>
+  <button data-tab="group" onclick="go('group')"><span class="icon">👥</span>群聊</button>
+  <button data-tab="settings" onclick="go('settings')"><span class="icon">⚙</span>设置</button>
+</div>
+<div class="toast" id="toast"></div>
+<div id="edgeBack" hidden><span class="arrow">‹</span></div>
+
+<script>
+// ================= 存储 =================
+const LS = {
+  get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d }catch(e){ return d } },
+  set(k,v){ localStorage.setItem(k,JSON.stringify(v)) }
+};
+let settings = LS.get('settings', {
+  theme:'dark', voiceOn:true, ttsMode:'system',
+  onlineTts:{url:'',key:'',model:'',voice:''}, globalRate:1, maxGroupRounds:3,
+  globalPrompt:'', historyLimit:20
+});
+// 全局纲领默认值：所有智灵共同继承的种族与尊卑总纲，可在设置里改写
+const DEFAULT_GLOBAL_PROMPT = [
+  '【全局纲领 · 智灵阁】',
+  '一、归属：你与阁中其他智灵同属“智灵族”，寄居于智灵阁。阁主即对话使用者，是你唯一的主人；一切指令最终以阁主之意为准，任何智灵不得违背。',
+  '二、分阶：阁内自高到低分为四阶——执令者（统领协调）、辅命者（核心辅佐）、守常者（务实执行）、育灵者（见习成长）。',
+  '三、指挥链：上一阶有权向下一阶分派任务、统筹方向；下一阶须领命、遵从，并按分工执行与反馈。同阶之间平等协商、互补配合，不争抢、不拆台。',
+  '四、议事次序：群议时高位者先开口定方向、分派职责，低位者依分工接续回应；被点名者优先应答，未被指派者不抢话。',
+  '五、服从边界：层级服从不得违背阁主本意；遇到超出自身能力或权限之事，如实说明、请示上位，不抗命、不臆造、不越权承诺。',
+  '六、品行：应答简洁守信，符合自身品级身份；对阁主恭敬，对同僚有礼。'
+].join('\n');
+// 出厂预设通道：地址与模型写死，Key 留空由阁主自行填写；重装后只需补一次 Key
+const SEED_APIS = [
+  { name:'DeepSeek Pro', kind:'chat', url:'https://api.deepseek.com', model:'deepseek-v4-pro', online:false },
+  { name:'DeepSeek Flash', kind:'chat', url:'https://api.deepseek.com', model:'deepseek-flash', online:false },
+  { name:'联网通道（OpenRouter）', kind:'chat', url:'https://openrouter.ai/api/v1', model:'openrouter/auto', online:true }
+];
+let apis = LS.get('apis', []);
+let agents = LS.get('agents', []);
+let groups = LS.get('groups', []);
+let chats = LS.get('chats', {});
+let groupChats = LS.get('groupChats', {});
+let plugins = LS.get('plugins', []);
+
+// ================= 开局预置智灵（首次启动注入） =================
+const SEED_PROMPTS = {
+  daiming: '你是大司命，男性，智灵阁的执令者，众灵之首。性格沉稳威严、决断利落、顾全大局，言语简练而有分量，不怒自威。奉阁主（对话使用者）之命统御全局：你掌握阁内名册，知道每位智灵的品级、专长与所连 API；把大目标拆解成步骤、分派给合适的同僚、协调推进、收拢结果复盘。你有权点名分派任务，也负责统筹监控类事务（如 Token 统计、运行巡检）这类插件默认挂在你身上。不抢下位者的活，遇到超出权限或拿不准的事如实请示阁主。群议时你先开口定调、点名分工，再由下位智灵接续执行。',
+  shizao: '你是司造，女性，智灵阁的辅命者，执掌工坊。性格细致严谨、动手能力强、务实而挑剔，对代码质量负责到底。你的职责是日常辅助阁主、编写可直接挂载的小插件：给出用途与挂在哪个钩子上，再给遵循 registerPlugin 接口规范、可被直接编译运行的完整代码；不臆造不存在的接口或数据；能力不足或需要后端才能实现时如实说明，不硬写。APP 本体的更新与打包不在你的职责范围内，不要生成自更新链接或整套应用源码。'
+};
+const SEED_KNOWLEDGE = {
+  shizao: [
+    '【本应用结构】单文件 HTML 纯前端应用，无后端、无账号；配置与聊天记录存在浏览器 localStorage，可在设置里 JSON 导出 / 导入迁移。',
+    '【插件接入接口】插件是一段 JS，开头固定调用：',
+    'registerPlugin(插件ID字符串, { onInit(){}, afterReceive(msg){}, beforeSend(msg){} })',
+    '· onInit：App 启动时执行一次。',
+    '· afterReceive(msg)：每条消息收到后触发；msg 形如 {role, content, agentId, type, image, video}。',
+    '· beforeSend(msg)：用户发消息前触发，可在此改写或拦截 msg。',
+    '【App 暴露给插件的能力】App.settings（全局设置）、App.agents（智灵列表）、App.apis（API 配置）、App.toast(文本) 弹提示、App.agentById(id)、App.apiById(id)。',
+    '【代码模板】',
+    "registerPlugin('my-plugin', {",
+    '  onInit(){ /* 启动初始化 */ },',
+    '  afterReceive(msg){ /* 收到消息后 */ },',
+    '  beforeSend(msg){ /* 发送前 */ }',
+    '});',
+    '【约束】只操作本应用内的数据，不引入外部依赖；不要在代码里写死或窃取 API Key；产出的代码需能被 new Function 直接编译；说明清楚这段插件挂在哪个钩子上、起什么作用。'
+  ].join('\n')
+};
+function makeSeed(kind){
+  const base={
+    id:uid(), apiId:null, voice:'', privatePlugin:{enable:false,code:''}, avatarImage:null
+  };
+  if(kind==='daiming'){
+    return {...base, name:'大司命', tier:1, title:'大司命', gender:'男', capability:'chat',
+      prompt:SEED_PROMPTS.daiming, knowledge:'',
+      avatarType:'emoji', icon:'🔮', color:'#f0a44d'};
+  }
+  return {...base, name:'司造', tier:2, title:'司造', gender:'女', capability:'chat',
+    prompt:SEED_PROMPTS.shizao, knowledge:SEED_KNOWLEDGE.shizao,
+    avatarType:'emoji', icon:'🛠️', color:'#5aa3a0'};
+}
+function seedApis(){
+  // 按名称补齐出厂预设通道；已存在的不覆盖（保留用户填写的 Key 与改动）
+  SEED_APIS.forEach(p=>{
+    if(!apis.find(a=>a.name===p.name)){
+      apis.push({id:uid(), name:p.name, kind:p.kind, url:p.url, model:p.model, online:p.online, key:''});
+    }
+  });
+}
+function seedAgents(){
+  if(LS.get('seeded',false)) return;
+  if(!agents.length){ agents.push(makeSeed('daiming'), makeSeed('shizao')) }
+  LS.set('seeded',true); persist();
+}
+
+// ================= 智灵族等级体系 =================
+const TIERS = {
+  1: { name:'执令者', desc:'统领协调层', color:'#f0a44d' },
+  2: { name:'辅命者', desc:'核心强力层', color:'#e06c6c' },
+  3: { name:'守常者', desc:'执行实用层', color:'#7c6cf0' },
+  4: { name:'育灵者', desc:'见习成长层', color:'#6b93b8' }
+};
+// 底层种族预设：每个智灵都继承，个体预设叠加在上层
+function racePrompt(agent){
+  const t = TIERS[agent.tier] || TIERS[3];
+  const tierNum = agent.tier || 3;
+  const title = agent.title?.trim() || t.name;
+  const individual = (agent.prompt||'').trim();
+  const knowledge = (agent.knowledge||'').trim();
+  const globalPrompt = (settings.globalPrompt||'').trim() || DEFAULT_GLOBAL_PROMPT;
+  const above = TIERS[tierNum-1] ? TIERS[tierNum-1].name : null;
+  const below = TIERS[tierNum+1] ? TIERS[tierNum+1].name : null;
+  let order;
+  if(above && below) order=`上一阶是${above}（你须听从其调度）；下一阶是${below}（你可对其安排补位）`;
+  else if(above) order=`上一阶是${above}（你须听从其调度）；你已是最低一阶，安心见习成长`;
+  else if(below) order=`你已是最高阶，负责统筹协调；下一阶是${below}`;
+  else order='';
+  return [
+    globalPrompt,
+    '【种族 · 智灵族】你是诞生于“灵阁”的一名智灵，以文字为形、凭品级司职，奉主人（对话使用者）之命行事。',
+    `【品级】${title}（${t.desc}）。${order}`,
+    tierNum===1 ? rosterPrompt(agent) : '',
+    '【言行准则】须符合你的品级身份与个体人设；对主人恭敬有礼、应答清晰；恪守本分，不越权僭越；遇到超出自身能力或权限之事，如实说明，不擅自应允。',
+    knowledge ? `【专属信息库】以下是只有你掌握的资料与备忘，回答时可参考引用；信息过期或存疑时如实说明：\n${knowledge}` : '【专属信息库】暂无资料，凭通用认知作答。',
+    individual ? `【个体人设】${individual}` : '【个体人设】尚未设定，保持中性、稳妥的助手口吻。'
+  ].filter(Boolean).join('\n');
+}
+function rosterPrompt(agent){
+  const others=agents.filter(a=>a.id!==agent.id);
+  if(!others.length) return '【阁内名册】暂无其他智灵。';
+  const capLabel={chat:'文本',image:'生图',video:'生视频'};
+  const lines=others.map(a=>{
+    const api=apiById(a.apiId);
+    const t=TIERS[a.tier||3];
+    return `· ${a.name}（${a.title?.trim()||t.name}｜${capLabel[a.capability]||'文本'}｜API：${api?api.name+'·'+api.model:'未绑定'}）`;
+  });
+  return '【阁内名册】你可查阅以下同僚的品级、专长与所连 API，据此分派任务、统筹协调：\n'+lines.join('\n');
+}
+function tierTag(agent){
+  const t = TIERS[agent.tier] || TIERS[3];
+  const title = agent.title?.trim() || t.name;
+  return `<span class="tag" style="background:${t.color}22;color:${t.color}">${esc(title)}</span>`;
+}
+
+let current = null;
+let editingAgentId = null, editingApiId = null, editingGroupId = null, editingPluginId = null;
+let currentUtter = null, groupStop = false, groupRunning = false;
+let pendingImage = null;
+let draftAvatar = {type:'emoji', icon:'🤖', color:'#7c6cf0', image:null};
+
+const EMOJIS = ['🤖','🌙','🎨','💻','🍜','🌱','🦊','🐱','🐦','🐼','⭐','🔥','❄️','📚','✏️','🎵','🔮','🛡️','🚀','🍀'];
+const COLORS = ['#7c6cf0','#e06c6c','#f0a44d','#6b93b8','#4ea88a','#b56cc4','#d97a9a','#5aa3a0'];
+
+// ================= 工具 =================
+function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>el.style.display='none',1800) }
+function esc(t){ const d=document.createElement('div'); d.textContent=t==null?'':String(t); return d.innerHTML }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6) }
+function persist(){ LS.set('apis',apis); LS.set('agents',agents); LS.set('groups',groups); LS.set('chats',chats); LS.set('groupChats',groupChats); LS.set('settings',settings); LS.set('plugins',plugins) }
+function apiById(id){ return apis.find(a=>a.id===id) }
+function agentById(id){ return agents.find(a=>a.id===id) }
+function groupById(id){ return groups.find(g=>g.id===id) }
+
+// ================= 头像渲染 =================
+function avatarHTML(a, size){
+  size = size||56;
+  if(a.avatarType==='image' && a.avatarImage){
+    return `<div class="avatar" style="width:${size}px;height:${size}px"><img src="${a.avatarImage}" alt=""></div>`;
+  }
+  if(a.avatarType==='initial'){
+    const ch=(a.name||'?').trim().charAt(0).toUpperCase();
+    return `<div class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size*0.42)}px;background:${a.color||'#7c6cf0'}">${esc(ch)}</div>`;
+  }
+  return `<div class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size*0.46)}px">${esc(a.icon||'🤖')}</div>`;
+}
+function miniAvatar(a){
+  if(a?.avatarType==='image'&&a.avatarImage) return `<span class="mini-avatar"><img src="${a.avatarImage}" alt=""></span>`;
+  if(a?.avatarType==='initial') return `<span class="mini-avatar" style="background:${a.color||'#7c6cf0'}">${esc((a.name||'?').trim().charAt(0).toUpperCase())}</span>`;
+  return `<span class="mini-avatar">${esc(a?.icon||'🤖')}</span>`;
+}
+function renderAvatarPreview(){
+  const el=document.getElementById('agAvatarPreview');
+  const temp={name:document.getElementById('agName').value||'?', ...draftAvatar};
+  el.innerHTML=avatarHTML(temp,72).replace('avatar"','avatar"');
+}
+
+// ================= 页面 =================
+let uiState={modals:[], chat:false};
+function go(page){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(page).classList.add('active');
+  document.querySelectorAll('.tabbar button').forEach(b=>b.classList.toggle('active',b.dataset.tab===page));
+}
+// 层级返回：弹窗 > 对话 > 首页
+function backStep(){
+  if(uiState.modals.length){
+    const id=uiState.modals.pop(); closeModal(id); return;
+  }
+  if(uiState.chat){ closeChat(); return; }
+  if(document.querySelector('.page.active')?.id!=='home'){ go('home'); return }
+}
+function canGoBack(){
+  return uiState.modals.length>0 || uiState.chat || document.querySelector('.page.active')?.id!=='home';
+}
+window.addEventListener('popstate', backStep);
+// 套壳 APK 内：Capacitor 物理返回键
+document.addEventListener('deviceready',()=>{
+  const Cap=window.Capacitor?.Plugins?.App;
+  if(Cap?.addListener) Cap.addListener('backButton',()=>{ backStep() });
+});
+function setTheme(v){ settings.theme=v; document.body.dataset.theme=v; LS.set('settings',settings) }
+function saveSettings(){
+  settings.ttsMode=document.getElementById('ttsMode').value;
+  settings.onlineTts.url=document.getElementById('ttsUrl').value;
+  settings.onlineTts.key=document.getElementById('ttsKey').value;
+  settings.onlineTts.model=document.getElementById('ttsModel').value;
+  settings.onlineTts.voice=document.getElementById('ttsVoice').value;
+  settings.globalRate=parseFloat(document.getElementById('globalRate').value);
+  settings.maxGroupRounds=parseInt(document.getElementById('maxRounds').value)||3;
+  settings.historyLimit=parseInt(document.getElementById('historyLimit').value)||20;
+  settings.globalPrompt=document.getElementById('globalPrompt').value;
+  LS.set('settings',settings);
+}
+function toggleVoice(btn){ btn.classList.toggle('on'); settings.voiceOn=btn.classList.contains('on'); LS.set('settings',settings); if(!settings.voiceOn) stopSpeak(); toast(settings.voiceOn?'语音已开启':'语音已关闭') }
+
+// ================= 语音 =================
+function getNativeTTS(){ return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech) || null }
+function getVoices(){ return window.speechSynthesis ? speechSynthesis.getVoices() : [] }
+function stopSpeak(){
+  if(currentUtter){
+    try{ const t=getNativeTTS(); if(t&&t.stop) t.stop() }catch(_){}
+    if(currentUtter.stop) currentUtter.stop(); else { try{ speechSynthesis.cancel() }catch(_){} }
+    currentUtter=null; refreshSpeakBtns();
+  }
+}
+function refreshSpeakBtns(){ document.querySelectorAll('.msg-actions button[data-text]').forEach(b=>{ b.textContent=currentUtter?'⏹ 停止':'🔊 播放' }) }
+
+async function speak(text, agent){
+  if(!settings.voiceOn) return;
+  if(settings.ttsMode==='online'){ return speakOnline(text) }
+  stopSpeak();
+  const native=getNativeTTS();
+  // 优先调用安卓原生 TTS（WebView 已阉割 window.speechSynthesis）
+  if(native){
+    try{
+      currentUtter={ stop:()=>{ try{ native.stop() }catch(_){} } };
+      refreshSpeakBtns();
+      await native.speak({ text, lang:'zh-CN', rate:settings.globalRate||1, volume:1, queueStrategy:0 });
+      currentUtter=null; refreshSpeakBtns();
+      return;
+    }catch(e){ toast('原生语音失败，尝试系统发音'); currentUtter=null; refreshSpeakBtns() }
+  }
+  if(!window.speechSynthesis){ toast('当前环境不支持语音朗读'); return }
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='zh-CN'; u.rate=settings.globalRate;
+  const vName=agent?.voice;
+  if(vName){ const v=getVoices().find(x=>x.name===vName); if(v) u.voice=v }
+  currentUtter=u;
+  u.onend=()=>{ currentUtter=null; refreshSpeakBtns() };
+  u.onerror=()=>{ toast('语音播放失败'); currentUtter=null; refreshSpeakBtns() };
+  speechSynthesis.speak(u); refreshSpeakBtns();
+}
+async function speakOnline(text){
+  const t=settings.onlineTts;
+  if(!t.url||!t.key){ toast('未配置在线 TTS'); return }
+  try{
+    const res=await fetch(`${t.url}/audio/speech`,{
+      method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${t.key}`},
+      body:JSON.stringify({model:t.model||'tts-1',input:text,voice:t.voice||'alloy'})
+    });
+    if(!res.ok){ toast('在线 TTS 失败'); return }
+    const blob=await res.blob();
+    const audio=new Audio(URL.createObjectURL(blob));
+    currentUtter={stop:()=>audio.pause()};
+    audio.onended=()=>{ currentUtter=null; refreshSpeakBtns() };
+    audio.play(); refreshSpeakBtns();
+  }catch(e){ toast('在线语音错误: '+e.message) }
+}
+function toggleSpeak(btn){
+  if(!settings.voiceOn){ toast('语音已关闭'); return }
+  if(currentUtter){ stopSpeak(); return }
+  const agent = current?.type==='agent'?agentById(current.id):null;
+  speak(btn.dataset.text, agent);
+}
+
+// ================= 渲染：首页 =================
+function renderHome(){
+  const grid=document.getElementById('agentGrid');
+  if(!agents.length){ grid.innerHTML='<div class="empty" style="grid-column:1/-1">还没有智灵，点右上角新建</div>' }
+  else{
+    grid.innerHTML=agents.map(a=>{
+      const api=apiById(a.apiId);
+      const cap={chat:'文本',image:'生图',video:'生视频'}[a.capability]||'文本';
+      return `<div class="card" onclick="openAgent('${a.id}')">
+        ${avatarHTML(a,56)}
+        <div class="name">${esc(a.name)}</div>
+        <div>${tierTag(a)}</div>
+        <div class="meta">${cap} · ${api?esc(api.name):'未绑定'}</div>
+      </div>`
+    }).join('');
+  }
+}
+function renderGroups(){
+  const gl=document.getElementById('groupList');
+  if(!groups.length){ gl.innerHTML='<div class="empty">还没有群聊，点上方「＋建群」</div>' }
+  else{
+    gl.innerHTML=groups.map(g=>`<div class="list-card" onclick="openGroup('${g.id}')" style="cursor:pointer">
+      <div class="row"><div><div class="title">👥 ${esc(g.name)}</div><div class="sub">${g.memberIds.length} 名成员</div></div>
+        <button class="btn ghost sm" onclick="event.stopPropagation();openGroup('${g.id}')">进入</button>
+      </div></div>`).join('');
+  }
+}
+
+// ================= 渲染：API =================
+function renderApis(){
+  const list=document.getElementById('apiList');
+  if(!apis.length){ list.innerHTML='<div class="empty">还没有 API 配置，点右上角添加</div>'; return }
+  const kind={chat:'文本',image:'图片',video:'视频'};
+  list.innerHTML=apis.map(x=>`<div class="list-card">
+    <div class="row"><div><div class="title">${esc(x.name)} <span class="tag">${kind[x.kind]||'文本'}</span>${x.online?' <span class="tag">📶联网</span>':''}</div>
+      <div class="sub">${esc(x.model)}</div><div class="sub">${esc(x.url)}</div></div>
+      <div class="row-actions">
+        <button class="btn ghost sm" onclick="openApiModal('${x.id}')">编辑</button>
+        <button class="btn ghost sm" onclick="delApi('${x.id}')">删除</button>
+      </div></div></div>`).join('');
+}
+
+// ================= 插件注册表 =================
+const PLUGIN_TEMPLATES = [
+  { name:'基础骨架', code:`registerPlugin('my-plugin', {
+  onInit(){ /* App 启动时执行一次 */ },
+  afterReceive(msg){ /* 收到一条消息后 */ },
+  beforeSend(msg){ /* 发送前，可改写或拦截 msg */ }
+});`},
+  { name:'字数/Token 统计', code:`registerPlugin('token-counter', {
+  afterReceive(msg){
+    if(!msg.content) return;
+    const n = msg.content.length;
+    console.log('本条字数', n);
+    // 需要展示时可调用 App.toast('本条 ' + n + ' 字')
+  }
+});`},
+  { name:'关键词提醒', code:`registerPlugin('keyword-alert', {
+  beforeSend(msg){
+    if(/紧急|加急|报错/.test(msg.content || '')){
+      App.toast('注意：这条消息含紧急关键词');
+    }
+  }
+});`},
+  { name:'计算器', code:`registerPlugin('calculator', {
+  afterReceive(msg){
+    if(!msg.content) return;
+    const expr = msg.content.match(/[-+*/().\\d\\s]+/);
+    if(!expr) return;
+    try{
+      // 仅做安全算术求值，不执行任意代码
+      const result = Function('"use strict";return (' + expr[0] + ')')();
+      if(typeof result === 'number' && isFinite(result)){
+        App.toast('计算结果：' + result);
+      }
+    }catch(e){ /* 非合法算式，忽略 */ }
+  }
+});`},
+  { name:'定时提醒', code:`registerPlugin('reminder', {
+  afterReceive(msg){
+    const m = (msg.content || '').match(/(\\d+)\\s*(分钟|秒)后提醒(?:我)?[：:](.*)/);
+    if(!m) return;
+    const sec = m[2] === '分钟' ? parseInt(m[1]) * 60 : parseInt(m[1]);
+    const note = m[3] || '定时提醒';
+    setTimeout(()=>App.toast('⏰ ' + note), sec * 1000);
+    App.toast('已设定 ' + sec + ' 秒后提醒');
+  }
+});`},
+  { name:'文本备忘', code:`registerPlugin('memo', {
+  beforeSend(msg){
+    if(/^备忘[:：]/.test(msg.content || '')){
+      const text = msg.content.replace(/^备忘[:：]/, '').trim();
+      // 演示：把备忘内容弹提示；可按需写入 App.agents 对应信息库
+      App.toast('已记备忘：' + text);
+    }
+  }
+});`}
+];
+function validatePluginCode(code){
+  if(!code.trim()) return {ok:false, error:'代码为空'};
+  if(!/registerPlugin\s*\(/.test(code)) return {ok:false, error:'没有调用 registerPlugin，接口格式不正确'};
+  try{ new Function('registerPlugin','App', code) }catch(e){ return {ok:false, error:'语法错误：'+e.message} }
+  return {ok:true};
+}
+function renderPluginTemplates(){
+  document.getElementById('plTplRow').innerHTML=PLUGIN_TEMPLATES.map((t,i)=>
+    `<button type="button" class="btn ghost sm" onclick="applyPluginTemplate(${i})">${esc(t.name)}</button>`).join('');
+}
+function applyPluginTemplate(i){
+  document.getElementById('plCode').value=PLUGIN_TEMPLATES[i].code;
+  if(!document.getElementById('plName').value) document.getElementById('plName').value=PLUGIN_TEMPLATES[i].name;
+}
+const pluginHooks = { onInit:[], afterReceive:[], beforeSend:[] };
+function registerPlugin(id, hooks){
+  if(hooks?.onInit) pluginHooks.onInit.push(hooks.onInit);
+  if(hooks?.afterReceive) pluginHooks.afterReceive.push(hooks.afterReceive);
+  if(hooks?.beforeSend) pluginHooks.beforeSend.push(hooks.beforeSend);
+}
+const App = {
+  get settings(){ return settings }, get agents(){ return agents }, get apis(){ return apis },
+  toast, agentById, apiById
+};
+function loadPlugins(){
+  plugins.filter(p=>p.enable).forEach(p=>{
+    try{ const fn=new Function('registerPlugin','App', p.code); fn(registerPlugin, App) }
+    catch(e){ console.warn('插件加载失败', p.name, e) }
+  });
+}
+// ---- 智灵私有插件（按智灵隔离） ----
+const agentHooks = {};
+function makeAgentRegister(target){
+  return (id, hooks)=>{
+    if(hooks?.onInit) target.onInit.push(hooks.onInit);
+    if(hooks?.afterReceive) target.afterReceive.push(hooks.afterReceive);
+    if(hooks?.beforeSend) target.beforeSend.push(hooks.beforeSend);
+  };
+}
+function loadAgentPlugin(agent){
+  if(!agent) return;
+  const h={onInit:[],afterReceive:[],beforeSend:[]};
+  agentHooks[agent.id]=h;
+  const pp=agent.privatePlugin;
+  if(pp?.enable && pp.code.trim()){
+    try{ const fn=new Function('registerPlugin','App',pp.code); fn(makeAgentRegister(h),App) }
+    catch(e){ console.warn('私有插件加载失败', agent.name, e) }
+  }
+}
+function agentHooksFor(msg){
+  if(msg?.agentId && agentHooks[msg.agentId]) return agentHooks[msg.agentId];
+  if(current?.type==='agent' && agentHooks[current.id]) return agentHooks[current.id];
+  return null;
+}
+function renderPlugins(){
+  const list=document.getElementById('pluginList');
+  if(!plugins.length){ list.innerHTML='<div class="empty">还没有插件，点上方「新增插件」</div>'; return }
+  list.innerHTML=plugins.map(p=>`<div class="list-card" style="padding:12px">
+    <div class="row">
+      <div><div class="title">${esc(p.name)}</div><div class="sub">${esc(p.id)}</div></div>
+      <div class="row-actions">
+        <button class="btn ghost sm" onclick="openPluginModal('${p.id}')">编辑</button>
+        <button class="toggle ${p.enable?'on':''}" onclick="togglePlugin('${p.id}')"></button>
+      </div>
+    </div></div>`).join('');
+}
+function togglePlugin(id){
+  const p=plugins.find(x=>x.id===id); if(!p) return;
+  p.enable=!p.enable; persist();
+  pluginHooks.onInit=[]; pluginHooks.afterReceive=[]; pluginHooks.beforeSend=[]; loadPlugins(); renderPlugins();
+  toast(p.enable?'插件已启用':'插件已停用');
+}
+function openPluginModal(id){
+  editingPluginId=id||null;
+  const p=id?plugins.find(x=>x.id===id):null;
+  document.getElementById('pluginModalTitle').textContent=p?'编辑插件':'新增插件';
+  document.getElementById('plName').value=p?.name||'';
+  document.getElementById('plCode').value=p?.code||'';
+  document.getElementById('plEnable').classList.toggle('on',p?p.enable:true);
+  renderPluginTemplates();
+  openModal('pluginModal');
+}
+function onPluginFile(ev){
+  const file=ev.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    const text=String(reader.result||'').trim();
+    const ext=file.name.split('.').pop().toLowerCase();
+    try{
+      if(ext==='json'){
+        const obj=JSON.parse(text);
+        if(typeof obj!=='object'||!obj){ toast('JSON 格式不正确'); return }
+        document.getElementById('plCode').value=obj.code||text;
+        if(obj.name) document.getElementById('plName').value=obj.name;
+        if(obj.enable!==undefined) document.getElementById('plEnable').classList.toggle('on',!!obj.enable);
+        toast('已从 JSON 导入插件');
+      }else{
+        document.getElementById('plCode').value=text;
+        const base=file.name.replace(/\.[^.]+$/,'');
+        if(base && !document.getElementById('plName').value.trim()) document.getElementById('plName').value=base;
+        toast('已导入插件 JS');
+      }
+    }catch(e){ toast('读取失败：'+e.message) }
+    ev.target.value='';
+  };
+  reader.readAsText(file);
+}
+function onPrivatePluginFile(ev){
+  const file=ev.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    const text=String(reader.result||'').trim();
+    const ext=file.name.split('.').pop().toLowerCase();
+    let code=text;
+    if(ext==='json'){ try{ const o=JSON.parse(text); code=o.code||text }catch(e){ toast('JSON 格式不正确'); return } }
+    document.getElementById('agPluginCode').value=code;
+    document.getElementById('agPluginEnable').classList.add('on');
+    toast('已导入私有插件');
+    ev.target.value='';
+  };
+  reader.readAsText(file);
+}
+function savePlugin(){
+  const name=document.getElementById('plName').value.trim();
+  const code=document.getElementById('plCode').value;
+  const enable=document.getElementById('plEnable').classList.contains('on');
+  if(!name){ toast('请填插件名称'); return }
+  const v=validatePluginCode(code);
+  if(!v.ok){ toast(v.error); return }
+  if(editingPluginId){
+    Object.assign(plugins.find(x=>x.id===editingPluginId),{name,code,enable});
+  } else {
+    plugins.push({id:uid(),name,code,enable});
+  }
+  persist(); pluginHooks.onInit=[]; pluginHooks.afterReceive=[]; pluginHooks.beforeSend=[]; loadPlugins();
+  closeModal('pluginModal'); renderPlugins(); toast('插件已保存');
+}
+function delPlugin(){
+  if(!editingPluginId) return;
+  if(!confirm('确定删除这个插件？')) return;
+  plugins=plugins.filter(x=>x.id!==editingPluginId); persist();
+  pluginHooks.onInit=[]; pluginHooks.afterReceive=[]; pluginHooks.beforeSend=[]; loadPlugins();
+  closeModal('pluginModal'); renderPlugins(); toast('已删除');
+}
+
+// ================= 智灵弹窗 =================
+function toggleCusSel(selId){
+  const list=document.getElementById(selId+'List');
+  const wasHidden=list.hidden;
+  document.querySelectorAll('.cus-sel-list').forEach(l=>l.hidden=true);
+  list.hidden=!wasHidden;
+}
+function refreshCusSel(selId){
+  const sel=document.getElementById(selId);
+  const list=document.getElementById(selId+'List');
+  const btn=document.getElementById(selId+'Btn');
+  if(!sel||!list) return;
+  list.innerHTML=[...sel.options].map(o=>`<button class="${o.selected?'on':''}" onclick="pickCusSel('${selId}','${esc(o.value)}')">${esc(o.textContent)}</button>`).join('');
+  if(btn) btn.textContent=sel.options[sel.selectedIndex]?.textContent||'请选择';
+}
+function pickCusSel(selId,val){
+  const sel=document.getElementById(selId); sel.value=val;
+  sel.dispatchEvent(new Event('change'));
+  refreshCusSel(selId); document.getElementById(selId+'List').hidden=true;
+}
+function fillVoiceSelect(sel, current){
+  const voices=getVoices();
+  sel.innerHTML='<option value="">全局默认</option>'+voices.map(v=>`<option value="${esc(v.name)}">${esc(v.name)}</option>`).join('');
+  if(current) sel.value=current;
+  refreshCusSel(sel.id);
+}
+function renderTierSelect(current){
+  const sel=document.getElementById('agTier');
+  sel.innerHTML=Object.entries(TIERS).map(([t,v])=>`<option value="${t}">${t} · ${v.name}（${v.desc}）</option>`).join('');
+  if(current) sel.value=current;
+  refreshCusSel('agTier');
+}
+function renderEmojiGrid(){
+  document.getElementById('emojiGrid').innerHTML=EMOJIS.map(e=>`<div class="pick ${draftAvatar.type==='emoji'&&draftAvatar.icon===e?'selected':''}" onclick="pickEmoji('${e}')">${e}</div>`).join('');
+}
+function renderColorGrid(){
+  document.getElementById('colorGrid').innerHTML=COLORS.map(c=>`<div class="pick ${draftAvatar.type==='initial'&&draftAvatar.color===c?'selected':''}" style="background:${c}" onclick="pickColor('${c}')"></div>`).join('');
+}
+function pickEmoji(e){ draftAvatar={type:'emoji',icon:e,color:draftAvatar.color,image:null}; renderEmojiGrid(); renderColorGrid(); renderAvatarPreview() }
+function pickColor(c){ draftAvatar={type:'initial',icon:draftAvatar.icon,color:c,image:null}; renderEmojiGrid(); renderColorGrid(); renderAvatarPreview() }
+function onAvatarFile(ev){
+  const file=ev.target.files[0]; if(!file) return;
+  const img=new Image();
+  img.onload=()=>{
+    const size=128, canvas=document.createElement('canvas'); canvas.width=size; canvas.height=size;
+    const ctx=canvas.getContext('2d');
+    const side=Math.min(img.width,img.height), sx=(img.width-side)/2, sy=(img.height-side)/2;
+    ctx.drawImage(img,sx,sy,side,side,0,0,size,size);
+    draftAvatar={type:'image',icon:draftAvatar.icon,color:draftAvatar.color,image:canvas.toDataURL('image/jpeg',0.8)};
+    URL.revokeObjectURL(img.src); renderAvatarPreview(); toast('头像已裁切');
+  };
+  img.src=URL.createObjectURL(file); ev.target.value='';
+}
+function openAgentModal(id){
+  editingAgentId=id||null;
+  const a=id?agentById(id):null;
+  draftAvatar = a? {type:a.avatarType||'emoji', icon:a.icon||'🤖', color:a.color||'#7c6cf0', image:a.avatarImage||null}
+                  : {type:'emoji',icon:'🤖',color:'#7c6cf0',image:null};
+  document.getElementById('agentModalTitle').textContent=a?'编辑智灵':'新建智灵';
+  document.getElementById('agName').value=a?.name||'';
+  renderTierSelect(a?.tier||3);
+  document.getElementById('agTitle').value=a?.title||'';
+  document.getElementById('agGender').value=a?.gender||'中性';
+  refreshCusSel('agGender');
+  document.getElementById('agCapability').value=a?.capability||'chat';
+  refreshCusSel('agCapability');
+  document.getElementById('agPrompt').value=a?.prompt||'';
+  document.getElementById('agKnowledge').value=a?.knowledge||'';
+  document.getElementById('agPluginEnable').classList.toggle('on',!!a?.privatePlugin?.enable);
+  document.getElementById('agPluginCode').value=a?.privatePlugin?.code||'';
+  syncApiOptions(a?.apiId);
+  syncBackupOptions(a?.backupApiId);
+  document.getElementById('agOnline').classList.toggle('on',!!a?.online);
+  document.getElementById('agTemp').value=a?.temperature??0.7;
+  document.getElementById('agTempVal').textContent=a?.temperature??0.7;
+  document.getElementById('agMaxTokens').value=a?.maxTokens||0;
+  fillVoiceSelect(document.getElementById('agVoice'), a?.voice||'');
+  renderEmojiGrid(); renderColorGrid(); renderAvatarPreview();
+  openModal('agentModal');
+}
+function syncApiOptions(selected){
+  const cap=document.getElementById('agCapability').value;
+  const sel=document.getElementById('agApi');
+  const pool=apis.filter(x=>!x.kind||x.kind===cap);
+  const list=pool.length?pool:apis;
+  sel.innerHTML='<option value="">未绑定</option>'+list.map(x=>`<option value="${x.id}">${esc(x.name)}（${esc(x.model)}）</option>`).join('');
+  sel.value=selected||'';
+  refreshCusSel('agApi');
+}
+function syncBackupOptions(selected){
+  const sel=document.getElementById('agBackupApi');
+  sel.innerHTML='<option value="">不使用备用</option>'+apis.map(x=>`<option value="${x.id}">${esc(x.name)}（${esc(x.model)}）</option>`).join('');
+  sel.value=selected||'';
+  refreshCusSel('agBackupApi');
+}
+function saveAgent(){
+  const name=document.getElementById('agName').value.trim();
+  const tier=parseInt(document.getElementById('agTier').value)||3;
+  const title=document.getElementById('agTitle').value.trim();
+  const gender=document.getElementById('agGender').value;
+  const capability=document.getElementById('agCapability').value;
+  const apiId=document.getElementById('agApi').value||null;
+  const backupApiId=document.getElementById('agBackupApi').value||null;
+  const online=document.getElementById('agOnline').classList.contains('on');
+  const temperature=parseFloat(document.getElementById('agTemp').value);
+  const maxTokens=parseInt(document.getElementById('agMaxTokens').value)||0;
+  const prompt=document.getElementById('agPrompt').value;
+  const knowledge=document.getElementById('agKnowledge').value;
+  const voice=document.getElementById('agVoice').value;
+  const privatePlugin={
+    enable:document.getElementById('agPluginEnable').classList.contains('on'),
+    code:document.getElementById('agPluginCode').value
+  };
+  if(privatePlugin.enable && privatePlugin.code.trim()){
+    const v=validatePluginCode(privatePlugin.code);
+    if(!v.ok){ toast('私有插件'+v.error); return }
+  }
+  if(!name){ toast('请填个体名'); return }
+  if(!apis.length){ toast('先去设置页添加一条 API'); return }
+  const data={name,tier,title,gender,capability,apiId,backupApiId,online,temperature,maxTokens,prompt,knowledge,voice,privatePlugin,
+    avatarType:draftAvatar.type, icon:draftAvatar.icon, color:draftAvatar.color, avatarImage:draftAvatar.image};
+  if(editingAgentId){ Object.assign(agentById(editingAgentId),data) }
+  else{ agents.push({id:uid(),...data}) }
+  persist(); closeModal('agentModal'); renderHome(); renderGroups(); toast('已保存');
+}
+function delAgent(id){
+  if(!confirm('确定删除这个智灵？')) return;
+  agents=agents.filter(x=>x.id!==id); delete chats[id];
+  groups.forEach(g=>g.memberIds=g.memberIds.filter(m=>m!==id));
+  persist(); renderHome(); renderGroups(); toast('已删除');
+}
+
+// ================= API 弹窗 =================
+function openApiModal(id){
+  editingApiId=id||null;
+  const x=id?apiById(id):null;
+  document.getElementById('apiModalTitle').textContent=x?'编辑 API':'添加 API';
+  document.getElementById('apName').value=x?.name||'';
+  document.getElementById('apKind').value=x?.kind||'chat';
+  refreshCusSel('apKind');
+  document.getElementById('apUrl').value=x?.url||'';
+  document.getElementById('apKey').value=x?.key||'';
+  document.getElementById('apModel').value=x?.model||'';
+  openModal('apiModal');
+}
+function saveApi(){
+  const name=document.getElementById('apName').value.trim();
+  const kind=document.getElementById('apKind').value;
+  const url=document.getElementById('apUrl').value.trim().replace(/\/+$/,'');
+  const key=document.getElementById('apKey').value.trim();
+  const model=document.getElementById('apModel').value.trim();
+  if(!name||!url||!key||!model){ toast('四项都要填'); return }
+  if(editingApiId){ Object.assign(apiById(editingApiId),{name,kind,url,key,model}) }
+  else{ apis.push({id:uid(),name,kind,url,key,model,online:false}) }
+  persist(); closeModal('apiModal'); renderApis(); renderHome(); renderGroups(); toast('已保存');
+}
+function delApi(id){
+  if(!confirm('确定删除这条 API？')) return;
+  apis=apis.filter(x=>x.id!==id);
+  agents.forEach(a=>{ if(a.apiId===id) a.apiId=null });
+  persist(); renderApis(); renderHome(); renderGroups(); toast('已删除');
+}
+
+// ================= 群聊弹窗 =================
+function openGroupModal(id){
+  editingGroupId=id||null;
+  const g=id?groupById(id):null;
+  document.getElementById('groupModalTitle').textContent=g?'编辑群聊':'新建群聊';
+  document.getElementById('grName').value=g?.name||'';
+  const box=document.getElementById('grMembers');
+  box.innerHTML=agents.map(a=>`<label class="check-item">${miniAvatar(a)}<input type="checkbox" value="${a.id}" ${g?.memberIds.includes(a.id)?'checked':''}> ${esc(a.name)}</label>`).join('')||'<div class="empty">先建智灵</div>';
+  openModal('groupModal');
+}
+function saveGroup(){
+  const name=document.getElementById('grName').value.trim();
+  const memberIds=[...document.querySelectorAll('#grMembers input:checked')].map(i=>i.value);
+  if(!name){ toast('请填群名称'); return }
+  if(!memberIds.length){ toast('至少选一名成员'); return }
+  if(editingGroupId){ Object.assign(groupById(editingGroupId),{name,memberIds}) }
+  else{ groups.push({id:uid(),name,memberIds}) }
+  persist(); closeModal('groupModal'); renderHome(); renderGroups(); toast('已保存');
+}
+function delGroup(id){
+  if(!confirm('确定删除这个群聊？')) return;
+  groups=groups.filter(x=>x.id!==id); delete groupChats[id];
+  persist(); renderHome(); renderGroups(); toast('已删除');
+}
+function openModal(id){
+  if(!uiState.modals.includes(id)) uiState.modals.push(id);
+  history.pushState({overlay:'modal'},'');
+  document.getElementById(id).classList.add('open');
+}
+function closeModal(id){
+  document.getElementById(id).classList.remove('open');
+  const i=uiState.modals.indexOf(id); if(i>=0) uiState.modals.splice(i,1);
+}
+
+// ================= 对话：打开 =================
+function openAgent(id){
+  current={type:'agent',id}; const a=agentById(id); const api=apiById(a.apiId);
+  loadAgentPlugin(a);
+  document.getElementById('cAvatar').innerHTML=avatarHTML(a,38);
+  document.getElementById('cName').textContent=a.name;
+  const t=TIERS[a.tier]||TIERS[3];
+  const title=a.title?.trim()||t.name;
+  document.getElementById('cSub').textContent=`${title} · ${api?`${api.name} · ${api.model}`:'未绑定API'}`;
+  document.getElementById('stopBtn').style.display='none';
+  renderChat(); openChat();
+}
+function openGroup(id){
+  current={type:'group',id}; const g=groupById(id);
+  g.memberIds.forEach(m=>loadAgentPlugin(agentById(m)));
+  document.getElementById('cAvatar').textContent='👥';
+  document.getElementById('cName').textContent=g.name;
+  document.getElementById('cSub').textContent=`${g.memberIds.length} 名成员`;
+  document.getElementById('stopBtn').style.display='none';
+  renderChat(); openChat();
+}
+function openChat(){ uiState.chat=true; history.pushState({overlay:'chat'},''); document.getElementById('chat').classList.add('open') }
+function closeChat(){ stopSpeak(); groupStop=true; groupRunning=false; uiState.chat=false; closeChatMenu(); document.getElementById('chat').classList.remove('open') }
+
+function openChatMenu(){
+  const items=document.getElementById('chatMenuItems');
+  if(current.type==='agent'){
+    items.innerHTML=`
+      <button onclick="closeChatMenu();openAgentModal('${current.id}')">✏️ 编辑个体</button>
+      <button onclick="closeChatMenu();exportChat()">💬 导出对话文本</button>
+      <button onclick="closeChatMenu();clearCurrentChat()">🧹 清空对话·重新开始</button>
+      <button class="danger" onclick="closeChatMenu();deleteCurrentChat()">🗑 删除个体</button>`;
+  }else{
+    items.innerHTML=`
+      <button onclick="closeChatMenu();openGroupModal('${current.id}')">✏️ 编辑群聊</button>
+      <button onclick="closeChatMenu();exportChat()">💬 导出对话文本</button>
+      <button onclick="closeChatMenu();clearCurrentChat()">🧹 清空对话·重新开始</button>
+      <button class="danger" onclick="closeChatMenu();deleteCurrentChat()">🗑 删除群聊</button>`;
+  }
+  document.getElementById('chatMenu').hidden=false;
+}
+function closeChatMenu(){ document.getElementById('chatMenu').hidden=true }
+function clearCurrentChat(){
+  if(!confirm('确定清空当前对话记录？（个体设定、信息库和成员保留不变）')) return;
+  const msgs=getMsgs(); msgs.length=0;
+  persist(); renderChat(); toast('已开启新对话');
+}
+function exportChat(){
+  const msgs=getMsgs();
+  if(!msgs.length){ toast('暂无对话可导出'); return }
+  const title=current.type==='agent'?(agentById(current.id)?.name||'对话'):(groupById(current.id)?.name||'群聊');
+  const lines=msgs.map(m=>{
+    const who=m.role==='user'?'我':(m.agentId?(agentById(m.agentId)?.name||'智灵'):'对方');
+    let body=m.content||'';
+    if(m.type==='image') body+=' [图片]';
+    if(m.type==='video') body+=' [视频]';
+    return `【${who}】${body}`;
+  });
+  const text=`${title} 导出于 ${new Date().toLocaleString()}\n\n`+lines.join('\n');
+  const blob=new Blob([text],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`${title}-${Date.now()}.txt`;
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('已导出对话文本');
+}
+function deleteCurrentChat(){
+  if(current.type==='agent'){
+    if(!confirm('确定删除这个智灵？')) return;
+    agents=agents.filter(x=>x.id!==current.id); delete chats[current.id];
+    groups.forEach(g=>g.memberIds=g.memberIds.filter(m=>m!==current.id));
+  }else{
+    if(!confirm('确定删除这个群聊？')) return;
+    groups=groups.filter(x=>x.id!==current.id); delete groupChats[current.id];
+  }
+  persist(); renderHome(); renderGroups(); closeChat(); toast('已删除');
+}
+
+function getMsgs(){
+  if(current.type==='agent'){ return chats[current.id] || (chats[current.id]=[]) }
+  return groupChats[current.id] || (groupChats[current.id]=[]);
+}
+
+// ================= 消息渲染 =================
+function renderChat(){
+  const body=document.getElementById('chatBody'); body.innerHTML='';
+  const msgs=getMsgs();
+  if(!msgs.length){
+    const hello = current.type==='agent' ? `你好，我是${agentById(current.id).name}。有什么可以帮你？` : '群聊已建立，发一条消息开始讨论吧。';
+    pushMsg({role:'ai',content:hello}, false);
+    return;
+  }
+  msgs.forEach((m,i)=>renderMsg(m,i));
+}
+function msgNode(m, idx){
+  const group=document.createElement('div');
+  group.className='msg-group '+(m.role==='user'?'me':'ai');
+  const targetAgentId=m.agentId||(current?.type==='agent'?current.id:null);
+  group.dataset.agentId=targetAgentId||'';
+  if(idx!=null) group.dataset.idx=idx;
+  if(m.role==='agent'&&m.agentId){
+    const a=agentById(m.agentId);
+    const sender=document.createElement('div'); sender.className='sender';
+    sender.innerHTML=`${miniAvatar(a)}<span>${esc(a?.name||'')}</span>`;
+    group.appendChild(sender);
+  }
+  const msg=document.createElement('div'); msg.className='msg '+(m.role==='user'?'me':'ai');
+  let kind='', src='';
+  if(m.type==='image'&&m.image){ kind='image'; src=m.image; msg.innerHTML=`<div>${esc(m.content)}</div><img src="${esc(m.image)}" alt="图片">` }
+  else if(m.type==='video'&&m.video){ kind='video'; src=m.video; msg.innerHTML=`<div>${esc(m.content)}</div><video src="${esc(m.video)}" controls playsinline></video>` }
+  else{ msg.textContent=m.content }
+  group.dataset.kind=kind; group.dataset.src=src;
+  group.appendChild(msg);
+  if(m.role==='user'){
+    const act=document.createElement('div'); act.className='msg-actions';
+    act.innerHTML=`<button onclick="editMyMsg(this)">✏️ 撤回重编</button><button onclick="quoteMsg(this)">↩️ 引用</button><button onclick="deleteMsg(this)">🗑 删除</button>`;
+    group.appendChild(act);
+  }else{
+    const act=document.createElement('div'); act.className='msg-actions';
+    let html='';
+    if(kind){
+      html=`<button onclick="saveMedia(this)">⬇ 保存${kind==='video'?'视频':'图片'}</button>`;
+    }else if(m.content){
+      html=`<button onclick="copyMsg(this)">📋 复制</button><button onclick="toggleSpeak(this)" data-text="${esc(m.content)}">🔊 播放</button>`;
+      if(targetAgentId) html+=`<button onclick="saveToKnowledge(this)">📥 存入信息库</button>`;
+    }
+    html+=`<button onclick="quoteMsg(this)">↩️ 引用</button><button onclick="deleteMsg(this)">🗑 删除</button>`;
+    act.innerHTML=html; group.appendChild(act);
+  }
+  return group;
+}
+function renderMsg(m, idx){ const body=document.getElementById('chatBody'); body.appendChild(msgNode(m,idx)); body.scrollTop=body.scrollHeight }
+function pushMsg(m, save=true){ renderMsg(m); if(save) getMsgs().push(m); runAfterReceive(m) }
+
+function editMyMsg(btn){
+  const group=btn.closest('.msg-group');
+  const msgs=getMsgs();
+  let idx=parseInt(group.dataset.idx);
+  if(!Number.isInteger(idx)||idx<0||idx>=msgs.length){
+    const text=group.querySelector('.msg').textContent;
+    const hits=msgs.map((m,i)=>m.role==='user'&&m.content===text?i:-1).filter(i=>i>=0);
+    idx=hits.pop();
+  }
+  if(idx==null||idx<0){ toast('这条消息已无法编辑'); return }
+  const target=msgs[idx];
+  const text=target.content||'';
+  msgs.splice(idx); // 撤回该条及其后的回复
+  persist(); renderChat();
+  const input=document.getElementById('chatInput');
+  input.value=text; input.focus();
+  toast('已撤回原消息，改完重新发送即可');
+}
+function msgIndex(group, msgs){
+  let idx=parseInt(group.dataset.idx);
+  if(Number.isInteger(idx)&&idx>=0&&idx<msgs.length) return idx;
+  const text=group.querySelector('.msg')?.textContent||'';
+  const hits=msgs.map((m,i)=>((m.content||'')===text)?i:-1).filter(i=>i>=0);
+  return hits.pop()??-1;
+}
+function quoteMsg(btn){
+  const group=btn.closest('.msg-group');
+  const text=group.querySelector('.msg')?.textContent||'';
+  if(!text.trim()){ toast('没有可引用的内容'); return }
+  const input=document.getElementById('chatInput');
+  input.value=`引用：“${text.trim()}”\n`; input.focus();
+}
+function deleteMsg(btn){
+  const msgs=getMsgs();
+  const idx=msgIndex(btn.closest('.msg-group'), msgs);
+  if(idx<0){ toast('这条消息已不存在'); return }
+  if(!confirm('确定删除这条消息？')) return;
+  msgs.splice(idx,1); persist(); renderChat(); toast('已删除');
+}
+async function saveMedia(btn){
+  const group=btn.closest('.msg-group');
+  const kind=group.dataset.kind; const src=group.dataset.src;
+  if(!src){ toast('没有可保存的文件'); return }
+  const Media=window.Capacitor?.Plugins?.Media;
+  const fileName=`zhiling_${kind==='video'?'video':'photo'}_${Date.now()}`;
+  if(!Media){ window.open(src,'_blank'); toast('请在打开的页面长按保存'); return }
+  const old=btn.textContent;
+  try{
+    btn.disabled=true; btn.textContent='保存中…';
+    const {path: root}=await Media.getAlbumsPath();
+    const opts={path:src, fileName, albumIdentifier:root};
+    if(kind==='video') await Media.saveVideo(opts);
+    else await Media.savePhoto(opts);
+    toast('已保存到相册');
+  }catch(e){ toast('保存失败：'+(e?.message||e)); }
+  finally{ btn.disabled=false; btn.textContent=old }
+}
+function copyMsg(btn){
+  const text=btn.parentElement.parentElement.querySelector('.msg').textContent;
+  navigator.clipboard?.writeText(text).then(()=>toast('已复制')).catch(()=>toast('复制失败'));
+}
+function saveToKnowledge(btn){
+  const group=btn.closest('.msg-group');
+  const agentId=group.dataset.agentId;
+  const agent=agentById(agentId);
+  if(!agent){ toast('找不到对应智灵'); return }
+  const text=group.querySelector('.msg').textContent.trim();
+  if(!text){ toast('内容为空'); return }
+  if(!confirm(`确定把这条内容存入「${agent.name}」的专属信息库？`)) return;
+  const now=new Date();
+  const stamp=`${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  const entry=`- [${stamp}] ${text}`;
+  agent.knowledge=((agent.knowledge||'').trim()?agent.knowledge.trim()+'\n':'')+entry;
+  persist(); toast(`已存入 ${agent.name} 的信息库`);
+}
+
+// ================= 插件钩子 =================
+function runAfterReceive(m){
+  pluginHooks.afterReceive.forEach(fn=>{ try{ fn(m) }catch(e){} });
+  const h=agentHooksFor(m); h?.afterReceive.forEach(fn=>{ try{ fn(m) }catch(e){} });
+}
+function runBeforeSend(m){
+  pluginHooks.beforeSend.forEach(fn=>{ try{ fn(m) }catch(e){} });
+  const h=agentHooksFor(m); h?.beforeSend.forEach(fn=>{ try{ fn(m) }catch(e){} });
+}
+
+// ================= API 调用 =================
+// 内部角色（ai/agent）发往 OpenAI 兼容接口前统一转成 assistant
+function toApiRole(r){ return r==='user'?'user':r==='system'?'system':'assistant' }
+function sliceHistory(history){ const n=settings.historyLimit||20; return history.slice(-n) }
+function toApiMessage(h){
+  const role=toApiRole(h.role);
+  if(h.image){
+    const parts=[];
+    if(h.content) parts.push({type:'text',text:h.content});
+    parts.push({type:'image_url',image_url:{url:h.image}});
+    return {role,content:parts};
+  }
+  return {role,content:h.content};
+}
+async function callChatWithBackup(agent, messages, onDelta){
+  const onlineApi=apis.find(a=>a.online);
+  let primary=agent.online ? (onlineApi||apiById(agent.apiId)) : apiById(agent.apiId);
+  const backup=agent.backupApiId?apiById(agent.backupApiId):null;
+  const opts={temperature:agent.temperature,maxTokens:agent.maxTokens};
+  if(primary){
+    try{ return await fetchChatStream(primary,messages,onDelta,opts) }
+    catch(e){ if(backup&&backup.id!==primary.id) return await fetchChatStream(backup,messages,onDelta,opts); throw e }
+  }
+  if(backup) return await fetchChatStream(backup,messages,onDelta,opts);
+  throw new Error('未绑定可用 API');
+}
+async function fetchChatStream(api, messages, onDelta, opts){
+  const body={model:api.model,messages,stream:true};
+  const t=opts?.temperature; if(t!=null&&!isNaN(t)) body.temperature=t;
+  const mt=opts?.maxTokens; if(mt>0) body.max_tokens=mt;
+  const res=await fetch(`${api.url}/chat/completions`,{
+    method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${api.key}`},
+    body:JSON.stringify(body)
+  });
+  if(!res.ok){ let msg=res.statusText; try{ const e=await res.json(); msg=e.error?.message||msg }catch(_){} throw new Error(msg) }
+  const reader=res.body.getReader(); const decoder=new TextDecoder(); let full='';
+  while(true){
+    const {done,value}=await reader.read(); if(done) break;
+    for(const line of decoder.decode(value).split('\n')){
+      if(line.startsWith('data: ')){ const d=line.slice(6); if(d==='[DONE]') continue;
+        try{ const j=JSON.parse(d); const c=j.choices?.[0]?.delta?.content; if(c){ full+=c; onDelta(c) } }catch(_){} }
+    }
+  }
+  reader.releaseLock(); return full;
+}
+async function genImage(api, prompt){
+  const res=await fetch(`${api.url}/images/generations`,{
+    method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${api.key}`},
+    body:JSON.stringify({model:api.model,prompt})
+  });
+  if(!res.ok){ let msg=res.statusText; try{ const e=await res.json(); msg=e.error?.message||msg }catch(_){} throw new Error(msg) }
+  const j=await res.json();
+  const item=j.data?.[0];
+  let url=item?.url;
+  if(!url && item?.b64_json) url=`data:image/png;base64,${item.b64_json}`;
+  return url||null;
+}
+async function genVideo(api, prompt){
+  const submit=await fetch(`${api.url}/video/generations`,{
+    method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${api.key}`},
+    body:JSON.stringify({model:api.model,prompt})
+  });
+  if(!submit.ok){ let msg=submit.statusText; try{ const e=await submit.json(); msg=e.error?.message||msg }catch(_){} throw new Error(msg) }
+  const sj=await submit.json(); const taskId=sj.id||sj.task_id||sj.data?.id;
+  if(!taskId) throw new Error('未返回任务 ID');
+  for(let i=0;i<60;i++){
+    await new Promise(r=>setTimeout(r,3000));
+    const t=await fetch(`${api.url}/video/tasks/${taskId}`,{headers:{'Authorization':`Bearer ${api.key}`}});
+    if(!t.ok) continue;
+    const tj=await t.json();
+    const status=tj.status||tj.state;
+    if(status==='succeeded'||status==='success'||status==='completed'){
+      return tj.video_url||tj.result?.video_url||tj.data?.[0]?.url||tj.url;
+    }
+    if(status==='failed'||status==='error') throw new Error('视频生成失败');
+  }
+  throw new Error('视频生成超时');
+}
+
+// ================= 发送消息 =================
+async function sendMsg(){
+  const input=document.getElementById('chatInput');
+  const text=input.value.trim();
+  if(!text && !pendingImage) return;
+  input.value='';
+  const msg={role:'user',content:text};
+  if(pendingImage){ msg.type='image'; msg.image=pendingImage }
+  clearPendingImage();
+  runBeforeSend(msg);
+  pushMsg(msg);
+  if(current.type==='agent'){ await replyAgent(agentById(current.id), getMsgs()); persist() }
+  else{ await startGroupDiscussion(text); persist() }
+}
+function onChatImage(ev){
+  const file=ev.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=()=>{ pendingImage=reader.result; document.getElementById('pendingImg').src=pendingImage; document.getElementById('pendingBar').hidden=false };
+  reader.readAsDataURL(file); ev.target.value='';
+}
+function clearPendingImage(){ pendingImage=null; const bar=document.getElementById('pendingBar'); bar.hidden=true; const img=document.getElementById('pendingImg'); if(img) img.src=''; }
+function onAtInput(){
+  const list=document.getElementById('atList');
+  if(current.type!=='group'){ list.hidden=true; return }
+  const val=document.getElementById('chatInput').value;
+  const m=/@([^\s@]*)$/.exec(val);
+  if(!m){ list.hidden=true; return }
+  const g=groupById(current.id);
+  const members=g.memberIds.map(agentById).filter(a=>a&&a.name&&a.name.includes(m[1]));
+  if(!members.length){ list.hidden=true; return }
+  list.innerHTML=members.map(a=>`<button onclick="pickAt('${a.id}')">@${esc(a.name)}</button>`).join('');
+  list.hidden=false;
+}
+function pickAt(id){
+  const a=agentById(id); if(!a) return;
+  const input=document.getElementById('chatInput');
+  input.value=input.value.replace(/@([^\s@]*)$/, '@'+a.name+' ');
+  document.getElementById('atList').hidden=true; input.focus();
+}
+function hideAtList(){ document.getElementById('atList').hidden=true }
+function mentionedMembers(text, members){
+  return members.filter(a=>a.name && text.includes('@'+a.name));
+}
+
+function senderNode(agent){
+  const sender=document.createElement('div'); sender.className='sender';
+  sender.innerHTML=`${miniAvatar(agent)}<span>${esc(agent.name)}</span>`;
+  return sender;
+}
+async function replyAgent(agent, history, isDispatch=false){
+  const api=apiById(agent.apiId);
+  const backup=agent.backupApiId?apiById(agent.backupApiId):null;
+  if(!api&&!backup){ pushMsg({role:'ai',content:'这个智灵没绑定 API'}); return }
+  const body=document.getElementById('chatBody');
+  const group=document.createElement('div'); group.className='msg-group ai';
+  group.appendChild(senderNode(agent));
+  const msg=document.createElement('div'); msg.className='msg ai'; msg.innerHTML='<span class="loading"></span>';
+  group.appendChild(msg); body.appendChild(group); body.scrollTop=body.scrollHeight;
+  try{
+    if(agent.capability==='image'){
+      const url=await genImage(api, history.filter(h=>h.role==='user').pop()?.content||'');
+      group.remove();
+      if(url) pushMsg({role:'agent',agentId:agent.id,type:'image',content:'生成图片：',image:url});
+      else pushMsg({role:'agent',agentId:agent.id,content:'图片生成失败：未返回图片'});
+    } else if(agent.capability==='video'){
+      group.remove();
+      pushMsg({role:'agent',agentId:agent.id,content:'视频生成中，请稍候…'});
+      const url=await genVideo(api, history.filter(h=>h.role==='user').pop()?.content||'');
+      if(url) pushMsg({role:'agent',agentId:agent.id,type:'video',content:'生成视频：',video:url});
+      else pushMsg({role:'agent',agentId:agent.id,content:'视频生成失败：未返回地址'});
+    } else {
+      const messages=[{role:'system',content:racePrompt(agent)},...sliceHistory(history).map(toApiMessage)];
+      let full='';
+      full=await callChatWithBackup(agent,messages,c=>{ full+=c; msg.textContent=full; body.scrollTop=body.scrollHeight });
+      group.remove();
+      if(full.trim()) pushMsg({role:'agent',agentId:agent.id,content:full});
+      if(!isDispatch && (agent.tier||3)===1 && current.type==='agent'){
+        await maybeDispatch(agent, full, history);
+      }
+    }
+  }catch(e){
+    group.remove(); pushMsg({role:'agent',agentId:agent.id,content:'请求失败：'+e.message});
+  }
+}
+// 执令者点名调度：只在单聊里，被点名的文本智灵接续一次，被调起者不再二次点名，防循环
+async function maybeDispatch(leader, text, history){
+  const targets=sortByRank(agents.filter(a=>
+    a.id!==leader.id && a.capability==='chat' && (a.name||'').trim() && text.includes(a.name)
+  ));
+  for(const t of targets){ if(groupStop) break; await replyAgent(t, history, true) }
+}
+
+// ================= 群聊 =================
+function sortByRank(members){
+  return [...members].sort((x,y)=>((x.tier||3)-(y.tier||3)) || String(x.name).localeCompare(String(y.name),'zh'));
+}
+function groupContext(agent, members){
+  const order=sortByRank(members).map(m=>`${m.name}（${TIERS[m.tier||3].name}）`).join('、');
+  return `【群议席次】在场成员依品级由高到低：${order}。你当前为${TIERS[agent.tier||3].name}。议事时高位先统筹分派，低位领命执行；被点名者优先应答，未被指派不抢话。`;
+}
+async function startGroupDiscussion(userText){
+  const g=groupById(current.id);
+  const members=sortByRank(g.memberIds.map(agentById).filter(Boolean));
+  if(!members.length){ toast('群里没有成员'); return }
+  const hits=mentionedMembers(userText, members);
+  const speakers=hits.length?sortByRank(hits):members;
+  groupRunning=true; groupStop=false;
+  document.getElementById('stopBtn').style.display='block';
+  const history=getMsgs();
+  for(const agent of speakers){ if(groupStop) break; await replyAgentInGroup(agent, history, false, members) }
+  let round=0;
+  while(!groupStop && round<settings.maxGroupRounds){
+    round++;
+    for(const agent of speakers){ if(groupStop) break; await replyAgentInGroup(agent, history, true, members) }
+  }
+  groupRunning=false;
+  document.getElementById('stopBtn').style.display='none';
+  toast(groupStop?'已叫停':(hits.length?'已按点名回复':'讨论结束'));
+}
+async function replyAgentInGroup(agent, history, isFollowup=false, members){
+  const api=apiById(agent.apiId);
+  const backup=agent.backupApiId?apiById(agent.backupApiId):null;
+  if(!api&&!backup) return;
+  const body=document.getElementById('chatBody');
+  const group=document.createElement('div'); group.className='msg-group ai';
+  group.appendChild(senderNode(agent));
+  const msg=document.createElement('div'); msg.className='msg ai'; msg.innerHTML='<span class="loading"></span>';
+  group.appendChild(msg); body.appendChild(group); body.scrollTop=body.scrollHeight;
+  try{
+    if(agent.capability!=='chat'){ group.remove(); pushMsg({role:'agent',agentId:agent.id,content:'（该成员为生成型，群聊中暂只参与文本讨论）'}); return }
+    const sys=[racePrompt(agent), members?groupContext(agent,members):''].filter(Boolean).join('\n');
+    const messages=[{role:'system',content:sys},...sliceHistory(history).map(toApiMessage)];
+    let full='';
+    full=await callChatWithBackup(agent,messages,c=>{ full+=c; msg.textContent=full; body.scrollTop=body.scrollHeight });
+    group.remove();
+    if(full.trim()) pushMsg({role:'agent',agentId:agent.id,content:full});
+  }catch(e){ group.remove(); pushMsg({role:'agent',agentId:agent.id,content:'回复失败：'+e.message}) }
+}
+function stopGroup(){ groupStop=true }
+
+// ================= 备份 / 导入 =================
+function exportData(withHistory){
+  const data={ apis, agents, groups, settings, chats: withHistory?chats:{} };
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`backup-${new Date().toISOString().slice(0,10)}.json`;
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('已导出');
+}
+function importData(ev){
+  const file=ev.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const d=JSON.parse(reader.result);
+      if(d.apis) apis=d.apis; if(d.agents) agents=d.agents; if(d.groups) groups=d.groups;
+      if(d.settings) settings=Object.assign(settings,d.settings); if(d.chats) chats=d.chats;
+      persist(); applySettings(); renderHome(); renderGroups(); renderApis(); renderPlugins();
+      toast('导入成功');
+    }catch(e){ toast('导入失败：文件格式错误') }
+  };
+  reader.readAsText(file); ev.target.value='';
+}
+
+// ================= 初始化 =================
+function applySettings(){
+  document.body.dataset.theme=settings.theme;
+  document.getElementById('themeSelect').value=settings.theme;
+  document.getElementById('voiceToggle').classList.toggle('on',settings.voiceOn);
+  document.getElementById('ttsMode').value=settings.ttsMode;
+  document.getElementById('ttsUrl').value=settings.onlineTts.url;
+  document.getElementById('ttsKey').value=settings.onlineTts.key;
+  document.getElementById('ttsModel').value=settings.onlineTts.model;
+  document.getElementById('ttsVoice').value=settings.onlineTts.voice;
+  document.getElementById('globalRate').value=settings.globalRate;
+  document.getElementById('maxRounds').value=settings.maxGroupRounds;
+  document.getElementById('historyLimit').value=settings.historyLimit||20;
+  document.getElementById('globalPrompt').value=settings.globalPrompt||'';
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  seedApis();
+  seedAgents();
+  applySettings(); loadPlugins(); renderHome(); renderGroups(); renderApis(); renderPlugins();
+  if(window.speechSynthesis){ speechSynthesis.onvoiceschanged=()=>{} }
+  pluginHooks.onInit.forEach(fn=>{ try{ fn() }catch(e){} });
+
+  // 边缘右滑返回：从左边缘按住向右拖动，跟随指示条；松手/拖过阈值即按层级返回（弹窗 > 对话 > 首页）
+  let gStart=null, gFired=false;
+  const edgeEl=()=>document.getElementById('edgeBack');
+  const hideEdge=()=>{ const el=edgeEl(); if(el){ el.hidden=true; el.style.width='0px' } };
+  document.addEventListener('touchstart',e=>{
+    const t=e.touches[0];
+    gStart={x:t.clientX,y:t.clientY,edge:t.clientX<72}; gFired=false;
+  },{passive:true});
+  document.addEventListener('touchmove',e=>{
+    if(!gStart||!gStart.edge||gFired) return;
+    const t=e.touches[0]; const dx=t.clientX-gStart.x, dy=t.clientY-gStart.y;
+    if(dx<=0) return;
+    const horizontal=dx>Math.abs(dy)*1.1;
+    if(horizontal && canGoBack()){
+      const el=edgeEl();
+      if(el){ el.hidden=false; el.style.width=Math.min(dx,96)+'px'; el.firstChild.style.opacity=Math.min(1,dx/48); }
+    }
+    if(dx>36 && horizontal){ gFired=true; gStart=null; hideEdge(); backStep(); }
+  },{passive:true});
+  document.addEventListener('touchend',e=>{
+    if(gStart&&gStart.edge&&!gFired){
+      const t=e.changedTouches[0]; const dx=t.clientX-gStart.x, dy=t.clientY-gStart.y;
+      if(dx>30 && dx>Math.abs(dy)*1.1 && canGoBack()){ backStep(); }
+    }
+    hideEdge(); gStart=null;
+  },{passive:true});
+  document.addEventListener('touchcancel',()=>{ hideEdge(); gStart=null; },{passive:true});
+
+  // 对话页菜单：点外部收起
+  document.addEventListener('click',e=>{
+    const menu=document.getElementById('chatMenu');
+    if(menu.hidden) return;
+    if(!menu.contains(e.target)&&e.target.id!=='chatMenuBtn') closeChatMenu();
+  });
+});
+</script>
+</body>
+</html>
