@@ -1,0 +1,14 @@
+{
+	"appId": "com.self.agentchat",
+	"appName": "智灵阁",
+	"webDir": "www",
+	"android": {
+		"allowMixedContent": true
+	},
+	"plugins": {
+		"SplashScreen": {
+			"launchShowDuration": 600,
+			"backgroundColor": "#0f1115"
+		}
+	}
+}
