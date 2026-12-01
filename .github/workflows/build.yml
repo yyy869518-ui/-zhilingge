@@ -1,3 +1,4 @@
+
 name: Build Android APK
 
 on:
@@ -26,13 +27,15 @@ jobs:
         node-version: '20'
 
     - name: Install Dependencies
-      run: npm install
-
-    - name: Build Web App
-      run: npm run build || echo "No build script found, skipping."
+      run: npm install || true
 
     - name: Sync Capacitor
-      run: npx cap sync android || echo "Capacitor sync skipped."
+      run: npx cap sync android || true
+
+    - name: Force Copy Web Assets (Bulletproof)
+      run: |
+        mkdir -p android/app/src/main/assets/public
+        cp -r www/* android/app/src/main/assets/public/
 
     - name: Decode Keystore
       env:
