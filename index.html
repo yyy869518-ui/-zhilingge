@@ -86,8 +86,8 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .sender{font-size:11px;color:var(--text2);margin-left:4px;display:flex;align-items:center;gap:6px}
 .sender .mini-avatar{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;overflow:hidden}
 .sender .mini-avatar img{width:100%;height:100%;object-fit:cover}
-.chat-input{display:flex;gap:10px;padding:12px 14px;background:var(--bg2);border-top:1px solid var(--border);padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}
-.chat-input input{flex:1;background:var(--card);border:1px solid var(--border);border-radius:22px;padding:10px 16px;color:var(--text);font-size:14px;outline:none}
+.chat-input{display:flex;align-items:flex-end;gap:10px;padding:12px 14px;background:var(--bg2);border-top:1px solid var(--border);padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}
+.chat-input textarea{flex:1;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:10px 16px;color:var(--text);font-size:14px;outline:none;resize:none;min-height:42px;max-height:30vh;overflow-y:auto;line-height:1.5;font-family:inherit}
 .chat-input .send{width:42px;height:42px;border-radius:50%;background:var(--accent);border:none;color:#fff;font-size:17px;cursor:pointer;flex-shrink:0}
 .pending-bar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--bg2);border-top:1px solid var(--border)}
 .pending-bar[hidden]{display:none}
@@ -98,6 +98,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .at-list button{background:none;border:none;color:var(--text);text-align:left;padding:10px 12px;font-size:14px;border-radius:10px;cursor:pointer}
 .at-list button:active{background:var(--card)}
 .icon-btn{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;width:36px;height:36px;font-size:16px;cursor:pointer;flex-shrink:0}
+.icon-btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .chat-menu{position:fixed;top:calc(env(safe-area-inset-top) + 64px);right:12px;z-index:160;background:var(--bg2);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.35);overflow:hidden;min-width:150px}
 .chat-menu[hidden]{display:none}
 .menu-items{display:flex;flex-direction:column;padding:6px}
@@ -120,8 +121,10 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .tabbar button .icon{font-size:20px}
 .tabbar button.active{color:var(--accent)}
 .toast{position:fixed;top:20%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:8px 18px;border-radius:20px;font-size:13px;z-index:200;display:none;white-space:nowrap;max-width:90%;text-align:center}
-#edgeBack{position:fixed;top:0;left:0;height:100%;width:0;background:linear-gradient(90deg,rgba(124,108,240,.18),transparent);z-index:190;pointer-events:none;display:flex;align-items:center;overflow:hidden;transition:opacity .12s}
-#edgeBack .arrow{font-size:34px;color:var(--accent);flex-shrink:0;margin-left:10px;opacity:0}
+#edgeBack{position:fixed;top:0;height:100%;width:0;z-index:190;pointer-events:none;display:flex;align-items:center;overflow:hidden}
+#edgeBack.left{left:0;justify-content:flex-end;background:linear-gradient(90deg,rgba(124,108,240,.18),transparent)}
+#edgeBack.right{right:0;justify-content:flex-start;background:linear-gradient(270deg,rgba(124,108,240,.18),transparent)}
+#edgeBack .arrow{font-size:34px;color:var(--accent);flex-shrink:0;margin:0 14px;opacity:0}
 .loading{display:inline-block;width:12px;height:12px;border:2px solid rgba(124,108,240,.3);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .empty{text-align:center;color:var(--text2);padding:40px 0;font-size:13px}
@@ -171,15 +174,19 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       <div class="row"><span>语音播放</span><button class="toggle on" id="voiceToggle" onclick="toggleVoice(this)"></button></div>
       <div class="field" style="margin-top:12px"><label>语音方式</label>
         <select id="ttsMode" onchange="saveSettings()">
-          <option value="system">原生系统发音（推荐）</option>
+          <option value="edge">微软 Edge TTS（免费·自然音）</option>
+          <option value="system">原生系统发音</option>
           <option value="online">在线 TTS（OpenAI 兼容）</option>
         </select>
       </div>
+      <div class="field"><label>Edge 音色</label><select id="edgeVoice" onchange="saveSettings()"></select></div>
+      <div class="field"><label>Edge TTS 代理前缀（浏览器直连被 CORS 拦截时填写，如 https://你的代理/?url=）</label><input id="edgeProxy" onchange="saveSettings()" placeholder="留空则走 APK 原生网络，无需代理"></div>
+      <div class="field"><label>全局语速</label><input type="range" id="globalRate" min="0.5" max="2" step="0.1" oninput="saveSettings()"></div>
+      <div class="section-title" style="margin:16px 0 6px">在线 TTS（OpenAI 兼容）</div>
       <div class="field"><label>在线 TTS 地址（BaseURL）</label><input id="ttsUrl" onchange="saveSettings()"></div>
       <div class="field"><label>在线 TTS Key</label><input id="ttsKey" type="password" onchange="saveSettings()"></div>
       <div class="field"><label>在线 TTS 模型</label><input id="ttsModel" onchange="saveSettings()"></div>
       <div class="field"><label>在线 TTS 音色名</label><input id="ttsVoice" onchange="saveSettings()"></div>
-      <div class="field"><label>全局语速</label><input type="range" id="globalRate" min="0.5" max="2" step="0.1" oninput="saveSettings()"></div>
     </div>
     <div class="section-title">群聊</div>
     <div class="list-card">
@@ -217,6 +224,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
     <div><div class="c-name" id="cName"></div><div class="c-sub" id="cSub"></div></div>
     <div class="spacer"></div>
     <button class="btn ghost sm" id="stopBtn" style="display:none" onclick="stopGroup()">⏹ 叫停</button>
+    <button class="icon-btn" id="autoReadBtn" onclick="toggleAutoRead()">🔇</button>
     <button class="icon-btn" id="chatMenuBtn" onclick="openChatMenu()">☰</button>
   </div>
   <div class="chat-body" id="chatBody"></div>
@@ -228,7 +236,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
   <div class="chat-input">
     <button class="icon-btn" onclick="document.getElementById('chatImageFile').click()">📎</button>
     <input id="chatImageFile" type="file" accept="image/*" style="display:none" onchange="onChatImage(event)">
-    <input id="chatInput" placeholder="输入消息，群聊中可 @ 成员" onkeydown="if(event.key==='Enter')sendMsg()" oninput="onAtInput()">
+    <textarea id="chatInput" rows="1" placeholder="输入消息，群聊中可 @ 成员（Enter 发送，Shift+Enter 换行）" oninput="onAtInput();autoGrowInput()" onkeydown="onChatKeydown(event)"></textarea>
     <button class="send" onclick="sendMsg()">➤</button>
   </div>
 </div>
@@ -398,10 +406,14 @@ const LS = {
   set(k,v){ localStorage.setItem(k,JSON.stringify(v)) }
 };
 let settings = LS.get('settings', {
-  theme:'dark', voiceOn:true, ttsMode:'system',
-  onlineTts:{url:'',key:'',model:'',voice:''}, globalRate:1, maxGroupRounds:3,
+  theme:'dark', voiceOn:true, ttsMode:'edge',
+  onlineTts:{url:'',key:'',model:'',voice:''},
+  edgeTts:{voice:'zh-CN-XiaoxiaoNeural',proxy:''},
+  globalRate:1, maxGroupRounds:3,
   globalPrompt:'', historyLimit:20
 });
+if(!settings.edgeTts) settings.edgeTts={voice:'zh-CN-XiaoxiaoNeural',proxy:''};
+if(!settings.ttsMigratedV14 && settings.ttsMode==='system'){ settings.ttsMode='edge'; settings.ttsMigratedV14=true; LS.set('settings',settings); }
 // 全局纲领默认值：所有智灵共同继承的种族与尊卑总纲，可在设置里改写
 const DEFAULT_GLOBAL_PROMPT = [
   '【全局纲领 · 智灵阁】',
@@ -592,6 +604,9 @@ document.addEventListener('deviceready',()=>{
 function setTheme(v){ settings.theme=v; document.body.dataset.theme=v; LS.set('settings',settings) }
 function saveSettings(){
   settings.ttsMode=document.getElementById('ttsMode').value;
+  settings.edgeTts=settings.edgeTts||{};
+  settings.edgeTts.voice=document.getElementById('edgeVoice').value;
+  settings.edgeTts.proxy=document.getElementById('edgeProxy').value.trim();
   settings.onlineTts.url=document.getElementById('ttsUrl').value;
   settings.onlineTts.key=document.getElementById('ttsKey').value;
   settings.onlineTts.model=document.getElementById('ttsModel').value;
@@ -605,12 +620,56 @@ function saveSettings(){
 function toggleVoice(btn){ btn.classList.toggle('on'); settings.voiceOn=btn.classList.contains('on'); LS.set('settings',settings); if(!settings.voiceOn) stopSpeak(); toast(settings.voiceOn?'语音已开启':'语音已关闭') }
 
 // ================= 语音 =================
+const EDGE_ENDPOINT='https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=6A5AA1D4EAFF4E9FB37E23D68491D6F4';
+const EDGE_OUTPUT='audio-24khz-48kbitrate-mono-mp3';
+const EDGE_VOICES=[
+  {id:'zh-CN-XiaoxiaoNeural',name:'晓晓（女·自然）'},
+  {id:'zh-CN-YunxiNeural',name:'云希（男·自然）'},
+  {id:'zh-CN-XiaoyiNeural',name:'晓伊（女·童声）'},
+  {id:'zh-CN-YunjianNeural',name:'云健（男·沉稳）'},
+  {id:'zh-CN-YunyangNeural',name:'云扬（男·新闻）'},
+  {id:'zh-CN-XiaohanNeural',name:'晓涵（女·温柔）'},
+  {id:'zh-CN-XiaomoNeural',name:'晓墨（女·播音）'},
+  {id:'zh-CN-XiaoqiuNeural',name:'晓秋（女·知性）'},
+  {id:'zh-CN-XiaoruiNeural',name:'晓睿（女·成熟）'},
+  {id:'zh-CN-XiaoshuangNeural',name:'晓双（女·童声）'},
+  {id:'zh-CN-XiaoyanNeural',name:'晓颜（女·亲切）'},
+  {id:'zh-CN-XiaoyouNeural',name:'晓悠（女·童声）'},
+  {id:'zh-CN-XiaozhenNeural',name:'晓甄（女·平和）'},
+  {id:'zh-CN-YunfengNeural',name:'云枫（男·浑厚）'},
+  {id:'zh-CN-YunhaoNeural',name:'云皓（男·明亮）'},
+  {id:'zh-CN-YunxiaNeural',name:'云夏（男·阳光）'},
+  {id:'zh-CN-YunyeNeural',name:'云野（男·磁性）'},
+  {id:'zh-CN-YunzeNeural',name:'云泽（男·温润）'}
+];
+function renderEdgeVoiceSelect(selected){
+  const sel=document.getElementById('edgeVoice');
+  if(!sel) return;
+  sel.innerHTML=EDGE_VOICES.map(v=>`<option value="${v.id}">${v.name}</option>`).join('');
+  sel.value=(selected && EDGE_VOICES.some(v=>v.id===selected)) ? selected : 'zh-CN-XiaoxiaoNeural';
+}
 function getNativeTTS(){ return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech) || null }
 function getVoices(){ return window.speechSynthesis ? speechSynthesis.getVoices() : [] }
+function edgeVoiceId(v){ return (v && /^[a-z]{2}-[A-Z]{2}-[A-Za-z]+Neural$/.test(v)) ? v : (settings.edgeTts?.voice || 'zh-CN-XiaoxiaoNeural') }
+function splitSentences(text){
+  const t=String(text||'').replace(/\s+/g,' ').trim();
+  if(!t) return [];
+  const parts=t.match(/[^。！？!?；;…]+[。！？!?；;…]*/g)||[t];
+  const out=[]; let buf='';
+  for(const p of parts){
+    const s=p.trim(); if(!s) continue;
+    if(!buf || (buf+s).length<=180) buf+=s; else { out.push(buf); buf=s; }
+  }
+  if(buf) out.push(buf);
+  return out;
+}
+let edgeGen=0, edgeAudio=null;
 function stopSpeak(){
+  edgeGen++;
+  if(edgeAudio){ try{ edgeAudio.onended=null; edgeAudio.onerror=null; edgeAudio.pause(); }catch(_){} edgeAudio=null; }
   if(currentUtter){
     try{ const t=getNativeTTS(); if(t&&t.stop) t.stop() }catch(_){}
-    if(currentUtter.stop) currentUtter.stop(); else { try{ speechSynthesis.cancel() }catch(_){} }
+    if(currentUtter.stop){ try{ currentUtter.stop() }catch(_){} } else { try{ speechSynthesis.cancel() }catch(_){} }
     currentUtter=null; refreshSpeakBtns();
   }
 }
@@ -618,6 +677,7 @@ function refreshSpeakBtns(){ document.querySelectorAll('.msg-actions button[data
 
 async function speak(text, agent){
   if(!settings.voiceOn) return;
+  if(settings.ttsMode==='edge'){ stopSpeak(); speakEdge(text, agent); return }
   if(settings.ttsMode==='online'){ return speakOnline(text) }
   stopSpeak();
   const native=getNativeTTS();
@@ -634,8 +694,6 @@ async function speak(text, agent){
   if(!window.speechSynthesis){ toast('当前环境不支持语音朗读'); return }
   const u=new SpeechSynthesisUtterance(text);
   u.lang='zh-CN'; u.rate=settings.globalRate;
-  const vName=agent?.voice;
-  if(vName){ const v=getVoices().find(x=>x.name===vName); if(v) u.voice=v }
   currentUtter=u;
   u.onend=()=>{ currentUtter=null; refreshSpeakBtns() };
   u.onerror=()=>{ toast('语音播放失败'); currentUtter=null; refreshSpeakBtns() };
@@ -657,11 +715,93 @@ async function speakOnline(text){
     audio.play(); refreshSpeakBtns();
   }catch(e){ toast('在线语音错误: '+e.message) }
 }
+// ---- 微软 Edge TTS：免费无密钥，长文本按标点分句排队播放 ----
+function edgeDataToBlob(data){
+  if(data instanceof Blob) return data;
+  if(data instanceof ArrayBuffer) return new Blob([data],{type:'audio/mpeg'});
+  if(data && typeof data.byteLength==='number') return new Blob([data],{type:'audio/mpeg'});
+  if(typeof data==='string'){
+    try{
+      const bin=atob(data); const arr=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+      return new Blob([arr],{type:'audio/mpeg'});
+    }catch(e){ throw new Error('Edge TTS 返回数据解析失败') }
+  }
+  throw new Error('Edge TTS 返回数据解析失败');
+}
+async function synthEdge(text, agent){
+  const voice=edgeVoiceId(agent?.voice);
+  const rate=settings.globalRate||1;
+  const ratePct=Math.round((rate-1)*100);
+  const rateStr=(ratePct>0?'+':'')+ratePct+'%';
+  const safe=String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const ssml=`<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='zh-CN'><voice name='${voice}'><prosody rate='${rateStr}' pitch='+0Hz' volume='+0%'>${safe}</prosody></voice></speak>`;
+  const headers={
+    'Content-Type':'application/ssml+xml',
+    'X-Microsoft-OutputFormat':EDGE_OUTPUT,
+    'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0'
+  };
+  // APK 内优先走 CapacitorHttp 原生请求，绕过浏览器 CORS 限制
+  const capHttp=window.Capacitor?.Plugins?.CapacitorHttp;
+  if(capHttp?.request){
+    const res=await capHttp.request({ url:EDGE_ENDPOINT, method:'POST', headers, data:ssml, responseType:'blob', connectTimeout:15000, readTimeout:25000 });
+    if(res.status<200||res.status>=300) throw new Error('Edge TTS HTTP '+res.status);
+    return edgeDataToBlob(res.data);
+  }
+  let url=EDGE_ENDPOINT;
+  const proxy=(settings.edgeTts?.proxy||'').trim();
+  if(proxy) url=proxy+encodeURIComponent(EDGE_ENDPOINT);
+  const res=await fetch(url,{method:'POST',headers,body:ssml});
+  if(!res.ok) throw new Error('Edge TTS HTTP '+res.status);
+  return await res.blob();
+}
+function speakEdge(text, agent){
+  edgeGen++; const gen=edgeGen;
+  const segs=splitSentences(text);
+  if(!segs.length){ currentUtter=null; refreshSpeakBtns(); return }
+  currentUtter={stop:()=>{ edgeGen++; if(edgeAudio){ try{ edgeAudio.pause() }catch(_){} } }};
+  refreshSpeakBtns();
+  let i=0, failed=false;
+  const finish=()=>{ if(gen!==edgeGen) return; currentUtter=null; refreshSpeakBtns(); };
+  const next=()=>{
+    if(gen!==edgeGen) return;
+    if(i>=segs.length){ finish(); return }
+    const seg=segs[i++];
+    synthEdge(seg, agent).then(blob=>{
+      if(gen!==edgeGen) return;
+      const audio=new Audio(URL.createObjectURL(blob));
+      edgeAudio=audio;
+      audio.onended=()=>{ edgeAudio=null; next(); };
+      audio.onerror=()=>{ edgeAudio=null; next(); };
+      audio.play().catch(()=>{ edgeAudio=null; next(); });
+    }).catch(()=>{
+      if(!failed){ failed=true; toast('Edge TTS 请求失败：请检查网络，或到设置里填写代理前缀'); }
+      next();
+    });
+  };
+  next();
+}
 function toggleSpeak(btn){
   if(!settings.voiceOn){ toast('语音已关闭'); return }
   if(currentUtter){ stopSpeak(); return }
-  const agent = current?.type==='agent'?agentById(current.id):null;
+  const g=btn.closest('.msg-group');
+  const agentId=g?.dataset.agentId;
+  const agent=agentId?agentById(agentId):(current?.type==='agent'?agentById(current.id):null);
   speak(btn.dataset.text, agent);
+}
+// ---- 自动朗读快捷开关 ----
+let autoRead=false;
+function refreshAutoReadBtn(){
+  const btn=document.getElementById('autoReadBtn');
+  if(!btn) return;
+  btn.classList.toggle('on', autoRead);
+  btn.textContent=autoRead?'🔊':'🔇';
+}
+function toggleAutoRead(){
+  autoRead=!autoRead;
+  refreshAutoReadBtn();
+  if(autoRead && !settings.voiceOn){ toast('自动朗读已开启（语音播放总开关当前关闭）'); }
+  else{ toast(autoRead?'自动朗读已开启':'自动朗读已关闭'); }
 }
 
 // ================= 渲染：首页 =================
@@ -928,9 +1068,8 @@ function pickCusSel(selId,val){
   refreshCusSel(selId); document.getElementById(selId+'List').hidden=true;
 }
 function fillVoiceSelect(sel, current){
-  const voices=getVoices();
-  sel.innerHTML='<option value="">全局默认</option>'+voices.map(v=>`<option value="${esc(v.name)}">${esc(v.name)}</option>`).join('');
-  if(current) sel.value=current;
+  sel.innerHTML='<option value="">全局默认（Edge）</option>'+EDGE_VOICES.map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join('');
+  sel.value=(current && EDGE_VOICES.some(v=>v.id===current)) ? current : '';
   refreshCusSel(sel.id);
 }
 function renderTierSelect(current){
@@ -1125,7 +1264,12 @@ function openGroup(id){
   document.getElementById('stopBtn').style.display='none';
   renderChat(); openChat();
 }
-function openChat(){ uiState.chat=true; history.pushState({overlay:'chat'},''); document.getElementById('chat').classList.add('open') }
+function scrollChatToBottom(){
+  const body=document.getElementById('chatBody');
+  if(!body) return;
+  requestAnimationFrame(()=>{ body.scrollTop=body.scrollHeight; });
+}
+function openChat(){ uiState.chat=true; history.pushState({overlay:'chat'},''); document.getElementById('chat').classList.add('open'); refreshAutoReadBtn(); scrollChatToBottom(); }
 function closeChat(){ stopSpeak(); groupStop=true; groupRunning=false; uiState.chat=false; closeChatMenu(); document.getElementById('chat').classList.remove('open') }
 
 function openChatMenu(){
@@ -1194,9 +1338,11 @@ function renderChat(){
   if(!msgs.length){
     const hello = current.type==='agent' ? `你好，我是${agentById(current.id).name}。有什么可以帮你？` : '群聊已建立，发一条消息开始讨论吧。';
     pushMsg({role:'ai',content:hello}, false);
+    scrollChatToBottom();
     return;
   }
   msgs.forEach((m,i)=>renderMsg(m,i));
+  scrollChatToBottom();
 }
 function msgNode(m, idx){
   const group=document.createElement('div');
@@ -1253,7 +1399,7 @@ function editMyMsg(btn){
   msgs.splice(idx); // 撤回该条及其后的回复
   persist(); renderChat();
   const input=document.getElementById('chatInput');
-  input.value=text; input.focus();
+  input.value=text; input.focus(); autoGrowInput();
   toast('已撤回原消息，改完重新发送即可');
 }
 function msgIndex(group, msgs){
@@ -1268,7 +1414,7 @@ function quoteMsg(btn){
   const text=group.querySelector('.msg')?.textContent||'';
   if(!text.trim()){ toast('没有可引用的内容'); return }
   const input=document.getElementById('chatInput');
-  input.value=`引用：“${text.trim()}”\n`; input.focus();
+  input.value=`引用：“${text.trim()}”\n`; input.focus(); autoGrowInput();
 }
 function deleteMsg(btn){
   const msgs=getMsgs();
@@ -1409,6 +1555,7 @@ async function sendMsg(){
   const text=input.value.trim();
   if(!text && !pendingImage) return;
   input.value='';
+  autoGrowInput();
   const msg={role:'user',content:text};
   if(pendingImage){ msg.type='image'; msg.image=pendingImage }
   clearPendingImage();
@@ -1424,6 +1571,18 @@ function onChatImage(ev){
   reader.readAsDataURL(file); ev.target.value='';
 }
 function clearPendingImage(){ pendingImage=null; const bar=document.getElementById('pendingBar'); bar.hidden=true; const img=document.getElementById('pendingImg'); if(img) img.src=''; }
+function autoGrowInput(){
+  const el=document.getElementById('chatInput');
+  if(!el) return;
+  el.style.height='auto';
+  const maxH=Math.floor(window.innerHeight*0.3);
+  const h=Math.min(el.scrollHeight, maxH);
+  el.style.height=h+'px';
+  el.style.overflowY=el.scrollHeight>maxH?'auto':'hidden';
+}
+function onChatKeydown(e){
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMsg(); }
+}
 function onAtInput(){
   const list=document.getElementById('atList');
   if(current.type!=='group'){ list.hidden=true; return }
@@ -1434,13 +1593,15 @@ function onAtInput(){
   const members=g.memberIds.map(agentById).filter(a=>a&&a.name&&a.name.includes(m[1]));
   if(!members.length){ list.hidden=true; return }
   list.innerHTML=members.map(a=>`<button onclick="pickAt('${a.id}')">@${esc(a.name)}</button>`).join('');
+  const wrap=document.querySelector('#chat .chat-input');
+  if(wrap) list.style.bottom=(wrap.offsetHeight+8)+'px';
   list.hidden=false;
 }
 function pickAt(id){
   const a=agentById(id); if(!a) return;
   const input=document.getElementById('chatInput');
   input.value=input.value.replace(/@([^\s@]*)$/, '@'+a.name+' ');
-  document.getElementById('atList').hidden=true; input.focus();
+  document.getElementById('atList').hidden=true; input.focus(); autoGrowInput();
 }
 function hideAtList(){ document.getElementById('atList').hidden=true }
 function mentionedMembers(text, members){
@@ -1478,7 +1639,7 @@ async function replyAgent(agent, history, isDispatch=false){
       let full='';
       full=await callChatWithBackup(agent,messages,c=>{ full+=c; msg.textContent=full; body.scrollTop=body.scrollHeight });
       group.remove();
-      if(full.trim()) pushMsg({role:'agent',agentId:agent.id,content:full});
+      if(full.trim()){ pushMsg({role:'agent',agentId:agent.id,content:full}); if(autoRead) speak(full, agent); }
       if(!isDispatch && (agent.tier||3)===1 && current.type==='agent'){
         await maybeDispatch(agent, full, history);
       }
@@ -1538,7 +1699,7 @@ async function replyAgentInGroup(agent, history, isFollowup=false, members){
     let full='';
     full=await callChatWithBackup(agent,messages,c=>{ full+=c; msg.textContent=full; body.scrollTop=body.scrollHeight });
     group.remove();
-    if(full.trim()) pushMsg({role:'agent',agentId:agent.id,content:full});
+    if(full.trim()){ pushMsg({role:'agent',agentId:agent.id,content:full}); if(autoRead) speak(full, agent); }
   }catch(e){ group.remove(); pushMsg({role:'agent',agentId:agent.id,content:'回复失败：'+e.message}) }
 }
 function stopGroup(){ groupStop=true }
@@ -1574,6 +1735,8 @@ function applySettings(){
   document.getElementById('themeSelect').value=settings.theme;
   document.getElementById('voiceToggle').classList.toggle('on',settings.voiceOn);
   document.getElementById('ttsMode').value=settings.ttsMode;
+  renderEdgeVoiceSelect(settings.edgeTts?.voice);
+  document.getElementById('edgeProxy').value=settings.edgeTts?.proxy||'';
   document.getElementById('ttsUrl').value=settings.onlineTts.url;
   document.getElementById('ttsKey').value=settings.onlineTts.key;
   document.getElementById('ttsModel').value=settings.onlineTts.model;
@@ -1590,32 +1753,47 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(window.speechSynthesis){ speechSynthesis.onvoiceschanged=()=>{} }
   pluginHooks.onInit.forEach(fn=>{ try{ fn() }catch(e){} });
 
-  // 边缘右滑返回：从左边缘按住向右拖动，跟随指示条；松手/拖过阈值即按层级返回（弹窗 > 对话 > 首页）
-  let gStart=null, gFired=false;
+  // 双向边缘滑动返回：左缘右滑→右箭头，右缘左滑→左箭头；箭头跟随手指，位移超 80px 松手 history.back()
+  const EDGE_W=40, EDGE_TRIGGER=80, EDGE_MAX=120;
+  let gStart=null;
   const edgeEl=()=>document.getElementById('edgeBack');
-  const hideEdge=()=>{ const el=edgeEl(); if(el){ el.hidden=true; el.style.width='0px' } };
+  const hideEdge=()=>{ const el=edgeEl(); if(el){ el.hidden=true; el.style.width='0px'; el.classList.remove('left','right'); const a=el.firstElementChild; if(a) a.style.opacity='0'; } };
+  const edgeBack=()=>{
+    if(uiState.chat || uiState.modals.length){ history.back(); }
+    else if(document.querySelector('.page.active')?.id!=='home'){ go('home'); }
+  };
   document.addEventListener('touchstart',e=>{
     const t=e.touches[0];
-    gStart={x:t.clientX,y:t.clientY,edge:t.clientX<72}; gFired=false;
+    const left=t.clientX<=EDGE_W, right=t.clientX>=window.innerWidth-EDGE_W;
+    if(!left && !right){ gStart=null; return }
+    gStart={x:t.clientX,y:t.clientY,left};
   },{passive:true});
   document.addEventListener('touchmove',e=>{
-    if(!gStart||!gStart.edge||gFired) return;
-    const t=e.touches[0]; const dx=t.clientX-gStart.x, dy=t.clientY-gStart.y;
-    if(dx<=0) return;
-    const horizontal=dx>Math.abs(dy)*1.1;
-    if(horizontal && canGoBack()){
-      const el=edgeEl();
-      if(el){ el.hidden=false; el.style.width=Math.min(dx,96)+'px'; el.firstChild.style.opacity=Math.min(1,dx/48); }
-    }
-    if(dx>36 && horizontal){ gFired=true; gStart=null; hideEdge(); backStep(); }
+    if(!gStart) return;
+    const t=e.touches[0];
+    const dx=t.clientX-gStart.x, dy=t.clientY-gStart.y;
+    const adx=gStart.left?dx:-dx;
+    if(adx<0) return;
+    const horizontal=adx>Math.abs(dy)*1.1;
+    if(!horizontal || !canGoBack()) return;
+    const el=edgeEl(); if(!el) return;
+    el.hidden=false;
+    el.classList.toggle('left', gStart.left);
+    el.classList.toggle('right', !gStart.left);
+    el.style.width=Math.min(adx,EDGE_MAX)+'px';
+    const arrow=el.firstElementChild;
+    if(arrow){ arrow.textContent=gStart.left?'›':'‹'; arrow.style.opacity=Math.min(1,adx/48); }
   },{passive:true});
-  document.addEventListener('touchend',e=>{
-    if(gStart&&gStart.edge&&!gFired){
-      const t=e.changedTouches[0]; const dx=t.clientX-gStart.x, dy=t.clientY-gStart.y;
-      if(dx>30 && dx>Math.abs(dy)*1.1 && canGoBack()){ backStep(); }
+  const endEdge=e=>{
+    if(gStart){
+      const t=e.changedTouches[0];
+      const dx=t.clientX-gStart.x, dy=t.clientY-gStart.y;
+      const adx=gStart.left?dx:-dx;
+      if(adx>EDGE_TRIGGER && adx>Math.abs(dy)*1.1 && canGoBack()){ edgeBack(); }
     }
     hideEdge(); gStart=null;
-  },{passive:true});
+  };
+  document.addEventListener('touchend',endEdge,{passive:true});
   document.addEventListener('touchcancel',()=>{ hideEdge(); gStart=null; },{passive:true});
 
   // 对话页菜单：点外部收起
