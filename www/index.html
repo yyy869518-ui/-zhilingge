@@ -300,9 +300,11 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
     </div>
     <div class="attach-menu" id="attachMenu" hidden>
       <button onclick="takePhoto()">📷 拍照</button>
+      <button onclick="pickImage()">🖼️ 相册/图片</button>
       <button onclick="pickFile()">📁 文件</button>
     </div>
     <input id="chatCameraFile" type="file" accept="image/*" capture="camera" style="display:none" onchange="onChatImage(event)">
+    <input id="chatImageFile" type="file" accept="image/*" style="display:none" onchange="onChatImage(event)">
     <input id="chatAnyFile" type="file" style="display:none" onchange="onChatFile(event)">
   </div>
 </div>
@@ -717,14 +719,28 @@ function renderTtsVoiceSelect(sel, selected){
 }
 function getNativeTTS(){ return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech) || null }
 function getVoices(){ return window.speechSynthesis ? speechSynthesis.getVoices() : [] }
+let currentAudio = null;   // 全局音频对象（HTML5 Audio，互斥防叠音）
+let ttsLoading = false;    // 是否处于「加载中」状态
+let ttsLoadingBtn = null;  // 正在加载的按钮引用
+let ttsToken = 0;          // 防抖令牌：使过期请求失效
 function stopSpeak(){
+  ttsToken++;                                                   // 使进行中的加载失效
+  if(currentAudio){ currentAudio.onended=null; currentAudio.onerror=null; try{ currentAudio.pause(); currentAudio.src=''; }catch(_){} currentAudio=null; }
   if(currentUtter){
     try{ const t=getNativeTTS(); if(t&&t.stop) t.stop() }catch(_){}
     if(currentUtter.stop){ try{ currentUtter.stop() }catch(_){} } else { try{ speechSynthesis.cancel() }catch(_){} }
-    currentUtter=null; refreshSpeakBtns();
+    currentUtter=null;
   }
+  ttsLoading=false; ttsLoadingBtn=null;
+  refreshSpeakBtns();
 }
-function refreshSpeakBtns(){ document.querySelectorAll('.msg-actions button[data-text]').forEach(b=>{ b.textContent=currentUtter?'⏹ 停止':'🔊 播放' }) }
+function refreshSpeakBtns(){
+  const speaking = !!currentUtter || !!currentAudio;
+  document.querySelectorAll('.msg-actions button[data-text]').forEach(b=>{
+    if(ttsLoading && b===ttsLoadingBtn){ b.textContent='⏳ 加载中...'; b.disabled=true; }
+    else { b.textContent=speaking?'⏹ 停止':'🔊 播放'; b.disabled=false; }
+  });
+}
 
 async function speak(text, agent){
   if(!settings.voiceOn) return;
@@ -751,28 +767,42 @@ async function speak(text, agent){
 }
 async function speakOnline(text, agent){
   const key=settings.siliconflowKey;
-  if(!key){ toast('未填写语音 API Key（设置 → 语音与发音）'); return }
+  if(!key){ ttsLoading=false; ttsLoadingBtn=null; refreshSpeakBtns(); toast('未填写语音 API Key（设置 → 语音与发音）'); return }
   const voice=(agent?.voice && TTS_VOICES.some(v=>v.id===agent.voice)) ? agent.voice : (settings.ttsVoiceDefault || TTS_VOICES[0].id);
+  const token = ++ttsToken;
   try{
     const res=await fetch(`${SF_TTS.url}/audio/speech`,{
       method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},
       body:JSON.stringify({model:SF_TTS.model,input:text,voice,response_format:'mp3',speed:settings.globalRate||1,gain:0})
     });
-    if(!res.ok){ let msg=res.statusText; try{ const e=await res.json(); msg=e.error?.message||msg }catch(_){} toast('在线 TTS 失败：'+msg); return }
+    if(token !== ttsToken) return;                     // 已被取消/替换
+    if(!res.ok){ let msg=res.statusText; try{ const e=await res.json(); msg=e.error?.message||msg }catch(_){} ttsLoading=false; ttsLoadingBtn=null; refreshSpeakBtns(); toast('在线 TTS 失败：'+msg); return }
     const blob=await res.blob();
+    if(token !== ttsToken) return;
+    // 互斥防抖：播放新音频前先停掉上一个，绝不允许叠音
+    if(currentAudio){ currentAudio.onended=null; currentAudio.onerror=null; try{ currentAudio.pause(); currentAudio.src=''; }catch(_){} currentAudio=null; }
     const audio=new Audio(URL.createObjectURL(blob));
-    currentUtter={stop:()=>{ try{audio.pause()}catch(_){} }};
-    audio.onended=()=>{ currentUtter=null; refreshSpeakBtns() };
-    audio.onerror=()=>{ currentUtter=null; refreshSpeakBtns() };
-    audio.play(); refreshSpeakBtns();
-  }catch(e){ toast('在线语音错误: '+e.message) }
+    currentAudio=audio;
+    ttsLoading=false; ttsLoadingBtn=null;
+    audio.onended=()=>{ if(currentAudio===audio){ currentAudio=null; } refreshSpeakBtns(); };
+    audio.onerror=()=>{ if(currentAudio===audio){ currentAudio=null; } toast('语音播放失败'); refreshSpeakBtns(); };
+    audio.play().catch(()=>{ if(currentAudio===audio){ currentAudio=null; } refreshSpeakBtns(); });
+    refreshSpeakBtns();
+  }catch(e){
+    if(token !== ttsToken) return;
+    ttsLoading=false; ttsLoadingBtn=null; refreshSpeakBtns();
+    toast('在线语音错误: '+e.message);
+  }
 }
 function toggleSpeak(btn){
   if(!settings.voiceOn){ toast('语音已关闭'); return }
-  if(currentUtter){ stopSpeak(); return }
+  if(ttsLoading && ttsLoadingBtn===btn) return;               // 加载中不可重复点击
+  if(currentUtter || currentAudio || ttsLoading){ stopSpeak(); return }  // 停止正在播放/加载
   const g=btn.closest('.msg-group');
   const agentId=g?.dataset.agentId;
   const agent=agentId?agentById(agentId):(current?.type==='agent'?agentById(current.id):null);
+  ttsLoading=true; ttsLoadingBtn=btn;
+  refreshSpeakBtns();
   speak(btn.dataset.text, agent);
 }
 // ---- 自动朗读快捷开关 ----
@@ -1590,6 +1620,7 @@ function toggleAttachMenu(){
 }
 function hideAttachMenu(){ const m=document.getElementById('attachMenu'); if(m) m.hidden=true; }
 function takePhoto(){ hideAttachMenu(); document.getElementById('chatCameraFile').click(); }
+function pickImage(){ hideAttachMenu(); document.getElementById('chatImageFile').click(); }
 function pickFile(){ hideAttachMenu(); document.getElementById('chatAnyFile').click(); }
 function setPendingImageFile(file){
   const reader=new FileReader();
