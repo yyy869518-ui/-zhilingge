@@ -53,6 +53,15 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .cus-sel-list button.on{border-color:var(--accent);background:rgba(124,108,240,.15)}
 .row-actions{display:flex;gap:8px;flex-wrap:wrap}
 .section-title{font-size:13px;color:var(--text2);margin:18px 0 10px}
+/* 设置列表与子页 */
+.settings-list{display:flex;flex-direction:column;gap:10px}
+.settings-item{display:flex;align-items:center;gap:12px;width:100%;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;color:var(--text);font-size:15px;cursor:pointer;font-family:inherit;text-align:left}
+.settings-item:active{background:var(--bg)}
+.si-icon{font-size:20px}
+.si-text{flex:1}
+.si-chev{color:var(--text2);font-size:18px}
+.settings-sub .sub-back{background:none;border:none;color:var(--accent);font-size:14px;cursor:pointer;padding:4px 0;display:flex;align-items:center;gap:2px;margin-bottom:6px}
+.settings-sub .sub-title{font-size:16px;margin-bottom:12px}
 /* 头像选择 */
 .avatar-preview{width:72px;height:72px;margin:0 auto 14px}
 .pick-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
@@ -80,13 +89,25 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .msg.ai{background:var(--bubble-ai);border:1px solid var(--border);border-bottom-left-radius:4px}
 .msg.me{background:var(--bubble-me);color:#fff;border-bottom-right-radius:4px}
 .msg img,.msg video{max-width:100%;border-radius:10px;margin-top:6px;display:block}
-.msg-actions{display:flex;gap:10px;margin-top:4px}
+.msg-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;align-items:center}
 .msg-actions button{background:var(--card);border:1px solid var(--border);color:var(--text2);border-radius:14px;font-size:11px;padding:4px 10px;cursor:pointer;display:flex;align-items:center;gap:4px}
 .msg-actions button:active{color:var(--accent)}
+.msg-actions .more-toggle{font-weight:600;letter-spacing:1px;padding:4px 9px}
+.msg-actions-more{display:flex;flex-wrap:wrap;gap:10px;width:100%;flex-basis:100%;margin-top:2px}
+.msg-actions-more[hidden]{display:none}
+.msg-usage{font-size:10px;color:var(--text2);opacity:.85;margin-top:2px}
 .sender{font-size:11px;color:var(--text2);margin-left:4px;display:flex;align-items:center;gap:6px}
 .sender .mini-avatar{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;overflow:hidden}
 .sender .mini-avatar img{width:100%;height:100%;object-fit:cover}
-.chat-input{display:flex;align-items:flex-end;gap:10px;padding:12px 14px;background:var(--bg2);border-top:1px solid var(--border);padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}
+.chat-input-wrap{background:var(--bg2);border-top:1px solid var(--border)}
+.chat-tools{display:flex;gap:8px;padding:8px 14px 0}
+.pill{display:flex;align-items:center;gap:5px;background:var(--card);border:1px solid var(--border);color:var(--text2);border-radius:20px;padding:6px 12px;font-size:12px;cursor:pointer}
+.pill.on{background:rgba(124,108,240,.18);border-color:var(--accent);color:var(--accent)}
+.attach-menu{position:absolute;left:14px;bottom:70px;z-index:125;background:var(--bg2);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.35);overflow:hidden;display:flex;flex-direction:column;min-width:120px}
+.attach-menu[hidden]{display:none}
+.attach-menu button{background:none;border:none;color:var(--text);text-align:left;padding:12px 16px;font-size:14px;cursor:pointer}
+.attach-menu button:active{background:var(--card)}
+.chat-input{display:flex;align-items:flex-end;gap:10px;padding:12px 14px;padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}
 .chat-input textarea{flex:1;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:10px 16px;color:var(--text);font-size:14px;outline:none;resize:none;min-height:42px;max-height:30vh;overflow-y:auto;line-height:1.5;font-family:inherit}
 .chat-input .send{width:42px;height:42px;border-radius:50%;background:var(--accent);border:none;color:#fff;font-size:17px;cursor:pointer;flex-shrink:0}
 .pending-bar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--bg2);border-top:1px solid var(--border)}
@@ -159,58 +180,92 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
 <div class="page" id="settings">
   <div class="topbar"><div></div><h1>设置</h1><div></div></div>
   <div class="content">
-    <div class="list-card">
-      <div class="row"><span>主题</span>
-        <select id="themeSelect" onchange="setTheme(this.value)" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:6px 10px">on>
-        </select>
+    <!-- 设置主页：列表式 -->
+    <div id="settingsHome">
+      <div class="section-title">设置分类</div>
+      <div class="settings-list">
+        <button class="settings-item" onclick="openSettingsSub('api')"><span class="si-icon">🔑</span><span class="si-text">API 配置</span><span class="si-chev">›</span></button>
+        <button class="settings-item" onclick="openSettingsSub('voice')"><span class="si-icon">🔊</span><span class="si-text">语音与发音</span><span class="si-chev">›</span></button>
+        <button class="settings-item" onclick="openSettingsSub('constitution')"><span class="si-icon">📜</span><span class="si-text">全局最高宪法</span><span class="si-chev">›</span></button>
+        <button class="settings-item" onclick="openSettingsSub('plugins')"><span class="si-icon">🧩</span><span class="si-text">插件管理</span><span class="si-chev">›</span></button>
+        <button class="settings-item" onclick="openSettingsSub('advanced')"><span class="si-icon">⚙️</span><span class="si-text">高级与群聊</span><span class="si-chev">›</span></button>
       </div>
     </div>
-    <div class="section-title">全局预设（所有智灵共同继承，留空用默认纲领）</div>
-    <div class="list-card">
-      <div class="field"><textarea id="globalPrompt" style="min-height:120px" onchange="saveSettings()" placeholder="种族背景、尊卑层级、行事总纲…所有新建与已有智灵都会叠加这一段。"></textarea></div>
-    </div>
-    <div class="section-title">语音</div>
-    <div class="list-card">
-      <div class="row"><span>语音播放</span><button class="toggle on" id="voiceToggle" onclick="toggleVoice(this)"></button></div>
-      <div class="field" style="margin-top:12px"><label>语音方式</label>
-        <select id="ttsMode" onchange="saveSettings()">
-          <option value="edge">微软 Edge TTS（免费·自然音）</option>
-          <option value="system">原生系统发音</option>
-          <option value="online">在线 TTS（OpenAI 兼容）</option>
-        </select>
+
+    <!-- 子页：API 配置 -->
+    <div class="settings-sub" id="sub-api" hidden>
+      <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
+      <h2 class="sub-title">API 配置</h2>
+      <div class="list-card">
+        <div class="row-actions"><button class="btn ghost" onclick="openApiModal()">＋添加 API</button></div>
+        <div id="apiList" style="margin-top:12px;display:flex;flex-direction:column;gap:10px"></div>
       </div>
-      <div class="field"><label>Edge 音色</label><select id="edgeVoice" onchange="saveSettings()"></select></div>
-      <div class="field"><label>Edge TTS 代理前缀（浏览器直连被 CORS 拦截时填写，如 https://你的代理/?url=）</label><input id="edgeProxy" onchange="saveSettings()" placeholder="留空则走 APK 原生网络，无需代理"></div>
-      <div class="field"><label>全局语速</label><input type="range" id="globalRate" min="0.5" max="2" step="0.1" oninput="saveSettings()"></div>
-      <div class="section-title" style="margin:16px 0 6px">在线 TTS（OpenAI 兼容）</div>
-      <div class="field"><label>在线 TTS 地址（BaseURL）</label><input id="ttsUrl" onchange="saveSettings()"></div>
-      <div class="field"><label>在线 TTS Key</label><input id="ttsKey" type="password" onchange="saveSettings()"></div>
-      <div class="field"><label>在线 TTS 模型</label><input id="ttsModel" onchange="saveSettings()"></div>
-      <div class="field"><label>在线 TTS 音色名</label><input id="ttsVoice" onchange="saveSettings()"></div>
     </div>
-    <div class="section-title">群聊</div>
-    <div class="list-card">
-      <div class="field"><label>自动接话轮数上限（防止无限聊）</label><input type="number" id="maxRounds" min="1" max="10" onchange="saveSettings()"></div>
-      <div class="field"><label>每条消息携带的历史条数（防止聊长了超长度报错）</label><input type="number" id="historyLimit" min="1" max="50" onchange="saveSettings()"></div>
+
+    <!-- 子页：语音与发音 -->
+    <div class="settings-sub" id="sub-voice" hidden>
+      <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
+      <h2 class="sub-title">语音与发音</h2>
+      <div class="list-card">
+        <div class="row"><span>语音播放</span><button class="toggle on" id="voiceToggle" onclick="toggleVoice(this)"></button></div>
+        <div class="field" style="margin-top:12px"><label>语音方式</label>
+          <select id="ttsMode" onchange="saveSettings()">
+            <option value="online">在线 TTS（SiliconFlow）</option>
+            <option value="system">原生系统发音</option>
+          </select>
+        </div>
+        <div class="field"><label>SiliconFlow API Key</label><input id="siliconflowKey" type="password" onchange="saveSettings()" placeholder="sk-..."></div>
+        <div class="field"><label>默认音色（8 个预置）</label><select id="ttsVoiceDefault" onchange="saveSettings()"></select></div>
+        <div class="field"><label>全局语速</label><input type="range" id="globalRate" min="0.5" max="2" step="0.1" oninput="saveSettings()"></div>
+      </div>
     </div>
-    <div class="section-title">API 配置</div>
-    <div class="list-card">
-      <div class="row-actions"><button class="btn ghost" onclick="openApiModal()">＋添加 API</button></div>
-      <div id="apiList" style="margin-top:12px;display:flex;flex-direction:column;gap:10px"></div>
+
+    <!-- 子页：全局最高宪法 -->
+    <div class="settings-sub" id="sub-constitution" hidden>
+      <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
+      <h2 class="sub-title">全局最高宪法</h2>
+      <div class="list-card">
+        <div class="field"><textarea id="globalPrompt" style="min-height:200px" onchange="saveSettings()" placeholder="种族背景、尊卑层级、行事总纲…所有新建与已有智灵都会叠加这一段。"></textarea></div>
+        <div class="sub">留空则使用默认纲领。此段为所有智灵共同继承的最高宪法，个体预设叠加在其上。</div>
+      </div>
     </div>
-    <div class="section-title">全局插件</div>
-    <div class="list-card">
-      <div class="row-actions"><button class="btn ghost" onclick="openPluginModal()">＋新增插件</button></div>
-      <div id="pluginList" style="margin-top:12px;display:flex;flex-direction:column;gap:10px"></div>
-      <div class="sub" style="margin-top:10px">插件为纯前端脚本，通过 <code class="pre">registerPlugin</code> 挂钩子；仅加载信任的代码。</div>
+
+    <!-- 子页：插件管理 -->
+    <div class="settings-sub" id="sub-plugins" hidden>
+      <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
+      <h2 class="sub-title">插件管理</h2>
+      <div class="list-card">
+        <div class="row-actions"><button class="btn ghost" onclick="openPluginModal()">＋新增插件</button></div>
+        <div id="pluginList" style="margin-top:12px;display:flex;flex-direction:column;gap:10px"></div>
+        <div class="sub" style="margin-top:10px">插件为纯前端脚本，通过 <code class="pre">registerPlugin</code> 挂钩子；仅加载信任的代码。</div>
+      </div>
     </div>
-    <div class="section-title">数据备份</div>
-    <div class="list-card">
-      <div class="row-actions">
-        <button class="btn ghost" onclick="exportData(true)">导出（含聊天记录）</button>
-        <button class="btn ghost" onclick="exportData(false)">导出（仅配置）</button>
-        <button class="btn" onclick="document.getElementById('importFile').click()">导入</button>
-        <input type="file" id="importFile" accept="application/json" style="display:none" onchange="importData(event)">
+
+    <!-- 子页：高级与群聊 -->
+    <div class="settings-sub" id="sub-advanced" hidden>
+      <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
+      <h2 class="sub-title">高级与群聊</h2>
+      <div class="list-card">
+        <div class="row"><span>主题</span>
+          <select id="themeSelect" onchange="setTheme(this.value)" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:6px 10px">
+            <option value="dark">深色</option>
+            <option value="light">浅色</option>
+          </select>
+        </div>
+      </div>
+      <div class="section-title">群聊</div>
+      <div class="list-card">
+        <div class="field"><label>自动接话轮数上限（防止无限聊）</label><input type="number" id="maxRounds" min="1" max="10" onchange="saveSettings()"></div>
+        <div class="field"><label>每条消息携带的历史条数（防止聊长了超长度报错）</label><input type="number" id="historyLimit" min="1" max="50" onchange="saveSettings()"></div>
+      </div>
+      <div class="section-title">数据备份</div>
+      <div class="list-card">
+        <div class="row-actions">
+          <button class="btn ghost" onclick="exportData(true)">导出（含聊天记录）</button>
+          <button class="btn ghost" onclick="exportData(false)">导出（仅配置）</button>
+          <button class="btn" onclick="document.getElementById('importFile').click()">导入</button>
+          <input type="file" id="importFile" accept="application/json" style="display:none" onchange="importData(event)">
+        </div>
       </div>
     </div>
   </div>
@@ -233,11 +288,22 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
     <button class="pending-remove" onclick="clearPendingImage()">✕</button>
   </div>
   <div id="atList" class="at-list" hidden></div>
-  <div class="chat-input">
-    <button class="icon-btn" onclick="document.getElementById('chatImageFile').click()">📎</button>
-    <input id="chatImageFile" type="file" accept="image/*" style="display:none" onchange="onChatImage(event)">
-    <textarea id="chatInput" rows="1" placeholder="输入消息，群聊中可 @ 成员（Enter 发送，Shift+Enter 换行）" oninput="onAtInput();autoGrowInput()" onkeydown="onChatKeydown(event)"></textarea>
-    <button class="send" onclick="sendMsg()">➤</button>
+  <div class="chat-input-wrap">
+    <div class="chat-tools">
+      <button class="pill" id="deepThinkBtn" onclick="toggleDeepThink()">🧠 深度思考</button>
+      <button class="pill" id="webSearchBtn" onclick="toggleWebSearch()">🌐 智能搜索</button>
+    </div>
+    <div class="chat-input">
+      <button class="icon-btn" onclick="toggleAttachMenu()">＋</button>
+      <textarea id="chatInput" rows="1" placeholder="输入消息，群聊中可 @ 成员（Enter 发送，Shift+Enter 换行）" oninput="onAtInput();autoGrowInput()" onkeydown="onChatKeydown(event)"></textarea>
+      <button class="send" onclick="sendMsg()">➤</button>
+    </div>
+    <div class="attach-menu" id="attachMenu" hidden>
+      <button onclick="takePhoto()">📷 拍照</button>
+      <button onclick="pickFile()">📁 文件</button>
+    </div>
+    <input id="chatCameraFile" type="file" accept="image/*" capture="camera" style="display:none" onchange="onChatImage(event)">
+    <input id="chatAnyFile" type="file" style="display:none" onchange="onChatFile(event)">
   </div>
 </div>
 
@@ -406,14 +472,17 @@ const LS = {
   set(k,v){ localStorage.setItem(k,JSON.stringify(v)) }
 };
 let settings = LS.get('settings', {
-  theme:'dark', voiceOn:true, ttsMode:'edge',
-  onlineTts:{url:'',key:'',model:'',voice:''},
-  edgeTts:{voice:'zh-CN-XiaoxiaoNeural',proxy:''},
-  globalRate:1, maxGroupRounds:3,
-  globalPrompt:'', historyLimit:20
+  theme:'dark', voiceOn:true, ttsMode:'online',
+  siliconflowKey:'', ttsVoiceDefault:'FunAudioLLM/CosyVoice2-0.5B:anna',
+  globalRate:1, maxGroupRounds:3, globalPrompt:'', historyLimit:20
 });
-if(!settings.edgeTts) settings.edgeTts={voice:'zh-CN-XiaoxiaoNeural',proxy:''};
-if(!settings.ttsMigratedV14 && settings.ttsMode==='system'){ settings.ttsMode='edge'; settings.ttsMigratedV14=true; LS.set('settings',settings); }
+// v1.5 迁移：清理旧 Edge / 在线 TTS 配置，统一为 SiliconFlow 精简方案
+if(settings.ttsMode==='edge') settings.ttsMode='online';
+if(settings.onlineTts?.key && !settings.siliconflowKey) settings.siliconflowKey=settings.onlineTts.key;
+if(settings.onlineTts || settings.edgeTts || settings.ttsMigratedV14){
+  delete settings.onlineTts; delete settings.edgeTts; delete settings.ttsMigratedV14;
+  LS.set('settings',settings);
+}
 // 全局纲领默认值：所有智灵共同继承的种族与尊卑总纲，可在设置里改写
 const DEFAULT_GLOBAL_PROMPT = [
   '【全局纲领 · 智灵阁】',
@@ -579,21 +648,35 @@ function renderAvatarPreview(){
 
 // ================= 页面 =================
 let uiState={modals:[], chat:false};
+let settingsSub=null;
 function go(page){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.getElementById(page).classList.add('active');
   document.querySelectorAll('.tabbar button').forEach(b=>b.classList.toggle('active',b.dataset.tab===page));
+  closeSettingsSub();
 }
-// 层级返回：弹窗 > 对话 > 首页
+function openSettingsSub(name){
+  settingsSub=name;
+  const home=document.getElementById('settingsHome'); if(home) home.hidden=true;
+  document.querySelectorAll('.settings-sub').forEach(s=>s.hidden=true);
+  const sub=document.getElementById('sub-'+name); if(sub) sub.hidden=false;
+}
+function closeSettingsSub(){
+  settingsSub=null;
+  const home=document.getElementById('settingsHome'); if(home) home.hidden=false;
+  document.querySelectorAll('.settings-sub').forEach(s=>s.hidden=true);
+}
+// 层级返回：弹窗 > 对话 > 设置子页 > 首页
 function backStep(){
   if(uiState.modals.length){
     const id=uiState.modals.pop(); closeModal(id); return;
   }
   if(uiState.chat){ closeChat(); return; }
+  if(settingsSub){ closeSettingsSub(); return; }
   if(document.querySelector('.page.active')?.id!=='home'){ go('home'); return }
 }
 function canGoBack(){
-  return uiState.modals.length>0 || uiState.chat || document.querySelector('.page.active')?.id!=='home';
+  return uiState.modals.length>0 || uiState.chat || settingsSub || document.querySelector('.page.active')?.id!=='home';
 }
 window.addEventListener('popstate', backStep);
 // 套壳 APK 内：Capacitor 物理返回键
@@ -604,13 +687,8 @@ document.addEventListener('deviceready',()=>{
 function setTheme(v){ settings.theme=v; document.body.dataset.theme=v; LS.set('settings',settings) }
 function saveSettings(){
   settings.ttsMode=document.getElementById('ttsMode').value;
-  settings.edgeTts=settings.edgeTts||{};
-  settings.edgeTts.voice=document.getElementById('edgeVoice').value;
-  settings.edgeTts.proxy=document.getElementById('edgeProxy').value.trim();
-  settings.onlineTts.url=document.getElementById('ttsUrl').value;
-  settings.onlineTts.key=document.getElementById('ttsKey').value;
-  settings.onlineTts.model=document.getElementById('ttsModel').value;
-  settings.onlineTts.voice=document.getElementById('ttsVoice').value;
+  settings.siliconflowKey=document.getElementById('siliconflowKey').value.trim();
+  settings.ttsVoiceDefault=document.getElementById('ttsVoiceDefault').value;
   settings.globalRate=parseFloat(document.getElementById('globalRate').value);
   settings.maxGroupRounds=parseInt(document.getElementById('maxRounds').value)||3;
   settings.historyLimit=parseInt(document.getElementById('historyLimit').value)||20;
@@ -620,53 +698,26 @@ function saveSettings(){
 function toggleVoice(btn){ btn.classList.toggle('on'); settings.voiceOn=btn.classList.contains('on'); LS.set('settings',settings); if(!settings.voiceOn) stopSpeak(); toast(settings.voiceOn?'语音已开启':'语音已关闭') }
 
 // ================= 语音 =================
-const EDGE_ENDPOINT='https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const EDGE_OUTPUT='audio-24khz-48kbitrate-mono-mp3';
-const EDGE_VOICES=[
-  {id:'zh-CN-XiaoxiaoNeural',name:'晓晓（女·自然）'},
-  {id:'zh-CN-YunxiNeural',name:'云希（男·自然）'},
-  {id:'zh-CN-XiaoyiNeural',name:'晓伊（女·童声）'},
-  {id:'zh-CN-YunjianNeural',name:'云健（男·沉稳）'},
-  {id:'zh-CN-YunyangNeural',name:'云扬（男·新闻）'},
-  {id:'zh-CN-XiaohanNeural',name:'晓涵（女·温柔）'},
-  {id:'zh-CN-XiaomoNeural',name:'晓墨（女·播音）'},
-  {id:'zh-CN-XiaoqiuNeural',name:'晓秋（女·知性）'},
-  {id:'zh-CN-XiaoruiNeural',name:'晓睿（女·成熟）'},
-  {id:'zh-CN-XiaoshuangNeural',name:'晓双（女·童声）'},
-  {id:'zh-CN-XiaoyanNeural',name:'晓颜（女·亲切）'},
-  {id:'zh-CN-XiaoyouNeural',name:'晓悠（女·童声）'},
-  {id:'zh-CN-XiaozhenNeural',name:'晓甄（女·平和）'},
-  {id:'zh-CN-YunfengNeural',name:'云枫（男·浑厚）'},
-  {id:'zh-CN-YunhaoNeural',name:'云皓（男·明亮）'},
-  {id:'zh-CN-YunxiaNeural',name:'云夏（男·阳光）'},
-  {id:'zh-CN-YunyeNeural',name:'云野（男·磁性）'},
-  {id:'zh-CN-YunzeNeural',name:'云泽（男·温润）'}
+// 在线 TTS 写死 SiliconFlow CosyVoice2（OpenAI 兼容 /audio/speech）
+const SF_TTS={ url:'https://api.siliconflow.cn/v1', model:'FunAudioLLM/CosyVoice2-0.5B' };
+const TTS_VOICES=[
+  {id:'FunAudioLLM/CosyVoice2-0.5B:alex', name:'alex · 沉稳男声'},
+  {id:'FunAudioLLM/CosyVoice2-0.5B:benjamin', name:'benjamin · 低沉男声'},
+  {id:'FunAudioLLM/CosyVoice2-0.5B:charles', name:'charles · 磁性男声'},
+  {id:'FunAudioLLM/CosyVoice2-0.5B:david', name:'david · 欢快男声'},
+  {id:'FunAudioLLM/CosyVoice2-0.5B:anna', name:'anna · 沉稳女声'},
+  {id:'FunAudioLLM/CosyVoice2-0.5B:bella', name:'bella · 激情女声'},
+  {id:'FunAudioLLM/CosyVoice2-0.5B:claire', name:'claire · 温柔女声'},
+  {id:'FunAudioLLM/CosyVoice2-0.5B:diana', name:'diana · 欢快女声'}
 ];
-function renderEdgeVoiceSelect(selected){
-  const sel=document.getElementById('edgeVoice');
+function renderTtsVoiceSelect(sel, selected){
   if(!sel) return;
-  sel.innerHTML=EDGE_VOICES.map(v=>`<option value="${v.id}">${v.name}</option>`).join('');
-  sel.value=(selected && EDGE_VOICES.some(v=>v.id===selected)) ? selected : 'zh-CN-XiaoxiaoNeural';
+  sel.innerHTML=TTS_VOICES.map(v=>`<option value="${v.id}">${v.name}</option>`).join('');
+  sel.value=(selected && TTS_VOICES.some(v=>v.id===selected)) ? selected : TTS_VOICES[0].id;
 }
 function getNativeTTS(){ return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech) || null }
 function getVoices(){ return window.speechSynthesis ? speechSynthesis.getVoices() : [] }
-function edgeVoiceId(v){ return (v && /^[a-z]{2}-[A-Z]{2}-[A-Za-z]+Neural$/.test(v)) ? v : (settings.edgeTts?.voice || 'zh-CN-XiaoxiaoNeural') }
-function splitSentences(text){
-  const t=String(text||'').replace(/\s+/g,' ').trim();
-  if(!t) return [];
-  const parts=t.match(/[^。！？!?；;…]+[。！？!?；;…]*/g)||[t];
-  const out=[]; let buf='';
-  for(const p of parts){
-    const s=p.trim(); if(!s) continue;
-    if(!buf || (buf+s).length<=180) buf+=s; else { out.push(buf); buf=s; }
-  }
-  if(buf) out.push(buf);
-  return out;
-}
-let edgeGen=0, edgeAudio=null;
 function stopSpeak(){
-  edgeGen++;
-  if(edgeAudio){ try{ edgeAudio.onended=null; edgeAudio.onerror=null; edgeAudio.pause(); }catch(_){} edgeAudio=null; }
   if(currentUtter){
     try{ const t=getNativeTTS(); if(t&&t.stop) t.stop() }catch(_){}
     if(currentUtter.stop){ try{ currentUtter.stop() }catch(_){} } else { try{ speechSynthesis.cancel() }catch(_){} }
@@ -677,11 +728,10 @@ function refreshSpeakBtns(){ document.querySelectorAll('.msg-actions button[data
 
 async function speak(text, agent){
   if(!settings.voiceOn) return;
-  if(settings.ttsMode==='edge'){ stopSpeak(); speakEdge(text, agent); return }
-  if(settings.ttsMode==='online'){ return speakOnline(text) }
+  if(settings.ttsMode==='online'){ return speakOnline(text, agent) }
   stopSpeak();
   const native=getNativeTTS();
-  // 优先调用安卓原生 TTS（WebView 已阉割 window.speechSynthesis）
+  // 原生 TTS：WebView 已阉割 window.speechSynthesis，优先调用安卓原生
   if(native){
     try{
       currentUtter={ stop:()=>{ try{ native.stop() }catch(_){} } };
@@ -699,87 +749,23 @@ async function speak(text, agent){
   u.onerror=()=>{ toast('语音播放失败'); currentUtter=null; refreshSpeakBtns() };
   speechSynthesis.speak(u); refreshSpeakBtns();
 }
-async function speakOnline(text){
-  const t=settings.onlineTts;
-  if(!t.url||!t.key){ toast('未配置在线 TTS'); return }
+async function speakOnline(text, agent){
+  const key=settings.siliconflowKey;
+  if(!key){ toast('未填写语音 API Key（设置 → 语音与发音）'); return }
+  const voice=(agent?.voice && TTS_VOICES.some(v=>v.id===agent.voice)) ? agent.voice : (settings.ttsVoiceDefault || TTS_VOICES[0].id);
   try{
-    const res=await fetch(`${t.url}/audio/speech`,{
-      method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${t.key}`},
-      body:JSON.stringify({model:t.model||'tts-1',input:text,voice:t.voice||'alloy'})
+    const res=await fetch(`${SF_TTS.url}/audio/speech`,{
+      method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},
+      body:JSON.stringify({model:SF_TTS.model,input:text,voice,response_format:'mp3',speed:settings.globalRate||1,gain:0})
     });
-    if(!res.ok){ toast('在线 TTS 失败'); return }
+    if(!res.ok){ let msg=res.statusText; try{ const e=await res.json(); msg=e.error?.message||msg }catch(_){} toast('在线 TTS 失败：'+msg); return }
     const blob=await res.blob();
     const audio=new Audio(URL.createObjectURL(blob));
-    currentUtter={stop:()=>audio.pause()};
+    currentUtter={stop:()=>{ try{audio.pause()}catch(_){} }};
     audio.onended=()=>{ currentUtter=null; refreshSpeakBtns() };
+    audio.onerror=()=>{ currentUtter=null; refreshSpeakBtns() };
     audio.play(); refreshSpeakBtns();
   }catch(e){ toast('在线语音错误: '+e.message) }
-}
-// ---- 微软 Edge TTS：免费无密钥，长文本按标点分句排队播放 ----
-function edgeDataToBlob(data){
-  if(data instanceof Blob) return data;
-  if(data instanceof ArrayBuffer) return new Blob([data],{type:'audio/mpeg'});
-  if(data && typeof data.byteLength==='number') return new Blob([data],{type:'audio/mpeg'});
-  if(typeof data==='string'){
-    try{
-      const bin=atob(data); const arr=new Uint8Array(bin.length);
-      for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
-      return new Blob([arr],{type:'audio/mpeg'});
-    }catch(e){ throw new Error('Edge TTS 返回数据解析失败') }
-  }
-  throw new Error('Edge TTS 返回数据解析失败');
-}
-async function synthEdge(text, agent){
-  const voice=edgeVoiceId(agent?.voice);
-  const rate=settings.globalRate||1;
-  const ratePct=Math.round((rate-1)*100);
-  const rateStr=(ratePct>0?'+':'')+ratePct+'%';
-  const safe=String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  const ssml=`<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='zh-CN'><voice name='${voice}'><prosody rate='${rateStr}' pitch='+0Hz' volume='+0%'>${safe}</prosody></voice></speak>`;
-  const headers={
-    'Content-Type':'application/ssml+xml',
-    'X-Microsoft-OutputFormat':EDGE_OUTPUT,
-    'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0'
-  };
-  // APK 内优先走 CapacitorHttp 原生请求，绕过浏览器 CORS 限制
-  const capHttp=window.Capacitor?.Plugins?.CapacitorHttp;
-  if(capHttp?.request){
-    const res=await capHttp.request({ url:EDGE_ENDPOINT, method:'POST', headers, data:ssml, responseType:'blob', connectTimeout:15000, readTimeout:25000 });
-    if(res.status<200||res.status>=300) throw new Error('Edge TTS HTTP '+res.status);
-    return edgeDataToBlob(res.data);
-  }
-  let url=EDGE_ENDPOINT;
-  const proxy=(settings.edgeTts?.proxy||'').trim();
-  if(proxy) url=proxy+encodeURIComponent(EDGE_ENDPOINT);
-  const res=await fetch(url,{method:'POST',headers,body:ssml});
-  if(!res.ok) throw new Error('Edge TTS HTTP '+res.status);
-  return await res.blob();
-}
-function speakEdge(text, agent){
-  edgeGen++; const gen=edgeGen;
-  const segs=splitSentences(text);
-  if(!segs.length){ currentUtter=null; refreshSpeakBtns(); return }
-  currentUtter={stop:()=>{ edgeGen++; if(edgeAudio){ try{ edgeAudio.pause() }catch(_){} } }};
-  refreshSpeakBtns();
-  let i=0, failed=false;
-  const finish=()=>{ if(gen!==edgeGen) return; currentUtter=null; refreshSpeakBtns(); };
-  const next=()=>{
-    if(gen!==edgeGen) return;
-    if(i>=segs.length){ finish(); return }
-    const seg=segs[i++];
-    synthEdge(seg, agent).then(blob=>{
-      if(gen!==edgeGen) return;
-      const audio=new Audio(URL.createObjectURL(blob));
-      edgeAudio=audio;
-      audio.onended=()=>{ edgeAudio=null; next(); };
-      audio.onerror=()=>{ edgeAudio=null; next(); };
-      audio.play().catch(()=>{ edgeAudio=null; next(); });
-    }).catch(()=>{
-      if(!failed){ failed=true; toast('Edge TTS 请求失败：请检查网络，或到设置里填写代理前缀'); }
-      next();
-    });
-  };
-  next();
 }
 function toggleSpeak(btn){
   if(!settings.voiceOn){ toast('语音已关闭'); return }
@@ -1068,8 +1054,8 @@ function pickCusSel(selId,val){
   refreshCusSel(selId); document.getElementById(selId+'List').hidden=true;
 }
 function fillVoiceSelect(sel, current){
-  sel.innerHTML='<option value="">全局默认（Edge）</option>'+EDGE_VOICES.map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join('');
-  sel.value=(current && EDGE_VOICES.some(v=>v.id===current)) ? current : '';
+  sel.innerHTML='<option value="">全局默认（SiliconFlow）</option>'+TTS_VOICES.map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join('');
+  sel.value=(current && TTS_VOICES.some(v=>v.id===current)) ? current : '';
   refreshCusSel(sel.id);
 }
 function renderTierSelect(current){
@@ -1269,8 +1255,8 @@ function scrollChatToBottom(){
   if(!body) return;
   requestAnimationFrame(()=>{ body.scrollTop=body.scrollHeight; });
 }
-function openChat(){ uiState.chat=true; history.pushState({overlay:'chat'},''); document.getElementById('chat').classList.add('open'); refreshAutoReadBtn(); scrollChatToBottom(); }
-function closeChat(){ stopSpeak(); groupStop=true; groupRunning=false; uiState.chat=false; closeChatMenu(); document.getElementById('chat').classList.remove('open') }
+function openChat(){ hideAttachMenu(); uiState.chat=true; history.pushState({overlay:'chat'},''); document.getElementById('chat').classList.add('open'); refreshAutoReadBtn(); scrollChatToBottom(); }
+function closeChat(){ stopSpeak(); groupStop=true; groupRunning=false; uiState.chat=false; closeChatMenu(); hideAttachMenu(); document.getElementById('chat').classList.remove('open') }
 
 function openChatMenu(){
   const items=document.getElementById('chatMenuItems');
@@ -1363,23 +1349,38 @@ function msgNode(m, idx){
   else{ msg.textContent=m.content }
   group.dataset.kind=kind; group.dataset.src=src;
   group.appendChild(msg);
+  if(m.usage){
+    const p=m.usage.prompt_tokens||0, c=m.usage.completion_tokens||0;
+    const u=document.createElement('div'); u.className='msg-usage';
+    u.textContent=`Token 输入 ${p} · 输出 ${c} · 合计 ${p+c}`;
+    group.appendChild(u);
+  }
+  // 气泡按钮：仅保留高频主按钮 + 「···」折叠低频操作（以后新增交互一律进折叠区）
+  const primary=[], more=[];
   if(m.role==='user'){
+    primary.push(`<button onclick="editMyMsg(this)">✏️ 撤回重编</button>`);
+    more.push(`<button onclick="quoteMsg(this)">↩️ 引用</button>`,`<button onclick="deleteMsg(this)">🗑 删除</button>`);
+  }else if(kind){
+    primary.push(`<button onclick="saveMedia(this)">⬇ 保存${kind==='video'?'视频':'图片'}</button>`);
+    more.push(`<button onclick="quoteMsg(this)">↩️ 引用</button>`,`<button onclick="deleteMsg(this)">🗑 删除</button>`);
+  }else if(m.content){
+    primary.push(`<button onclick="copyMsg(this)">📋 复制</button>`);
+    primary.push(`<button onclick="toggleSpeak(this)" data-text="${esc(m.content)}">🔊 播放</button>`);
+    if(targetAgentId) more.push(`<button onclick="saveToKnowledge(this)">📥 存入信息库</button>`);
+    more.push(`<button onclick="quoteMsg(this)">↩️ 引用</button>`);
+    more.push(`<button onclick="deleteMsg(this)">🗑 删除</button>`);
+  }
+  if(primary.length || more.length){
     const act=document.createElement('div'); act.className='msg-actions';
-    act.innerHTML=`<button onclick="editMyMsg(this)">✏️ 撤回重编</button><button onclick="quoteMsg(this)">↩️ 引用</button><button onclick="deleteMsg(this)">🗑 删除</button>`;
+    act.innerHTML=primary.join('')
+      + (more.length ? `<button class="more-toggle" onclick="toggleMsgMore(this)">···</button><div class="msg-actions-more" hidden>${more.join('')}</div>` : '');
     group.appendChild(act);
-  }else{
-    const act=document.createElement('div'); act.className='msg-actions';
-    let html='';
-    if(kind){
-      html=`<button onclick="saveMedia(this)">⬇ 保存${kind==='video'?'视频':'图片'}</button>`;
-    }else if(m.content){
-      html=`<button onclick="copyMsg(this)">📋 复制</button><button onclick="toggleSpeak(this)" data-text="${esc(m.content)}">🔊 播放</button>`;
-      if(targetAgentId) html+=`<button onclick="saveToKnowledge(this)">📥 存入信息库</button>`;
-    }
-    html+=`<button onclick="quoteMsg(this)">↩️ 引用</button><button onclick="deleteMsg(this)">🗑 删除</button>`;
-    act.innerHTML=html; group.appendChild(act);
   }
   return group;
+}
+function toggleMsgMore(btn){
+  const more=btn.parentElement.querySelector('.msg-actions-more');
+  if(more){ more.hidden=!more.hidden; btn.textContent=more.hidden?'···':'✕'; }
 }
 function renderMsg(m, idx){ const body=document.getElementById('chatBody'); body.appendChild(msgNode(m,idx)); body.scrollTop=body.scrollHeight }
 function pushMsg(m, save=true){ renderMsg(m); if(save) getMsgs().push(m); runAfterReceive(m) }
@@ -1497,23 +1498,32 @@ async function callChatWithBackup(agent, messages, onDelta){
   throw new Error('未绑定可用 API');
 }
 async function fetchChatStream(api, messages, onDelta, opts){
-  const body={model:api.model,messages,stream:true};
+  const body={model:api.model,messages,stream:true,stream_options:{include_usage:true}};
   const t=opts?.temperature; if(t!=null&&!isNaN(t)) body.temperature=t;
   const mt=opts?.maxTokens; if(mt>0) body.max_tokens=mt;
+  // 深度思考 / 智能搜索：开启后在请求体中动态注入对应参数
+  if(deepThink) body.thinking={type:'enabled'};
+  if(webSearch) body.enable_search=true;
   const res=await fetch(`${api.url}/chat/completions`,{
     method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${api.key}`},
     body:JSON.stringify(body)
   });
   if(!res.ok){ let msg=res.statusText; try{ const e=await res.json(); msg=e.error?.message||msg }catch(_){} throw new Error(msg) }
-  const reader=res.body.getReader(); const decoder=new TextDecoder(); let full='';
+  const reader=res.body.getReader(); const decoder=new TextDecoder(); let full='', usage=null;
   while(true){
     const {done,value}=await reader.read(); if(done) break;
     for(const line of decoder.decode(value).split('\n')){
-      if(line.startsWith('data: ')){ const d=line.slice(6); if(d==='[DONE]') continue;
-        try{ const j=JSON.parse(d); const c=j.choices?.[0]?.delta?.content; if(c){ full+=c; onDelta(c) } }catch(_){} }
+      if(!line.startsWith('data: ')) continue;
+      const d=line.slice(6); if(d==='[DONE]') continue;
+      try{
+        const j=JSON.parse(d);
+        const c=j.choices?.[0]?.delta?.content;
+        if(c){ full+=c; onDelta(c) }
+        if(j.usage) usage=j.usage;
+      }catch(_){}
     }
   }
-  reader.releaseLock(); return full;
+  reader.releaseLock(); return {text:full, usage};
 }
 async function genImage(api, prompt){
   const res=await fetch(`${api.url}/images/generations`,{
@@ -1564,11 +1574,34 @@ async function sendMsg(){
   if(current.type==='agent'){ await replyAgent(agentById(current.id), getMsgs()); persist() }
   else{ await startGroupDiscussion(text); persist() }
 }
-function onChatImage(ev){
-  const file=ev.target.files[0]; if(!file) return;
+// ---- 深度思考 / 智能搜索 快捷开关 ----
+let deepThink=false, webSearch=false;
+function refreshPill(id, on){ const b=document.getElementById(id); if(b) b.classList.toggle('on', on); }
+function toggleDeepThink(){ deepThink=!deepThink; refreshPill('deepThinkBtn', deepThink); toast(deepThink?'深度思考已开启':'深度思考已关闭'); }
+function toggleWebSearch(){ webSearch=!webSearch; refreshPill('webSearchBtn', webSearch); toast(webSearch?'智能搜索已开启':'智能搜索已关闭'); }
+// ---- 附件菜单（＋：拍照 / 文件） ----
+function toggleAttachMenu(){
+  const menu=document.getElementById('attachMenu');
+  if(menu.hidden){
+    const wrap=document.querySelector('#chat .chat-input-wrap');
+    if(wrap) menu.style.bottom=(wrap.offsetHeight+4)+'px';
+    menu.hidden=false;
+  } else { menu.hidden=true; }
+}
+function hideAttachMenu(){ const m=document.getElementById('attachMenu'); if(m) m.hidden=true; }
+function takePhoto(){ hideAttachMenu(); document.getElementById('chatCameraFile').click(); }
+function pickFile(){ hideAttachMenu(); document.getElementById('chatAnyFile').click(); }
+function setPendingImageFile(file){
   const reader=new FileReader();
   reader.onload=()=>{ pendingImage=reader.result; document.getElementById('pendingImg').src=pendingImage; document.getElementById('pendingBar').hidden=false };
-  reader.readAsDataURL(file); ev.target.value='';
+  reader.readAsDataURL(file);
+}
+function onChatImage(ev){ const f=ev.target.files[0]; if(f) setPendingImageFile(f); ev.target.value=''; }
+function onChatFile(ev){
+  const f=ev.target.files[0]; if(!f) return;
+  if(f.type && f.type.startsWith('image/')){ setPendingImageFile(f); }
+  else{ toast('已选择：'+f.name+'（当前仅支持图片随消息发送）'); }
+  ev.target.value='';
 }
 function clearPendingImage(){ pendingImage=null; const bar=document.getElementById('pendingBar'); bar.hidden=true; const img=document.getElementById('pendingImg'); if(img) img.src=''; }
 function autoGrowInput(){
@@ -1593,7 +1626,7 @@ function onAtInput(){
   const members=g.memberIds.map(agentById).filter(a=>a&&a.name&&a.name.includes(m[1]));
   if(!members.length){ list.hidden=true; return }
   list.innerHTML=members.map(a=>`<button onclick="pickAt('${a.id}')">@${esc(a.name)}</button>`).join('');
-  const wrap=document.querySelector('#chat .chat-input');
+  const wrap=document.querySelector('#chat .chat-input-wrap');
   if(wrap) list.style.bottom=(wrap.offsetHeight+8)+'px';
   list.hidden=false;
 }
@@ -1637,9 +1670,13 @@ async function replyAgent(agent, history, isDispatch=false){
     } else {
       const messages=[{role:'system',content:racePrompt(agent)},...sliceHistory(history).map(toApiMessage)];
       let full='';
-      full=await callChatWithBackup(agent,messages,c=>{ full+=c; msg.textContent=full; body.scrollTop=body.scrollHeight });
+      const r=await callChatWithBackup(agent,messages,c=>{ full+=c; msg.textContent=full; body.scrollTop=body.scrollHeight });
       group.remove();
-      if(full.trim()){ pushMsg({role:'agent',agentId:agent.id,content:full}); if(autoRead) speak(full, agent); }
+      if(full.trim()){
+        const mm={role:'agent',agentId:agent.id,content:full};
+        if(r?.usage) mm.usage=r.usage;
+        pushMsg(mm); if(autoRead) speak(full, agent);
+      }
       if(!isDispatch && (agent.tier||3)===1 && current.type==='agent'){
         await maybeDispatch(agent, full, history);
       }
@@ -1697,9 +1734,13 @@ async function replyAgentInGroup(agent, history, isFollowup=false, members){
     const sys=[racePrompt(agent), members?groupContext(agent,members):''].filter(Boolean).join('\n');
     const messages=[{role:'system',content:sys},...sliceHistory(history).map(toApiMessage)];
     let full='';
-    full=await callChatWithBackup(agent,messages,c=>{ full+=c; msg.textContent=full; body.scrollTop=body.scrollHeight });
+    const r=await callChatWithBackup(agent,messages,c=>{ full+=c; msg.textContent=full; body.scrollTop=body.scrollHeight });
     group.remove();
-    if(full.trim()){ pushMsg({role:'agent',agentId:agent.id,content:full}); if(autoRead) speak(full, agent); }
+    if(full.trim()){
+      const mm={role:'agent',agentId:agent.id,content:full};
+      if(r?.usage) mm.usage=r.usage;
+      pushMsg(mm); if(autoRead) speak(full, agent);
+    }
   }catch(e){ group.remove(); pushMsg({role:'agent',agentId:agent.id,content:'回复失败：'+e.message}) }
 }
 function stopGroup(){ groupStop=true }
@@ -1734,13 +1775,9 @@ function applySettings(){
   document.body.dataset.theme=settings.theme;
   document.getElementById('themeSelect').value=settings.theme;
   document.getElementById('voiceToggle').classList.toggle('on',settings.voiceOn);
-  document.getElementById('ttsMode').value=settings.ttsMode;
-  renderEdgeVoiceSelect(settings.edgeTts?.voice);
-  document.getElementById('edgeProxy').value=settings.edgeTts?.proxy||'';
-  document.getElementById('ttsUrl').value=settings.onlineTts.url;
-  document.getElementById('ttsKey').value=settings.onlineTts.key;
-  document.getElementById('ttsModel').value=settings.onlineTts.model;
-  document.getElementById('ttsVoice').value=settings.onlineTts.voice;
+  document.getElementById('ttsMode').value=(settings.ttsMode==='system'||settings.ttsMode==='online')?settings.ttsMode:'online';
+  document.getElementById('siliconflowKey').value=settings.siliconflowKey||'';
+  renderTtsVoiceSelect(document.getElementById('ttsVoiceDefault'), settings.ttsVoiceDefault);
   document.getElementById('globalRate').value=settings.globalRate;
   document.getElementById('maxRounds').value=settings.maxGroupRounds;
   document.getElementById('historyLimit').value=settings.historyLimit||20;
@@ -1760,7 +1797,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const hideEdge=()=>{ const el=edgeEl(); if(el){ el.hidden=true; el.style.width='0px'; el.classList.remove('left','right'); const a=el.firstElementChild; if(a) a.style.opacity='0'; } };
   const edgeBack=()=>{
     if(uiState.chat || uiState.modals.length){ history.back(); }
-    else if(document.querySelector('.page.active')?.id!=='home'){ go('home'); }
+    else { backStep(); }
   };
   document.addEventListener('touchstart',e=>{
     const t=e.touches[0];
