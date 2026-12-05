@@ -781,6 +781,17 @@ async function speak(text, agent){
   u.onerror=()=>{ toast('语音播放失败'); currentUtter=null; refreshSpeakBtns() };
   speechSynthesis.speak(u); refreshSpeakBtns();
 }
+// ---- 全局文本清洗：去除 Markdown / Emoji / 冗余空白 ----
+function cleanTextForTTS(text){
+  let t = String(text||'');
+  // 1) 删除 Markdown 语法符号
+  t = t.replace(/[*#>`|~_\\-]/g, ' ');
+  // 2) 删除 Emoji / 变体选择符 / 零宽连接符
+  t = t.replace(/(?:[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]|[\uFE0F]|[\u200D])/g, ' ');
+  // 3) 折叠连续空白/换行为单个空格
+  t = t.replace(/\s+/g, ' ').trim();
+  return t;
+}
 // ---- 长文本分句：按标点切分，每句最多 50 字 ----
 function splitTtsText(text){
   const t=String(text||'').replace(/\s+/g,' ').trim();
@@ -799,22 +810,31 @@ function splitTtsText(text){
   if(buf) out.push(buf);
   return out;
 }
-// 合成单句 → 返回 Audio 对象
+// 合成单句 → 返回 Audio 对象（清洗 + try/finally + 10 秒超时，失败抛错交由上层跳过）
 async function synthTtsSegment(seg, agent){
   const key=settings.siliconflowKey;
   const voice=(agent?.voice && TTS_VOICES.some(v=>v.id===agent.voice)) ? agent.voice : (settings.ttsVoiceDefault || TTS_VOICES[0].id);
-  const res=await fetch(`${SF_TTS.url}/audio/speech`,{
-    method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},
-    body:JSON.stringify({model:SF_TTS.model,input:seg,voice,response_format:'mp3',speed:settings.globalRate||1,gain:0})
-  });
-  if(!res.ok){ let msg=res.statusText; try{ const e=await res.json(); msg=e.error?.message||msg }catch(_){} throw new Error(msg); }
-  const blob=await res.blob();
-  return new Audio(URL.createObjectURL(blob));
+  const clean = cleanTextForTTS(seg);   // 最后一层兜底：再清洗一次
+  if(!clean) throw new Error('清洗后文本为空');
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(), 10000);   // 10 秒超时，防止一直卡在「加载中」
+  try{
+    const res=await fetch(`${SF_TTS.url}/audio/speech`,{
+      method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},
+      body:JSON.stringify({model:SF_TTS.model,input:clean,voice,response_format:'mp3',speed:settings.globalRate||1,gain:0}),
+      signal:controller.signal
+    });
+    if(!res.ok){ let msg=res.statusText; try{ const e=await res.json(); msg=e.error?.message||msg }catch(_){} throw new Error('HTTP '+res.status+' '+msg); }
+    const blob=await res.blob();
+    return new Audio(URL.createObjectURL(blob));
+  }finally{
+    clearTimeout(timer);
+  }
 }
 function speakOnline(text, agent){
   const key=settings.siliconflowKey;
   if(!key){ ttsLoading=false; ttsLoadingBtn=null; refreshSpeakBtns(); toast('未填写语音 API Key（设置 → 语音与发音）'); return }
-  const segs=splitTtsText(text);
+  const segs=splitTtsText(cleanTextForTTS(text));
   if(!segs.length){ ttsLoading=false; ttsLoadingBtn=null; refreshSpeakBtns(); return }
   const gen=++ttsToken;
   ttsAbortSession();                 // 停掉上一个会话，防叠音
@@ -834,10 +854,11 @@ function ttsPump(gen, agent){
       ttsAudioQueue.push(audio);
       ttsPump(gen, agent);           // 下一句请求又发出去
       ttsPlayNext(gen);              // 确保在播放
-    }).catch(()=>{
+    }).catch(err=>{
       if(gen!==ttsToken) return;
+      console.warn('[TTS] 合成失败，跳过该句：', JSON.stringify(seg).slice(0,80), err?.message||err);
       ttsSynthBusy=false;
-      ttsPump(gen, agent);           // 该句失败，跳过继续
+      ttsPump(gen, agent);           // 该句失败，跳过继续下一句
       ttsPlayNext(gen);
     });
   } else {
