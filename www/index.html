@@ -719,13 +719,29 @@ function renderTtsVoiceSelect(sel, selected){
 }
 function getNativeTTS(){ return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech) || null }
 function getVoices(){ return window.speechSynthesis ? speechSynthesis.getVoices() : [] }
-let currentAudio = null;   // 全局音频对象（HTML5 Audio，互斥防叠音）
+let currentAudio = null;   // 全局音频对象（当前正在播放的 HTML5 Audio，互斥防叠音）
 let ttsLoading = false;    // 是否处于「加载中」状态
 let ttsLoadingBtn = null;  // 正在加载的按钮引用
 let ttsToken = 0;          // 防抖令牌：使过期请求失效
-function stopSpeak(){
-  ttsToken++;                                                   // 使进行中的加载失效
+let ttsTextQueue = [];     // 待合成文本队列（切分后的短句）
+let ttsAudioQueue = [];    // 待播放音频队列（已合成好的 Audio）
+let ttsSynthBusy = false;  // 是否有一个合成请求在途
+let ttsPlaying = false;    // 是否有音频正在播放
+let ttsSessionActive = false; // 整个分句播放会话是否进行中（含句间等待）
+let ttsPlayedAny = false;  // 本次会话是否成功播放过至少一句
+function clearTtsQueues(){
+  ttsAudioQueue.forEach(a=>{ try{ URL.revokeObjectURL(a.src); }catch(_){} });
+  ttsAudioQueue=[];
+  ttsTextQueue=[];
+}
+function ttsAbortSession(){
   if(currentAudio){ currentAudio.onended=null; currentAudio.onerror=null; try{ currentAudio.pause(); currentAudio.src=''; }catch(_){} currentAudio=null; }
+  clearTtsQueues();
+  ttsSynthBusy=false; ttsPlaying=false; ttsSessionActive=false;
+}
+function stopSpeak(){
+  ttsToken++;                        // 使进行中的加载/合成失效
+  ttsAbortSession();                 // 终止当前音频 + 清空所有待播放队列
   if(currentUtter){
     try{ const t=getNativeTTS(); if(t&&t.stop) t.stop() }catch(_){}
     if(currentUtter.stop){ try{ currentUtter.stop() }catch(_){} } else { try{ speechSynthesis.cancel() }catch(_){} }
@@ -735,7 +751,7 @@ function stopSpeak(){
   refreshSpeakBtns();
 }
 function refreshSpeakBtns(){
-  const speaking = !!currentUtter || !!currentAudio;
+  const speaking = !!currentUtter || !!currentAudio || ttsSessionActive;
   document.querySelectorAll('.msg-actions button[data-text]').forEach(b=>{
     if(ttsLoading && b===ttsLoadingBtn){ b.textContent='⏳ 加载中...'; b.disabled=true; }
     else { b.textContent=speaking?'⏹ 停止':'🔊 播放'; b.disabled=false; }
@@ -765,39 +781,103 @@ async function speak(text, agent){
   u.onerror=()=>{ toast('语音播放失败'); currentUtter=null; refreshSpeakBtns() };
   speechSynthesis.speak(u); refreshSpeakBtns();
 }
-async function speakOnline(text, agent){
+// ---- 长文本分句：按标点切分，每句最多 50 字 ----
+function splitTtsText(text){
+  const t=String(text||'').replace(/\s+/g,' ').trim();
+  if(!t) return [];
+  const clauses=t.match(/[^，,。.？?！!；;、…]+[，,。.？?！!；;、…]*/g)||[t];
+  const out=[]; let buf='';
+  for(const c of clauses){
+    const s=c.trim(); if(!s) continue;
+    if(s.length>50){
+      if(buf){ out.push(buf); buf=''; }
+      for(let i=0;i<s.length;i+=50) out.push(s.slice(i,i+50));
+      continue;
+    }
+    if(!buf || (buf+s).length<=50) buf+=s; else { out.push(buf); buf=s; }
+  }
+  if(buf) out.push(buf);
+  return out;
+}
+// 合成单句 → 返回 Audio 对象
+async function synthTtsSegment(seg, agent){
+  const key=settings.siliconflowKey;
+  const voice=(agent?.voice && TTS_VOICES.some(v=>v.id===agent.voice)) ? agent.voice : (settings.ttsVoiceDefault || TTS_VOICES[0].id);
+  const res=await fetch(`${SF_TTS.url}/audio/speech`,{
+    method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},
+    body:JSON.stringify({model:SF_TTS.model,input:seg,voice,response_format:'mp3',speed:settings.globalRate||1,gain:0})
+  });
+  if(!res.ok){ let msg=res.statusText; try{ const e=await res.json(); msg=e.error?.message||msg }catch(_){} throw new Error(msg); }
+  const blob=await res.blob();
+  return new Audio(URL.createObjectURL(blob));
+}
+function speakOnline(text, agent){
   const key=settings.siliconflowKey;
   if(!key){ ttsLoading=false; ttsLoadingBtn=null; refreshSpeakBtns(); toast('未填写语音 API Key（设置 → 语音与发音）'); return }
-  const voice=(agent?.voice && TTS_VOICES.some(v=>v.id===agent.voice)) ? agent.voice : (settings.ttsVoiceDefault || TTS_VOICES[0].id);
-  const token = ++ttsToken;
-  try{
-    const res=await fetch(`${SF_TTS.url}/audio/speech`,{
-      method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},
-      body:JSON.stringify({model:SF_TTS.model,input:text,voice,response_format:'mp3',speed:settings.globalRate||1,gain:0})
+  const segs=splitTtsText(text);
+  if(!segs.length){ ttsLoading=false; ttsLoadingBtn=null; refreshSpeakBtns(); return }
+  const gen=++ttsToken;
+  ttsAbortSession();                 // 停掉上一个会话，防叠音
+  ttsTextQueue=segs.slice();         // 建立「待合成文本队列」
+  ttsPlayedAny=false;
+  ttsPump(gen, agent);               // 启动流水线：先合成第一句
+}
+// 合成流水线：保持一个合成请求在途，连续预加载填满「待播放音频队列」
+function ttsPump(gen, agent){
+  if(gen!==ttsToken) return;
+  if(ttsTextQueue.length && !ttsSynthBusy){
+    const seg=ttsTextQueue.shift();
+    ttsSynthBusy=true;
+    synthTtsSegment(seg, agent).then(audio=>{
+      if(gen!==ttsToken) return;
+      ttsSynthBusy=false;
+      ttsAudioQueue.push(audio);
+      ttsPump(gen, agent);           // 下一句请求又发出去
+      ttsPlayNext(gen);              // 确保在播放
+    }).catch(()=>{
+      if(gen!==ttsToken) return;
+      ttsSynthBusy=false;
+      ttsPump(gen, agent);           // 该句失败，跳过继续
+      ttsPlayNext(gen);
     });
-    if(token !== ttsToken) return;                     // 已被取消/替换
-    if(!res.ok){ let msg=res.statusText; try{ const e=await res.json(); msg=e.error?.message||msg }catch(_){} ttsLoading=false; ttsLoadingBtn=null; refreshSpeakBtns(); toast('在线 TTS 失败：'+msg); return }
-    const blob=await res.blob();
-    if(token !== ttsToken) return;
-    // 互斥防抖：播放新音频前先停掉上一个，绝不允许叠音
-    if(currentAudio){ currentAudio.onended=null; currentAudio.onerror=null; try{ currentAudio.pause(); currentAudio.src=''; }catch(_){} currentAudio=null; }
-    const audio=new Audio(URL.createObjectURL(blob));
-    currentAudio=audio;
-    ttsLoading=false; ttsLoadingBtn=null;
-    audio.onended=()=>{ if(currentAudio===audio){ currentAudio=null; } refreshSpeakBtns(); };
-    audio.onerror=()=>{ if(currentAudio===audio){ currentAudio=null; } toast('语音播放失败'); refreshSpeakBtns(); };
-    audio.play().catch(()=>{ if(currentAudio===audio){ currentAudio=null; } refreshSpeakBtns(); });
-    refreshSpeakBtns();
-  }catch(e){
-    if(token !== ttsToken) return;
-    ttsLoading=false; ttsLoadingBtn=null; refreshSpeakBtns();
-    toast('在线语音错误: '+e.message);
+  } else {
+    ttsPlayNext(gen);                // 无待合成文本，直接尝试播放/结束
   }
+}
+// 播放队列：当前句播完立刻接下一句；下一句未就绪则短暂等待
+function ttsPlayNext(gen){
+  if(gen!==ttsToken) return;
+  if(ttsPlaying) return;
+  if(ttsAudioQueue.length){
+    const audio=ttsAudioQueue.shift();
+    currentAudio=audio;
+    ttsPlaying=true;
+    ttsSessionActive=true;           // 真正出声，进入播放会话
+    ttsLoading=false; ttsLoadingBtn=null;
+    ttsPlayedAny=true;
+    audio.onended=()=>{ if(gen!==ttsToken) return; if(currentAudio===audio) currentAudio=null; ttsPlaying=false; ttsPlayNext(gen); };
+    audio.onerror=()=>{ if(gen!==ttsToken) return; if(currentAudio===audio) currentAudio=null; ttsPlaying=false; ttsPlayNext(gen); };
+    audio.play().catch(()=>{ if(gen!==ttsToken) return; if(currentAudio===audio) currentAudio=null; ttsPlaying=false; ttsPlayNext(gen); });
+    refreshSpeakBtns();
+  } else if(ttsTextQueue.length || ttsSynthBusy){
+    return;                          // 下一句还没下载完：短暂等待，下载完立刻接上
+  } else {
+    ttsFinish(gen);
+  }
+}
+function ttsFinish(gen){
+  if(gen!==ttsToken) return;
+  ttsSessionActive=false; ttsPlaying=false; ttsSynthBusy=false;
+  clearTtsQueues();
+  currentAudio=null;
+  ttsLoading=false; ttsLoadingBtn=null;
+  if(!ttsPlayedAny) toast('在线 TTS 合成失败，请检查 Key 或网络');
+  refreshSpeakBtns();
 }
 function toggleSpeak(btn){
   if(!settings.voiceOn){ toast('语音已关闭'); return }
   if(ttsLoading && ttsLoadingBtn===btn) return;               // 加载中不可重复点击
-  if(currentUtter || currentAudio || ttsLoading){ stopSpeak(); return }  // 停止正在播放/加载
+  if(currentUtter || currentAudio || ttsLoading || ttsSessionActive){ stopSpeak(); return }  // 停止正在播放/加载
   const g=btn.closest('.msg-group');
   const agentId=g?.dataset.agentId;
   const agent=agentId?agentById(agentId):(current?.type==='agent'?agentById(current.id):null);
