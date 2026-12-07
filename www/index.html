@@ -95,6 +95,11 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .chat-input .send{width:42px;height:42px;border-radius:50%;background:var(--accent);border:none;color:#fff;font-size:17px;cursor:pointer;flex-shrink:0}
 .icon-btn{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;width:36px;height:36px;font-size:16px;cursor:pointer;flex-shrink:0}
 .icon-btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.model-btn{background:var(--card);border:1px solid var(--border);color:var(--text2);border-radius:12px;padding:6px 10px;font-size:12px;cursor:pointer;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:1}
+.model-menu{position:fixed;top:calc(env(safe-area-inset-top) + 60px);left:12px;z-index:160;background:var(--bg2);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.35);overflow:hidden;min-width:180px;max-width:85%}
+.model-menu[hidden]{display:none}
+.model-menu .menu-items button.on{background:rgba(124,108,240,.15);color:var(--accent)}
+.conv-more{background:none;border:none;color:var(--text2);font-size:18px;cursor:pointer;padding:4px 8px;flex-shrink:0}
 .chat-menu{position:fixed;top:calc(env(safe-area-inset-top) + 64px);right:12px;z-index:160;background:var(--bg2);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.35);overflow:hidden;min-width:150px}
 .chat-menu[hidden]{display:none}
 .menu-items{display:flex;flex-direction:column;padding:6px}
@@ -178,7 +183,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
       <h2 class="sub-title">关于</h2>
       <div class="list-card">
-        <div class="row"><span>版本</span><span class="tag">v1.6.0</span></div>
+        <div class="row"><span>版本</span><span class="tag">v0.7.0</span></div>
         <div class="sub" style="margin-top:8px">智灵阁 · 私人 AI 对话工具</div>
       </div>
       <div class="section-title">外观</div>
@@ -208,6 +213,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
   <div class="chat-header">
     <button class="back" onclick="history.back()">‹</button>
     <div class="c-name" id="cName"></div>
+    <button class="model-btn" id="modelBtn" onclick="toggleModelMenu()">模型 ▾</button>
     <div class="spacer"></div>
     <button class="icon-btn" id="autoReadBtn" onclick="toggleAutoRead()">🔇</button>
     <button class="icon-btn" id="chatMenuBtn" onclick="openChatMenu()">☰</button>
@@ -240,6 +246,19 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
   <div class="menu-items" id="chatMenuItems"></div>
 </div>
 
+<!-- 模型切换下拉 -->
+<div id="modelMenu" class="model-menu" hidden>
+  <div class="menu-items" id="modelMenuItems"></div>
+</div>
+
+<!-- 对话卡片菜单 -->
+<div id="convMenu" class="chat-menu" hidden>
+  <div class="menu-items">
+    <button onclick="renameConv()">✏️ 重命名</button>
+    <button class="danger" onclick="deleteConvFromMenu()">🗑 删除</button>
+  </div>
+</div>
+
 <!-- API 编辑 -->
 <div class="modal" id="apiModal" onclick="if(event.target===this)closeModal('apiModal')">
   <div class="sheet">
@@ -263,6 +282,18 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
     <div class="row-actions" style="justify-content:flex-end">
       <button class="btn ghost" onclick="closeModal('promptModal')">取消</button>
       <button class="btn" onclick="savePrompt()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 重命名 -->
+<div class="modal" id="renameModal" onclick="if(event.target===this)closeModal('renameModal')">
+  <div class="sheet">
+    <h2>重命名对话</h2>
+    <div class="field"><label>标题</label><input id="renameInput" placeholder="输入新标题"></div>
+    <div class="row-actions" style="justify-content:flex-end">
+      <button class="btn ghost" onclick="closeModal('renameModal')">取消</button>
+      <button class="btn" onclick="saveRename()">保存</button>
     </div>
   </div>
 </div>
@@ -293,6 +324,7 @@ let pendingImages = [];   // 待发送图片（最多 9 张）
 function persist(){ LS.set('settings',settings); LS.set('apis',apis); LS.set('conversations',conversations) }
 function apiById(id){ return apis.find(a=>a.id===id) }
 function getDefaultApi(){ return apis.find(a=>a.id===settings.defaultApiId) || apis[0] || null }
+function getConvApi(conv){ return apiById(conv.apiId) || getDefaultApi() }
 function getCurrentConv(){ return conversations.find(c=>c.id===currentConvId) }
 
 // ================= 工具 =================
@@ -344,11 +376,15 @@ function backStep(){
   if(document.querySelector('.page.active')?.id!=='home'){ go('home'); return }
 }
 window.addEventListener('popstate', backStep);
+function canGoBack(){
+  return uiState.modals.length>0 || uiState.chat || settingsSub || document.querySelector('.page.active')?.id!=='home';
+}
 document.addEventListener('deviceready',()=>{
   const Cap=window.Capacitor?.Plugins?.App;
   if(Cap?.addListener){
     Cap.addListener('backButton',()=>{
-      if(uiState.modals.length || uiState.chat || settingsSub || document.querySelector('.page.active')?.id!=='home'){ backStep(); }
+      if(uiState.modals.length || uiState.chat){ history.back(); }
+      else if(settingsSub || document.querySelector('.page.active')?.id!=='home'){ backStep(); }
       else if(Cap.exitApp){ Cap.exitApp(); }
     });
   }
@@ -429,6 +465,7 @@ function renderConversations(){
       <div class="conv-avatar">💬</div>
       <div class="conv-info"><div class="conv-title">${esc(c.title||'新对话')}</div><div class="conv-preview">${esc(preview)}</div></div>
       <div class="conv-time">${fmtTime(c.updatedAt)}</div>
+      <button class="conv-more" onclick="event.stopPropagation();openConvMenu('${c.id}')">···</button>
     </div>`;
   }).join('');
 }
@@ -437,11 +474,13 @@ function newConversation(){
   conversations.unshift(conv);
   persist(); renderConversations();
   openConversation(conv.id);
+  openPromptModal();   // 新建对话时弹出系统提示词设定
 }
 function openConversation(id){
   currentConvId=id;
   const conv=getCurrentConv();
   document.getElementById('cName').textContent=conv?conv.title:'对话';
+  updateModelBtn();
   renderChat(); openChat();
 }
 function updateConversationTitle(conv, text){
@@ -456,10 +495,83 @@ function deleteConversation(id){
   toast('已删除');
 }
 
+// ---- 对话卡片菜单 / 重命名 / 模型切换 / 自动标题 ----
+let convMenuId=null;
+function openConvMenu(id){ convMenuId=id; document.getElementById('convMenu').hidden=false; }
+function renameConv(){
+  document.getElementById('convMenu').hidden=true;
+  const c=conversations.find(x=>x.id===convMenuId);
+  if(!c) return;
+  document.getElementById('renameInput').value=c.title||'';
+  openModal('renameModal');
+}
+function saveRename(){
+  const c=conversations.find(x=>x.id===convMenuId);
+  if(!c) return;
+  const t=document.getElementById('renameInput').value.trim();
+  if(!t){ toast('标题不能为空'); return; }
+  c.title=t; persist(); closeModal('renameModal'); renderConversations();
+  if(currentConvId===c.id) document.getElementById('cName').textContent=c.title;
+  toast('已重命名');
+}
+function deleteConvFromMenu(){ document.getElementById('convMenu').hidden=true; deleteConversation(convMenuId); }
+
+function updateModelBtn(){
+  const conv=getCurrentConv();
+  const api=getConvApi(conv);
+  const btn=document.getElementById('modelBtn');
+  if(btn) btn.textContent=(api?api.model:'未配置')+' ▾';
+}
+function closeModelMenu(){ const m=document.getElementById('modelMenu'); if(m) m.hidden=true; }
+function toggleModelMenu(){
+  const menu=document.getElementById('modelMenu');
+  if(menu.hidden){ renderModelMenu(); menu.hidden=false; }
+  else{ menu.hidden=true; }
+}
+function renderModelMenu(){
+  const items=document.getElementById('modelMenuItems');
+  if(!apis.length){ items.innerHTML='<div class="sub" style="padding:12px;color:var(--text2)">请先在设置里添加 API</div>'; return; }
+  const conv=getCurrentConv();
+  const cur=getConvApi(conv);
+  items.innerHTML=apis.map(a=>`<button class="${cur&&cur.id===a.id?'on':''}" onclick="pickModel('${a.id}')">${esc(a.name)} · ${esc(a.model)}</button>`).join('');
+}
+function pickModel(id){
+  const conv=getCurrentConv(); if(!conv) return;
+  conv.apiId=id; persist();
+  closeModelMenu();
+  updateModelBtn();
+  toast('已切换模型');
+}
+async function autoTitle(conv){
+  try{
+    const cheap=apis.find(a=>/flash|mini|lite|turbo/i.test((a.name||'')+' '+(a.model||''))) || getConvApi(conv) || apis[0];
+    if(!cheap) return;
+    const texts=conv.messages.slice(0,8).filter(m=>m.role==='user'||m.role==='assistant').map(m=>(m.content||'').trim().slice(0,120)).filter(Boolean);
+    if(!texts.length) return;
+    const res=await fetch(`${cheap.url}/chat/completions`,{
+      method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${cheap.key}`},
+      body:JSON.stringify({model:cheap.model, stream:false, max_tokens:20, temperature:0.3,
+        messages:[
+          {role:'system',content:'你是标题助手。根据对话内容，用不超过6个字概括主题，直接输出标题本身，不要任何解释、标点或引号。'},
+          {role:'user',content:texts.join('\n')}
+        ]
+      })
+    });
+    if(!res.ok) return;
+    const j=await res.json();
+    const t=String(j.choices?.[0]?.message?.content||'').replace(/[“”"'《》【】（）()\[\]·\s]/g,'').trim();
+    if(t && (!conv.title || conv.title==='新对话')){
+      conv.title=t.slice(0,6);
+      persist(); renderConversations();
+      if(currentConvId===conv.id) document.getElementById('cName').textContent=conv.title;
+    }
+  }catch(e){ console.warn('[标题] 自动总结失败', e); }
+}
+
 // ================= 对话：打开 / 消息渲染 =================
 function scrollToBottom(){ const body=document.getElementById('chatBody'); if(body) requestAnimationFrame(()=>body.scrollTop=body.scrollHeight) }
-function openChat(){ hideAttachMenu(); uiState.chat=true; history.pushState({overlay:'chat'},''); document.getElementById('chat').classList.add('open'); refreshAutoReadBtn(); scrollToBottom(); }
-function closeChat(){ stopSpeak(); uiState.chat=false; closeChatMenu(); hideAttachMenu(); document.getElementById('chat').classList.remove('open') }
+function openChat(){ hideAttachMenu(); closeModelMenu(); closeChatMenu(); uiState.chat=true; history.pushState({overlay:'chat'},''); document.getElementById('chat').classList.add('open'); refreshAutoReadBtn(); scrollToBottom(); }
+function closeChat(){ stopSpeak(); uiState.chat=false; closeChatMenu(); closeModelMenu(); hideAttachMenu(); document.getElementById('chat').classList.remove('open') }
 function openChatMenu(){
   document.getElementById('chatMenuItems').innerHTML=`
     <button onclick="closeChatMenu();openPromptModal()">⚙️ 系统设定</button>
@@ -689,7 +801,7 @@ async function fetchChatStream(api, messages, onDelta){
   reader.releaseLock(); return {text:full, usage};
 }
 async function replyAssistant(conv){
-  const api=getDefaultApi();
+  const api=getConvApi(conv);
   if(!api){ conv.messages.push({role:'assistant', content:'请先在设置里配置 API'}); renderChat(); return; }
   const body=document.getElementById('chatBody');
   const group=document.createElement('div'); group.className='msg-group ai';
@@ -701,7 +813,10 @@ async function replyAssistant(conv){
     group.remove();
     const asst={role:'assistant', content:full.trim()};
     if(r && r.usage) asst.usage=r.usage;
-    if(full.trim()){ conv.messages.push(asst); renderChat(); if(autoRead) speak(full); }
+    if(full.trim()){
+      conv.messages.push(asst); renderChat(); if(autoRead) speak(full);
+      if((!conv.title || conv.title==='新对话') && conv.messages.filter(m=>m.role==='assistant').length>=2){ autoTitle(conv); }
+    }
     else{ renderChat(); }
   }catch(e){
     group.remove();
@@ -950,6 +1065,15 @@ document.addEventListener('DOMContentLoaded',()=>{
   renderConversations();
   renderApis();
   if(window.speechSynthesis){ speechSynthesis.onvoiceschanged=()=>{}; }
+  // 点外部收起各下拉菜单
+  document.addEventListener('click',e=>{
+    const cm=document.getElementById('chatMenu');
+    if(cm && !cm.hidden && !cm.contains(e.target) && e.target.id!=='chatMenuBtn') cm.hidden=true;
+    const mm=document.getElementById('modelMenu');
+    if(mm && !mm.hidden && !mm.contains(e.target) && e.target.id!=='modelBtn') mm.hidden=true;
+    const vm=document.getElementById('convMenu');
+    if(vm && !vm.hidden && !vm.contains(e.target) && !e.target.closest('.conv-more')) vm.hidden=true;
+  });
 });
 </script>
 </body>
