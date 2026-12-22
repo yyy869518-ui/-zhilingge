@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
+<meta name="app-version" content="0.19.2">
 <title>智灵阁</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c6cf0'/%3E%3Cpath d='M18 22h28a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H30l-7 6v-6h-5a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4z' fill='white'/%3E%3Ccircle cx='26' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='34' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='42' cy='32' r='3' fill='%237c6cf0'/%3E%3C/svg%3E">
 <style>
@@ -49,6 +50,9 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 /* 对话列表 */
 .conv-item{display:flex;align-items:center;gap:12px;padding:14px;background:var(--card);border:1px solid var(--border);border-radius:14px;margin-bottom:10px;cursor:pointer}
 .conv-item:active{transform:scale(.99)}
+.conv-item.active{border-color:var(--accent);background:rgba(124,108,240,.10)}
+.sb-search{margin-bottom:10px}
+.sb-search input{width:100%;background:var(--card);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:8px 12px;font-size:13px;outline:none;font-family:inherit}
 .conv-avatar{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
 .conv-info{flex:1;min-width:0}
 .conv-title{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -78,7 +82,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .msg-actions-more[hidden]{display:none}
 .msg-usage{font-size:10px;color:var(--text2);opacity:.85;margin-top:2px}
 .chat-input-wrap{background:var(--bg2);border-top:1px solid var(--border)}
-.chat-tools{display:flex;gap:8px;padding:8px 14px 0}
+.chat-tools{display:flex;gap:8px;padding:8px 14px 0;flex-wrap:wrap}
 .pill{display:flex;align-items:center;gap:5px;background:var(--card);border:1px solid var(--border);color:var(--text2);border-radius:20px;padding:6px 12px;font-size:12px;cursor:pointer}
 .pill.on{background:rgba(124,108,240,.18);border-color:var(--accent);color:var(--accent)}
 .pending-bar{display:flex;align-items:center;gap:8px;padding:8px 14px 0;overflow-x:auto}
@@ -107,7 +111,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .menu-items button:active{background:var(--card)}
 .menu-items button.danger{color:#e56060}
 /* 弹窗 */
-.modal{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.55);display:none;align-items:flex-end}
+.modal{position:fixed;inset:0;z-index:260;background:rgba(0,0,0,.55);display:none;align-items:flex-end}
 .modal.open{display:flex}
 .sheet{width:100%;max-height:85vh;overflow-y:auto;background:var(--bg2);border-radius:20px 20px 0 0;padding:20px;padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}
 .sheet h2{font-size:16px;margin-bottom:14px}
@@ -119,12 +123,50 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .tabbar button{flex:1;background:none;border:none;color:var(--text2);font-size:11px;padding:10px 0 8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
 .tabbar button .icon{font-size:20px}
 .tabbar button.active{color:var(--accent)}
-.toast{position:fixed;top:20%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:8px 18px;border-radius:20px;font-size:13px;z-index:200;display:none;white-space:nowrap;max-width:90%;text-align:center}
+.toast{position:fixed;top:20%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:8px 18px;border-radius:20px;font-size:13px;z-index:400;display:none;white-space:nowrap;max-width:90%;text-align:center}
 .loading{display:inline-block;width:12px;height:12px;border:2px solid rgba(124,108,240,.3);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .empty{text-align:center;color:var(--text2);padding:40px 0;font-size:13px}
 .tag{font-size:10px;padding:2px 8px;border-radius:8px;background:rgba(124,108,240,.15);color:var(--accent)}
 code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:2px 6px;font-size:11px}
+.sources{display:flex;flex-direction:column;gap:5px;margin-top:8px;max-width:100%}
+.sources-title{font-size:11px;color:var(--text2)}
+.sources .src{font-size:12px;color:var(--accent);text-decoration:none;word-break:break-all;line-height:1.5}
+.sources .src:hover{text-decoration:underline}
+.tool-trace{display:flex;flex-direction:column;gap:4px;margin-top:8px;max-width:100%;background:rgba(124,108,240,.08);border:1px solid var(--border);border-radius:10px;padding:8px}
+.tool-call{font-size:11px;color:var(--text2);word-break:break-all;line-height:1.5;font-family:monospace}
+.desk-only{display:none}
+#sidePanel{display:none}
+.sp-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.sp-tabs{display:flex;gap:4px;flex-wrap:wrap}
+.sp-tab{background:var(--card);border:1px solid var(--border);color:var(--text2);border-radius:8px;padding:5px 8px;font-size:11px;cursor:pointer;font-family:inherit}
+.sp-tab.active{background:rgba(124,108,240,.18);color:var(--accent);border-color:var(--accent)}
+.sp-body{flex:1;overflow:auto;padding:10px}
+.sp-item{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;font-size:13px}
+.palette{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh}
+.palette[hidden]{display:none}
+.palette-box{width:min(560px,92vw);background:var(--bg2);border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.palette-box input{width:100%;background:var(--bg);border:none;border-bottom:1px solid var(--border);color:var(--text);padding:14px 16px;font-size:15px;outline:none;font-family:inherit}
+#paletteList{max-height:50vh;overflow:auto}
+.palette-item{padding:10px 16px;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.palette-item.sel,.palette-item:hover{background:var(--card)}
+.plt-hint{font-size:11px;color:var(--text2);padding:8px 16px;border-top:1px solid var(--border)}
+@media (min-width: 760px){
+  #home{position:fixed;left:0;top:0;bottom:0;width:290px;display:flex !important;flex-direction:column;background:var(--bg2);border-right:1px solid var(--border);z-index:20}
+  #home .content{padding:12px;padding-bottom:16px}
+  #chat{position:fixed;left:290px;right:0;top:0;bottom:0;display:flex !important;z-index:10}
+  #chat .back{display:none !important}
+  .tabbar{display:none !important}
+  #settings{position:fixed;inset:0;z-index:200;background:var(--bg)}
+  #settings .content{padding:16px;padding-bottom:16px}
+  body.panel-open #chat{right:320px}
+  body.panel-open #sidePanel{display:flex;flex-direction:column;position:fixed;right:0;top:0;bottom:0;width:320px;background:var(--bg2);border-left:1px solid var(--border);z-index:30}
+  .desk-only{display:inline-flex !important}
+}
+@media (max-width: 759px){
+  #toolsBtn, #agentsBtn { display:none !important; }
+  .phone-hide { display:none !important; }
+}
 </style>
 </head>
 <body data-theme="dark">
@@ -133,22 +175,33 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
 <div class="page active" id="home">
   <div class="topbar">
     <h1>对话</h1>
-    <button class="btn ghost sm" onclick="newConversation()">＋新建对话</button>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button class="btn ghost sm desk-only" onclick="go('settings')">⚙ 设置</button>
+      <button class="btn sm" onclick="newConversation()">＋新建对话</button>
+    </div>
   </div>
   <div class="content">
+    <div class="sb-search"><input id="convSearch" placeholder="搜索对话…" oninput="renderConversations()"></div>
     <div id="convList"></div>
   </div>
 </div>
 
 <!-- 设置 -->
 <div class="page" id="settings">
-  <div class="topbar"><div></div><h1>设置</h1><div></div></div>
+  <div class="topbar"><button class="btn ghost sm desk-only" onclick="go('home')">‹ 返回</button><h1>设置</h1><div></div></div>
   <div class="content">
     <div id="settingsHome">
       <div class="settings-list">
         <button class="settings-item" onclick="openSettingsSub('api')"><span class="si-icon">🔑</span><span class="si-text">API 配置</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSettingsSub('voice')"><span class="si-icon">🔊</span><span class="si-text">语音与发音</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSettingsSub('about')"><span class="si-icon">ℹ️</span><span class="si-text">关于</span><span class="si-chev">›</span></button>
+        <button class="settings-item" onclick="openSettingsSub('search')"><span class="si-icon">🌐</span><span class="si-text">联网搜索</span><span class="si-chev">›</span></button>
+        <button class="settings-item" onclick="openSettingsSub('knowledge')"><span class="si-icon">📚</span><span class="si-text">知识库</span><span class="si-chev">›</span></button>
+        <button class="settings-item" onclick="openSettingsSub('memory')"><span class="si-icon">🧠</span><span class="si-text">记忆</span><span class="si-chev">›</span></button>
+        <button class="settings-item phone-hide" onclick="openSettingsSub('agents')"><span class="si-icon">🤖</span><span class="si-text">子智能体模板</span><span class="si-chev">›</span></button>
+        <button class="settings-item phone-hide" onclick="openSettingsSub('tasks')"><span class="si-icon">⏰</span><span class="si-text">自动化任务</span><span class="si-chev">›</span></button>
+        <button class="settings-item" onclick="openSettingsSub('account')"><span class="si-icon">👤</span><span class="si-text">账号与同步</span><span class="si-chev">›</span></button>
+        <button class="settings-item phone-hide" onclick="openSettingsSub('plugins')"><span class="si-icon">🧩</span><span class="si-text">插件</span><span class="si-chev">›</span></button>
       </div>
     </div>
 
@@ -183,7 +236,9 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
       <h2 class="sub-title">关于</h2>
       <div class="list-card">
-        <div class="row"><span>版本</span><span class="tag">v0.7.0</span></div>
+        <div class="row" style="cursor:pointer" onclick="openSettingsSub('changelog')"><span>版本 <span class="sub">（点击看更新日志）</span></span><span class="tag" id="appVersionTag">v0.19.2</span></div>
+        <div class="row" style="margin-top:8px"><span>数据版本</span><span class="sub" id="schemaTag">v1</span></div>
+        <div class="row" style="margin-top:8px"><span>云同步</span><span class="sub" id="syncStatusTag">未登录</span></div>
         <div class="sub" style="margin-top:8px">智灵阁 · 私人 AI 对话工具</div>
       </div>
       <div class="section-title">外观</div>
@@ -205,6 +260,101 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
         </div>
       </div>
     </div>
+
+    <div class="settings-sub" id="sub-search" hidden>
+      <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
+      <h2 class="sub-title">联网搜索（博查）</h2>
+      <div class="list-card">
+        <div class="field"><label>博查 API Key</label><input id="bochaKey" type="password" oninput="saveSettings()" placeholder="sk-...（open.bochaai.com 获取）"></div>
+        <div class="sub">接口地址已内置：https://api.bochaai.com/v1/web-search</div>
+        <div class="sub" id="searchStatus" style="margin-top:8px;white-space:pre-wrap">状态：未检测</div>
+        <div class="row-actions" style="margin-top:10px">
+          <button class="btn" onclick="testSearch()">🔍 测试联网</button>
+          <button class="btn ghost" onclick="saveSettings(); toast('Key 已保存')">保存 Key</button>
+        </div>
+        <div class="sub" id="searchTestResult" style="margin-top:8px;white-space:pre-wrap"></div>
+        <div class="sub" style="margin-top:8px">用法：聊天页点亮「🌐 智能搜索」后发消息，会自动联网查资料，回答下方列出来源。</div>
+      </div>
+    </div>
+
+    <div class="settings-sub" id="sub-memory" hidden>
+      <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
+      <h2 class="sub-title">长期记忆</h2>
+      <div class="list-card">
+        <div class="row"><span>启用记忆（每次对话注入）</span><button class="toggle on" id="memoryToggle" onclick="toggleMemory(this)"></button></div>
+        <div class="field" style="margin-top:12px"><label>添加一条记忆</label>
+          <div style="display:flex;gap:8px"><input id="memInput" placeholder="如：我是程序员，喜欢简洁回答" style="flex:1"><button class="btn" onclick="addMemory()">添加</button></div>
+        </div>
+        <div class="sub" style="margin-top:8px">记忆只保存在本地。也可以对话里点 ☰ →「🧠 提炼记忆」自动提取。</div>
+      </div>
+      <div id="memoryList"></div>
+    </div>
+
+    <div class="settings-sub" id="sub-knowledge" hidden>
+      <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
+      <h2 class="sub-title">知识库</h2>
+      <div class="list-card">
+        <div class="row-actions">
+          <button class="btn" onclick="document.getElementById('kbFile').click()">＋添加文件</button>
+          <button class="btn ghost" onclick="openKbPaste()">＋粘贴文本</button>
+          <input type="file" id="kbFile" accept=".txt,.md,.docx,.pdf" multiple style="display:none" onchange="onKbFiles(event)">
+        </div>
+        <div class="sub" style="margin-top:10px">支持 TXT / Markdown / Word(.docx) / PDF（PDF 需联网加载解析库）。当前共 <span id="kbCount">0</span> 篇。</div>
+        <div class="sub" style="margin-top:6px">点「添加文件」后，会在弹出窗口里选文件（那个窗口的按钮叫「打开」，点它就是选定）。没有文件可点「示例资料」。</div>
+        <div class="field" style="margin-top:12px"><label>测试检索（不用发消息）</label><input id="kbTestQ" placeholder="输入问题，如：保修期多久"></div>
+        <div class="row-actions"><button class="btn" onclick="testKbRetrieve()">🔍 测试检索</button></div>
+        <div class="sub" id="kbTestOut" style="margin-top:8px;white-space:pre-wrap"></div>
+        <div class="sub" style="margin-top:6px">聊天页点亮「📚 知识」后，AI 会先检索资料再回答，并给出引用。</div>
+      </div>
+      <div id="kbList"></div>
+    </div>
+
+    <div class="settings-sub" id="sub-agents" hidden>
+      <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
+      <h2 class="sub-title">子智能体模板</h2>
+      <div class="list-card">
+        <div class="sub">内置模板（研究员 / 写手 / 审核员 / 程序员）不可删除；下面可以加你自己的。</div>
+        <div class="field" style="margin-top:12px"><label>添加自定义模板</label>
+          <input id="agName" placeholder="名称，如：翻译官">
+          <textarea id="agPrompt" style="min-height:80px;margin-top:8px" placeholder="角色提示词，如：你是一名中英翻译，把给定内容翻译成地道英文。"></textarea>
+        </div>
+        <div class="row-actions"><button class="btn" onclick="saveAgentTemplate()">保存模板</button></div>
+      </div>
+      <div id="agentList"></div>
+    </div>
+
+    <div class="settings-sub" id="sub-tasks" hidden>
+      <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
+      <h2 class="sub-title">自动化任务</h2>
+      <div class="list-card">
+        <div class="row-actions"><button class="btn" onclick="openTaskModal()">＋新建任务</button></div>
+        <div class="sub" style="margin-top:10px">到点自动执行提示词，结果会生成一个新对话。</div>
+        <div class="sub" style="margin-top:6px">⚠️ 只在应用运行时生效（关掉应用任务就停）。</div>
+      </div>
+      <div id="taskList"></div>
+    </div>
+
+    <div class="settings-sub" id="sub-account" hidden>
+      <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
+      <h2 class="sub-title">账号与同步</h2>
+      <div class="list-card" id="accountBox"></div>
+    </div>
+
+    <div class="settings-sub" id="sub-plugins" hidden>
+      <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
+      <h2 class="sub-title">插件</h2>
+      <div class="list-card">
+        <div class="row-actions"><button class="btn" onclick="openPluginModal()">＋添加插件</button></div>
+        <div class="sub" style="margin-top:10px">插件能给 AI 增加新工具（需开启「🧰 工具」）。插件代码在应用内运行，请只添加你信任的插件。</div>
+      </div>
+      <div id="pluginList"></div>
+    </div>
+
+    <div class="settings-sub" id="sub-changelog" hidden>
+      <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
+      <h2 class="sub-title">更新日志</h2>
+      <div id="changelogList"></div>
+    </div>
   </div>
 </div>
 
@@ -216,6 +366,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
     <button class="model-btn" id="modelBtn" onclick="toggleModelMenu()">模型 ▾</button>
     <div class="spacer"></div>
     <button class="icon-btn" id="autoReadBtn" onclick="toggleAutoRead()">🔇</button>
+    <button class="icon-btn desk-only" id="panelBtn" onclick="togglePanel()">◧</button>
     <button class="icon-btn" id="chatMenuBtn" onclick="openChatMenu()">☰</button>
   </div>
   <div class="chat-body" id="chatBody"></div>
@@ -223,11 +374,15 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
     <div class="chat-tools">
       <button class="pill" id="deepThinkBtn" onclick="toggleDeepThink()">🧠 深度思考</button>
       <button class="pill" id="webSearchBtn" onclick="toggleWebSearch()">🌐 智能搜索</button>
+      <button class="pill" id="toolsBtn" onclick="toggleTools()">🧰 工具</button>
+      <button class="pill" id="kbBtn" onclick="toggleKnowledge()">📚 知识</button>
+      <button class="pill" id="agentsBtn" onclick="toggleAgents()">🤖 子智能体</button>
     </div>
     <div id="pendingBar" class="pending-bar" hidden></div>
     <div class="chat-input">
       <button class="icon-btn" onclick="toggleAttachMenu()">＋</button>
       <textarea id="chatInput" rows="1" placeholder="输入消息（Enter 发送，Shift+Enter 换行）" oninput="autoGrowInput()" onkeydown="onChatKeydown(event)"></textarea>
+      <button class="send" id="stopBtn" onclick="stopGeneration()" style="display:none;background:#e56060">■</button>
       <button class="send" onclick="sendMsg()">➤</button>
     </div>
     <div class="attach-menu" id="attachMenu" hidden>
@@ -240,6 +395,23 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
     <input id="chatAnyFile" type="file" multiple style="display:none" onchange="onChatFile(event)">
   </div>
 </div>
+
+<!-- 右侧面板 -->
+<aside id="sidePanel">
+  <div class="sp-head">
+    <div class="sp-tabs">
+      <button class="sp-tab active" data-sp="kb" onclick="spTab('kb')">📚 资料</button>
+      <button class="sp-tab" data-sp="mem" onclick="spTab('mem')">🧠 记忆</button>
+      <button class="sp-tab" data-sp="plug" onclick="spTab('plug')">🧩 插件</button>
+      <button class="sp-tab" data-sp="ws" onclick="spTab('ws')">📁 目录</button>
+    </div>
+    <button class="icon-btn" onclick="togglePanel()">✕</button>
+  </div>
+  <div class="sp-body" id="spKb"></div>
+  <div class="sp-body" id="spMem" hidden></div>
+  <div class="sp-body" id="spPlug" hidden></div>
+  <div class="sp-body" id="spWs" hidden></div>
+</aside>
 
 <!-- 对话页菜单 -->
 <div id="chatMenu" class="chat-menu" hidden>
@@ -254,6 +426,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
 <!-- 对话卡片菜单 -->
 <div id="convMenu" class="chat-menu" hidden>
   <div class="menu-items">
+    <button id="convSyncBtn" onclick="toggleConvSync()">☁️ 同步此对话</button>
     <button onclick="renameConv()">✏️ 重命名</button>
     <button class="danger" onclick="deleteConvFromMenu()">🗑 删除</button>
   </div>
@@ -298,6 +471,95 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
   </div>
 </div>
 
+<!-- 工作目录 -->
+<div class="modal" id="workspaceModal" onclick="if(event.target===this)closeModal('workspaceModal')">
+  <div class="sheet">
+    <h2>工作目录</h2>
+    <div class="sub" id="wsPath" style="word-break:break-all;margin-bottom:14px">当前：未设置</div>
+    <div class="row-actions">
+      <button class="btn" onclick="chooseWorkspace()">选择文件夹</button>
+      <button class="btn ghost" onclick="testWorkspace()">测试</button>
+      <button class="btn ghost" onclick="clearWorkspace()">清除</button>
+      <button class="btn ghost" onclick="closeModal('workspaceModal')">关闭</button>
+    </div>
+    <div class="sub" id="wsTest" style="margin-top:10px;white-space:pre-wrap"></div>
+    <div class="sub" style="margin-top:12px">设置后会自动开启「🧰 工具」；AI 可读写/删除/移动这个文件夹内的文件，不能越界。需模型支持 function calling（deepseek-chat 支持）。</div>
+  </div>
+</div>
+
+<!-- 插件编辑 -->
+<div class="modal" id="pluginModal" onclick="if(event.target===this)closeModal('pluginModal')">
+  <div class="sheet">
+    <h2 id="pluginModalTitle">添加插件</h2>
+    <div class="field"><label>名称</label><input id="plName" placeholder="如：随机数"></div>
+    <div class="field"><label>说明（给 AI 看）</label><input id="plDesc" placeholder="生成一个指定范围的随机整数"></div>
+    <div class="field"><label>插件代码（JS，调用 registerTool）</label><textarea id="plCode" style="min-height:200px;font-family:monospace;font-size:12px" placeholder="registerTool({ name:'xxx', description:'...', parameters:{type:'object',properties:{}}, run: async (args)=>{ return '...' } })"></textarea></div>
+    <div class="row-actions"><button class="btn ghost sm" onclick="fillPluginSample()">插入示例</button></div>
+    <div class="row-actions" style="justify-content:flex-end;margin-top:10px">
+      <button class="btn ghost" onclick="closeModal('pluginModal')">取消</button>
+      <button class="btn" onclick="savePlugin()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 知识库：粘贴文本 -->
+<div class="modal" id="kbPasteModal" onclick="if(event.target===this)closeModal('kbPasteModal')">
+  <div class="sheet">
+    <h2>粘贴文本</h2>
+    <div class="field"><label>标题</label><input id="kbPasteName" placeholder="如：产品手册"></div>
+    <div class="field"><label>内容</label><textarea id="kbPasteText" style="min-height:180px" placeholder="粘贴文字内容…"></textarea></div>
+    <div class="row-actions" style="justify-content:flex-end">
+      <button class="btn ghost" onclick="closeModal('kbPasteModal')">取消</button>
+      <button class="btn" onclick="saveKbPaste()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 自动化任务编辑 -->
+<div class="modal" id="taskModal" onclick="if(event.target===this)closeModal('taskModal')">
+  <div class="sheet">
+    <h2 id="taskModalTitle">新建自动化任务</h2>
+    <div class="field"><label>名称</label><input id="taskName" placeholder="如：每日新闻总结"></div>
+    <div class="field"><label>提示词（到点要它做什么）</label><textarea id="taskPrompt" style="min-height:80px" placeholder="例：总结今天的科技新闻，要点式输出。"></textarea></div>
+    <div class="field"><label>频率</label>
+      <select id="taskType" onchange="syncTaskFields()">
+        <option value="daily">每天</option>
+        <option value="weekly">每周</option>
+        <option value="interval">每隔</option>
+      </select>
+    </div>
+    <div id="taskTimeRow" class="field"><label>时间</label><input id="taskTime" type="time" value="09:00"></div>
+    <div id="taskDayRow" class="field" hidden><label>星期</label>
+      <select id="taskDay">
+        <option value="0">周日</option><option value="1">周一</option><option value="2">周二</option><option value="3">周三</option><option value="4">周四</option><option value="5">周五</option><option value="6">周六</option>
+      </select>
+    </div>
+    <div id="taskMinRow" class="field" hidden><label>间隔（分钟）</label><input id="taskMin" type="number" value="60" min="1"></div>
+    <div class="field"><label>启用的能力</label>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text)">
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--text);font-size:13px"><input type="checkbox" id="taskCapWeb"> 联网搜索</label>
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--text);font-size:13px"><input type="checkbox" id="taskCapKb"> 知识库</label>
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--text);font-size:13px"><input type="checkbox" id="taskCapMem"> 记忆</label>
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--text);font-size:13px"><input type="checkbox" id="taskCapTools"> 工具</label>
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--text);font-size:13px"><input type="checkbox" id="taskCapAgents"> 子智能体</label>
+      </div>
+    </div>
+    <div class="row-actions" style="justify-content:flex-end">
+      <button class="btn ghost" onclick="closeModal('taskModal')">取消</button>
+      <button class="btn" onclick="saveTask()">保存</button>
+    </div>
+    <div class="sub" style="margin-top:8px">注意：只在应用运行时生效；关掉应用任务就不会跑。</div>
+  </div>
+</div>
+
+<!-- 命令面板 -->
+<div class="palette" id="paletteOverlay" hidden onclick="if(event.target===this)closePalette()">
+  <div class="palette-box">
+    <input id="paletteInput" placeholder="搜索对话或命令…（↑↓ 选择 · Enter 执行 · Esc 关闭）" oninput="renderPalette()" onkeydown="paletteKey(event)">
+    <div id="paletteList"></div>
+  </div>
+</div>
+
 <div class="tabbar">
   <button class="active" data-tab="home" onclick="go('home')"><span class="icon">💬</span>对话</button>
   <button data-tab="settings" onclick="go('settings')"><span class="icon">⚙</span>设置</button>
@@ -313,22 +575,809 @@ const LS = {
 let settings = LS.get('settings', {
   theme:'dark', voiceOn:true, ttsMode:'online',
   siliconflowKey:'', ttsVoiceDefault:'FunAudioLLM/CosyVoice2-0.5B:anna',
-  globalRate:1, defaultApiId:null
+  globalRate:1, defaultApiId:null, bochaKey:'', memoryOn:true
 });
 let apis = LS.get('apis', []);
 let conversations = LS.get('conversations', []);
+let plugins = LS.get('plugins', []);
+let memory = LS.get('memory', []);
 let currentConvId = null;
 let editingApiId = null;
 let pendingImages = [];   // 待发送图片（最多 9 张）
 
-function persist(){ LS.set('settings',settings); LS.set('apis',apis); LS.set('conversations',conversations) }
+// ================= v0.8 数据版本 / 迁移 / 同步预留 =================
+const APP_VERSION='0.19.2';
+const SCHEMA_VERSION=1;
+let schemaVersion=LS.get('schemaVersion',0);
+function normalizeConversation(c){
+  if(!c || typeof c!=='object') return c;
+  c.id = c.id || uid();
+  c.uuid = c.uuid || c.id;
+  c.sync = !!c.sync;
+  c.version = c.version || 1;
+  c.createdAt = c.createdAt || Date.now();
+  c.updatedAt = c.updatedAt || c.createdAt;
+  c.messages = (c.messages||[]).map(m=>({ ...m, id: m.id || uid(), updatedAt: m.updatedAt || c.updatedAt }));
+  return c;
+}
+function normalizeApi(a){
+  if(!a || typeof a!=='object') return a;
+  a.id = a.id || uid();
+  a.uuid = a.uuid || a.id;
+  a.version = a.version || 1;
+  return a;
+}
+function migrate(){
+  if(schemaVersion < 1){
+    conversations = conversations.map(normalizeConversation);
+    apis = apis.map(normalizeApi);
+    schemaVersion = 1;
+  }
+  LS.set('schemaVersion', schemaVersion);
+}
+// WebView2 本地能力桥（v0.8 仅探测；工具/插件在 0.9+ 使用）
+function getHost(){ try{ return (window.chrome && chrome.webview && chrome.webview.hostObjects) ? chrome.webview.hostObjects.host : null }catch(_){ return null } }
+async function hostCall(name){
+  const h=getHost(); if(!h) return null;
+  const args=Array.prototype.slice.call(arguments,1);
+  try{ return await h[name](...args); }catch(e){ console.warn('[host]', name, e); return null }
+}
+
+// ================= v0.9 联网搜索（博查，接口已内置） =================
+const BOCHA_URL='https://api.bochaai.com/v1/web-search';
+async function bochaSearch(query){
+  const key=(settings.bochaKey||'').trim();
+  if(!key) throw new Error('未填写博查 API Key');
+  const body=JSON.stringify({ query: query, summary: true, count: 8, freshness: 'noLimit' });
+  // 优先走本地桥（绕过浏览器 CORS）；桥不可用再退回 fetch
+  let text=await hostCall('HttpPostJson', BOCHA_URL, body, key);
+  if(!text){
+    const res=await fetch(BOCHA_URL,{ method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+key}, body });
+    text=await res.text();
+    if(!res.ok) throw new Error('HTTP '+res.status+' '+text.slice(0,160));
+  }
+  let j; try{ j=JSON.parse(text) }catch(_){ throw new Error('返回不是 JSON：'+String(text).slice(0,120)) }
+  const code=(j && j.code!=null)?j.code:0;
+  if(code!==0 && code!==200 && String(code)!=='200') throw new Error(j.msg||j.message||('博查错误码 '+code));
+  let arr=[];
+  try{
+    const d=(j && j.data)||{};
+    if(d.webPages && d.webPages.value) arr=d.webPages.value;
+    else if(Array.isArray(d.webPages)) arr=d.webPages;
+    else if(Array.isArray(d.results)) arr=d.results;
+    else if(Array.isArray(d)) arr=d;
+    else if(j.webPages && j.webPages.value) arr=j.webPages.value;
+    else if(Array.isArray(j.results)) arr=j.results;
+  }catch(_){}
+  return arr.filter(Boolean).map(r=>({ title:r.name||r.title||'', url:r.url||r.link||'', snippet:r.snippet||r.summary||r.description||'' }));
+}
+
+function refreshSearchStatus(){
+  const el=document.getElementById('searchStatus');
+  if(!el) return;
+  const bk=(settings.bochaKey||'').trim();
+  const keyTxt = bk ? ('已配置（'+bk.slice(0,5)+'…'+(bk.length>9?bk.slice(-4):'')+'）') : '未配置';
+  el.textContent='Key：'+keyTxt+'　·　本地桥：'+(getHost()?'可用':'不可用');
+}
+async function testSearch(){
+  const out=document.getElementById('searchTestResult');
+  refreshSearchStatus();
+  if(out) out.textContent='正在测试联网…';
+  try{
+    const r=await bochaSearch('2026 WTT 乒乓球 赛程');
+    if(out) out.textContent='✅ 成功：返回 '+r.length+' 条结果'+(r[0]&&r[0].title?('\n第一条：'+r[0].title):'');
+  }catch(e){
+    if(out) out.textContent='❌ 失败：'+(e&&e.message?e.message:e);
+  }
+}
+
+// ================= v0.10 工具调用 =================
+const TOOL_DEFS=[
+  {type:'function', function:{ name:'calculator', description:'计算数学表达式（如 123*456、(2+3)/4）', parameters:{type:'object', properties:{ expression:{type:'string', description:'要计算的表达式'} }, required:['expression']} }},
+  {type:'function', function:{ name:'get_time', description:'获取当前日期时间', parameters:{type:'object', properties:{}} }},
+  {type:'function', function:{ name:'read_file', description:'读取当前对话工作目录下的文本文件', parameters:{type:'object', properties:{ path:{type:'string', description:'相对工作目录的路径'} }, required:['path']} }},
+  {type:'function', function:{ name:'write_file', description:'把文本写入当前对话工作目录下的文件（会覆盖）', parameters:{type:'object', properties:{ path:{type:'string', description:'相对工作目录的路径'}, content:{type:'string', description:'文件内容'} }, required:['path','content']} }},
+  {type:'function', function:{ name:'list_dir', description:'列出当前对话工作目录下某个目录的文件', parameters:{type:'object', properties:{ path:{type:'string', description:'相对工作目录的子目录，留空为根'} } } }},
+  {type:'function', function:{ name:'mkdir', description:'在当前对话工作目录下创建文件夹', parameters:{type:'object', properties:{ path:{type:'string'} }, required:['path']} }},
+  {type:'function', function:{ name:'delete', description:'删除当前对话工作目录下的文件或文件夹', parameters:{type:'object', properties:{ path:{type:'string'} }, required:['path']} }},
+  {type:'function', function:{ name:'move', description:'重命名或移动当前对话工作目录下的文件/文件夹', parameters:{type:'object', properties:{ from:{type:'string'}, to:{type:'string'} }, required:['from','to']} }}
+];
+async function runTool(name, args, conv){
+  args=args||{};
+  const ws=(conv && conv.workspace) ? conv.workspace : '';
+  if(name==='spawn_agent'){ return await spawnAgent(args.template, args.task, args.context, conv); }
+  if(PLUGIN_TOOLS[name]){
+    try{ return String(await PLUGIN_TOOLS[name].run(args||{}, { hostCall: hostCall, conv: conv, settings: settings })); }
+    catch(e){ return '插件工具失败：'+(e&&e.message?e.message:e); }
+  }
+  if(name==='calculator'){
+    const expr=String(args.expression||'').replace(/[^0-9+\-*/().%\s]/g,'');
+    if(!expr.trim()) return '表达式为空';
+    try{ return String(Function('"use strict";return ('+expr+')')()); }
+    catch(e){ return '计算失败：'+e.message; }
+  }
+  if(name==='get_time') return new Date().toLocaleString('zh-CN');
+  if(name==='read_file'){ if(!ws) return '未设置工作目录（对话菜单 → 📁 工作目录）'; const r=await hostCall('WsRead', ws, String(args.path||'')); return r==null?'（文件不存在或不可读）':r; }
+  if(name==='write_file'){ if(!ws) return '未设置工作目录（对话菜单 → 📁 工作目录）'; const r=await hostCall('WsWrite', ws, String(args.path||''), String(args.content==null?'':args.content)); return r==='OK'?'已写入':('写入失败：'+(r||'本地桥不可用')); }
+  if(name==='list_dir'){ if(!ws) return '未设置工作目录（对话菜单 → 📁 工作目录）'; const r=await hostCall('WsList', ws, String(args.path||'')); return r==null?'（目录不存在）':(r||'（空目录）'); }
+  if(name==='mkdir'){ if(!ws) return '未设置工作目录（对话菜单 → 📁 工作目录）'; const r=await hostCall('WsMkdir', ws, String(args.path||'')); return r==='OK'?'已创建':('创建失败：'+(r||'本地桥不可用')); }
+  if(name==='delete'){ if(!ws) return '未设置工作目录（对话菜单 → 📁 工作目录）'; const r=await hostCall('WsDelete', ws, String(args.path||'')); return r==='OK'?'已删除':('删除失败：'+(r||'本地桥不可用')); }
+  if(name==='move'){ if(!ws) return '未设置工作目录（对话菜单 → 📁 工作目录）'; const r=await hostCall('WsMove', ws, String(args.from||''), String(args.to||'')); return r==='OK'?'已移动':('移动失败：'+(r||'本地桥不可用')); }
+  return '未知工具：'+name;
+}
+
+// ================= v0.12 插件系统 =================
+let PLUGIN_TOOLS={};
+let editingPluginId=null;
+function loadPlugins(){
+  PLUGIN_TOOLS={};
+  for(const p of plugins){
+    if(!p || !p.enabled || !p.code) continue;
+    try{
+      const api={ registerTool: function(t){ if(t && t.name && typeof t.run==='function'){ PLUGIN_TOOLS[t.name]=t; } } };
+      (new Function('api','registerTool', p.code))(api, api.registerTool);
+    }catch(e){ console.warn('[插件] 加载失败', p.name, e); }
+  }
+}
+function getToolDefs(){
+  const defs=TOOL_DEFS.slice();
+  if(agentsOn && allAgents().length){
+    defs.push({ type:'function', function:{ name:'spawn_agent', description:'把子任务派给一个子智能体执行。可用模板见系统提示。', parameters:{ type:'object', properties:{ template:{type:'string', description:'模板名称，如 研究员'}, task:{type:'string', description:'交给它的具体任务'}, context:{type:'string', description:'（可选）必要的背景或资料'} }, required:['template','task'] } } });
+  }
+  for(const k in PLUGIN_TOOLS){
+    const t=PLUGIN_TOOLS[k];
+    defs.push({ type:'function', function:{ name:t.name, description:t.description||'', parameters:t.parameters||{type:'object',properties:{}} } });
+  }
+  return defs;
+}
+function renderPlugins(){
+  const list=document.getElementById('pluginList');
+  if(!list) return;
+  if(!plugins.length){ list.innerHTML='<div class="empty">还没有插件，点上方添加</div>'; return; }
+  list.innerHTML=plugins.map(p=>`<div class="list-card" style="margin-bottom:0">
+    <div class="row"><div class="title">${esc(p.name)} ${p.enabled?'':'<span class="tag">已停用</span>'}</div>
+      <button class="toggle ${p.enabled?'on':''}" onclick="togglePlugin('${p.id}')"></button></div>
+    <div class="sub">${esc(p.description||'')}</div>
+    <div class="row-actions" style="margin-top:10px">
+      <button class="btn ghost sm" onclick="openPluginModal('${p.id}')">编辑</button>
+      <button class="btn ghost sm" onclick="delPlugin('${p.id}')">删除</button>
+    </div></div>`).join('');
+}
+function openPluginModal(id){
+  editingPluginId=id||null;
+  const p=id?plugins.find(x=>x.id===id):null;
+  document.getElementById('pluginModalTitle').textContent=p?'编辑插件':'添加插件';
+  document.getElementById('plName').value=p?p.name:'';
+  document.getElementById('plDesc').value=p?p.description:'';
+  document.getElementById('plCode').value=p?p.code:'';
+  openModal('pluginModal');
+}
+function fillPluginSample(){
+  document.getElementById('plName').value='随机数';
+  document.getElementById('plDesc').value='生成一个指定范围内的随机整数';
+  document.getElementById('plCode').value='registerTool({\n  name: "random_number",\n  description: "生成一个随机整数",\n  parameters: { type:"object", properties: { min:{type:"number",description:"最小值"}, max:{type:"number",description:"最大值"} }, required:["min","max"] },\n  run: async (args) => {\n    const min = Number(args.min) || 0;\n    const max = Number(args.max) || 100;\n    return String(Math.floor(Math.random()*(max-min+1))+min);\n  }\n});';
+}
+function savePlugin(){
+  const name=document.getElementById('plName').value.trim();
+  const desc=document.getElementById('plDesc').value.trim();
+  const code=document.getElementById('plCode').value.trim();
+  if(!name||!code){ toast('名称和代码不能为空'); return; }
+  if(editingPluginId){ const p=plugins.find(x=>x.id===editingPluginId); if(p) Object.assign(p,{name,description:desc,code}); }
+  else{ plugins.push({ id:uid(), name:name, description:desc, code:code, enabled:true, version:'1.0.0' }); }
+  persist(); loadPlugins(); closeModal('pluginModal'); renderPlugins(); toast('已保存');
+}
+function togglePlugin(id){ const p=plugins.find(x=>x.id===id); if(!p) return; p.enabled=!p.enabled; persist(); loadPlugins(); renderPlugins(); }
+function delPlugin(id){ if(!confirm('删除这个插件？')) return; plugins=plugins.filter(p=>p.id!==id); persist(); loadPlugins(); renderPlugins(); toast('已删除'); }
+
+// ================= v0.13 知识库（RAG） =================
+let _kbdb=null;
+function kbdb(){
+  return new Promise(function(resolve,reject){
+    if(_kbdb) return resolve(_kbdb);
+    const req=indexedDB.open('zhilingge',1);
+    req.onupgradeneeded=function(){ const db=req.result; if(!db.objectStoreNames.contains('docs')) db.createObjectStore('docs',{keyPath:'id'}); };
+    req.onsuccess=function(){ _kbdb=req.result; resolve(_kbdb); };
+    req.onerror=function(){ reject(req.error); };
+  });
+}
+async function kbGetAll(){
+  const db=await kbdb();
+  return new Promise(function(res,rej){ const tx=db.transaction('docs','readonly'); const r=tx.objectStore('docs').getAll(); r.onsuccess=function(){ res(r.result||[]); }; r.onerror=function(){ rej(r.error); }; });
+}
+async function kbPut(doc){
+  const db=await kbdb();
+  return new Promise(function(res,rej){ const tx=db.transaction('docs','readwrite'); tx.objectStore('docs').put(doc); tx.oncomplete=function(){ res(); }; tx.onerror=function(){ rej(tx.error); }; });
+}
+async function kbDel(id){
+  const db=await kbdb();
+  return new Promise(function(res,rej){ const tx=db.transaction('docs','readwrite'); tx.objectStore('docs').delete(id); tx.oncomplete=function(){ res(); }; tx.onerror=function(){ rej(tx.error); }; });
+}
+function kbChunk(text){
+  const t=String(text||'').replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').trim();
+  const size=500, overlap=60, out=[];
+  let i=0;
+  while(i<t.length){
+    let end=Math.min(i+size,t.length);
+    if(end<t.length){
+      const seg=t.slice(i,end);
+      const lb=Math.max(seg.lastIndexOf('\n'), seg.lastIndexOf('。'), seg.lastIndexOf('！'), seg.lastIndexOf('？'), seg.lastIndexOf('. '));
+      if(lb>size*0.5) end=i+lb+1;
+    }
+    const c=t.slice(i,end).trim();
+    if(c) out.push(c);
+    if(end>=t.length) break;
+    i=Math.max(end-overlap, i+1);
+  }
+  return out;
+}
+function kbTokens(s){
+  const text=String(s||'').toLowerCase();
+  const out=(text.match(/[a-z0-9]+/g)||[]).slice();
+  const cjk=text.match(/[\u4e00-\u9fa5]+/g)||[];
+  for(const seg of cjk){ if(seg.length===1){ out.push(seg); } else { for(let i=0;i+1<seg.length;i++) out.push(seg.slice(i,i+2)); } }
+  return out;
+}
+async function kbRetrieve(query, topK){
+  const docs=await kbGetAll();
+  const items=[];
+  for(const d of docs) for(let i=0;i<(d.chunks||[]).length;i++) items.push({ docId:d.id, docName:d.name, idx:i, text:d.chunks[i] });
+  if(!items.length) return [];
+  const q=[...new Set(kbTokens(query))];
+  if(!q.length) return [];
+  const toks=items.map(function(it){ const m={}; const arr=kbTokens(it.text); arr.forEach(function(t){ m[t]=(m[t]||0)+1; }); return { it:it, tf:m, len:arr.length||1 }; });
+  const df={};
+  toks.forEach(function(x){ for(const t of q){ if(x.tf[t]) df[t]=(df[t]||0)+1; } });
+  const N=items.length;
+  const scored=toks.map(function(x){
+    let sc=0;
+    for(const t of q){ const f=x.tf[t]; if(f) sc += (1+Math.log(f)) * Math.log(1 + N/(1+(df[t]||0))); }
+    return { it:x.it, score: sc/Math.sqrt(x.len) };
+  }).filter(function(x){ return x.score>0; });
+  scored.sort(function(a,b){ return b.score-a.score; });
+  return scored.slice(0, topK||4).map(function(x){ return x.it; });
+}
+function renderKbList(){
+  const list=document.getElementById('kbList'); if(!list) return;
+  kbGetAll().then(function(docs){
+    const cnt=document.getElementById('kbCount'); if(cnt) cnt.textContent=docs.length;
+    if(!docs.length){ list.innerHTML='<div class="empty">还没有资料，点上方添加</div>'; return; }
+    list.innerHTML=docs.map(function(d){ return '<div class="list-card" style="margin-bottom:10px"><div class="row"><div class="title">'+esc(d.name)+'</div><div class="sub">'+((d.chunks||[]).length)+' 段</div></div><div class="row-actions" style="margin-top:8px"><button class="btn ghost sm" onclick="delKb(\''+d.id+'\')">删除</button></div></div>'; }).join('');
+  });
+}
+function delKb(id){ if(!confirm('删除这篇资料？')) return; kbDel(id).then(function(){ renderKbList(); toast('已删除'); }); }
+async function addKbText(name, text){
+  const chunks=kbChunk(text);
+  if(!chunks.length){ toast('内容为空'); return; }
+  const doc={ id:uid(), name:name||'未命名', chunks:chunks, createdAt:Date.now() };
+  await kbPut(doc); renderKbList(); toast('已添加：'+doc.name+'（'+chunks.length+' 段）');
+}
+let _pdfjsLoading=null;
+function loadPdfJs(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if(_pdfjsLoading) return _pdfjsLoading;
+  const urls=[
+    'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+    'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js'
+  ];
+  _pdfjsLoading=new Promise(function(resolve,reject){
+    let i=0;
+    function tryNext(){
+      if(i>=urls.length){ reject(new Error('无法加载 PDF 解析库（需联网 / CDN 受限）')); return; }
+      const url=urls[i++];
+      const s=document.createElement('script');
+      s.src=url;
+      s.onload=function(){
+        if(window.pdfjsLib){
+          try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc=url.replace('pdf.min.js','pdf.worker.min.js'); }catch(e){}
+          resolve(window.pdfjsLib);
+        } else { tryNext(); }
+      };
+      s.onerror=function(){ try{ s.remove(); }catch(e){} tryNext(); };
+      document.head.appendChild(s);
+    }
+    tryNext();
+  });
+  return _pdfjsLoading;
+}
+async function extractPdfText(arrayBuffer){
+  const lib=await loadPdfJs();
+  const doc=await lib.getDocument({ data:new Uint8Array(arrayBuffer) }).promise;
+  let out='';
+  for(let p=1;p<=doc.numPages;p++){
+    const page=await doc.getPage(p);
+    const tc=await page.getTextContent();
+    const str=tc.items.map(function(it){ return it.str||''; }).join(' ');
+    out+='\n\n--- 第 '+p+' 页 ---\n'+str;
+  }
+  try{ doc.destroy(); }catch(e){}
+  return out;
+}
+function onKbFiles(ev){
+  const files=[...ev.target.files]; ev.target.value='';
+  files.forEach(function(f){
+    const reader=new FileReader();
+    if(/\.pdf$/i.test(f.name)){
+      reader.onload=async function(){
+        try{ const text=await extractPdfText(reader.result); addKbText(f.name.replace(/\.pdf$/i,''), text); }
+        catch(e){ toast('PDF 解析失败：'+(e&&e.message?e.message:e), 6000); }
+      };
+      reader.readAsArrayBuffer(f);
+    } else if(/\.docx$/i.test(f.name)){
+      reader.onload=async function(){
+        try{ const b64=String(reader.result).split(',')[1]||''; const text=await hostCall('ExtractDocx', b64); if(text && String(text).indexOf('ERR:')===0){ toast('解析失败：'+text); return; } addKbText(f.name.replace(/\.docx$/i,''), text||''); }
+        catch(e){ toast('解析失败：'+(e&&e.message?e.message:e)); }
+      };
+      reader.readAsDataURL(f);
+    } else {
+      reader.onload=function(){ addKbText(f.name.replace(/\.[^.]+$/,''), String(reader.result||'')); };
+      reader.readAsText(f);
+    }
+  });
+}
+function openKbPaste(){ document.getElementById('kbPasteName').value=''; document.getElementById('kbPasteText').value=''; openModal('kbPasteModal'); }
+function saveKbPaste(){
+  const name=document.getElementById('kbPasteName').value.trim()||'粘贴资料';
+  const text=document.getElementById('kbPasteText').value;
+  if(!text.trim()){ toast('内容为空'); return; }
+  addKbText(name, text); closeModal('kbPasteModal');
+}
+const KB_SAMPLE='智灵阁 示例资料（产品手册）\n\n型号：ZL-2026\n保修期：36 个月\n颜色：深空紫\n电池容量：5200 mAh\n充电功率：65W\n随机附件：数据线一根、说明书一本\n客服电话：400-123-4567\n特别条款：ZL-2026 在 2026 年 12 月 31 日前购买，可享受免费上门安装服务。';
+async function testKbRetrieve(){
+  const q=document.getElementById('kbTestQ').value.trim();
+  const out=document.getElementById('kbTestOut');
+  if(!q){ if(out) out.textContent='先输入一个问题'; return; }
+  if(out) out.textContent='检索中…';
+  try{
+    const r=await kbRetrieve(q,4);
+    if(!r||!r.length){ if(out) out.textContent='❌ 没检索到。检查：① 有没有添加资料 ② 问题里的词是否出现在资料里'; return; }
+    if(out) out.textContent='✅ 检索到 '+r.length+' 段：\n'+r.map(function(x,i){ return '['+(i+1)+']《'+x.docName+'》'+String(x.text).slice(0,60)+'…'; }).join('\n');
+  }catch(e){ if(out) out.textContent='❌ 出错：'+(e&&e.message?e.message:e); }
+}
+
+// ================= v0.14 长期记忆 =================
+function renderMemory(){
+  const list=document.getElementById('memoryList'); if(!list) return;
+  if(!memory.length){ list.innerHTML='<div class="empty">还没有记忆，点上方添加，或对话里点 ☰ →「🧠 提炼记忆」</div>'; return; }
+  list.innerHTML=memory.map(function(m){ return '<div class="list-card" style="margin-bottom:10px"><div class="row"><div class="title" style="font-size:14px">'+esc(m.text)+'</div><button class="btn ghost sm" onclick="delMemory(\''+m.id+'\')">删除</button></div></div>'; }).join('');
+}
+function toggleMemory(btn){ settings.memoryOn=!settings.memoryOn; btn.classList.toggle('on',settings.memoryOn); LS.set('settings',settings); toast(settings.memoryOn?'记忆已开启':'记忆已关闭'); }
+function toggleMemorySetting(){
+  settings.memoryOn = !(settings.memoryOn !== false);
+  LS.set('settings', settings);
+  const mt=document.getElementById('memoryToggle'); if(mt) mt.classList.toggle('on', settings.memoryOn);
+  const sp=document.getElementById('spMem'); if(sp && !sp.hidden) renderSpMem();
+  toast(settings.memoryOn?'记忆已开启':'记忆已关闭');
+}
+function addMemory(){
+  const el=document.getElementById('memInput'); const t=(el&&el.value||'').trim();
+  if(!t){ toast('内容为空'); return; }
+  if(memory.some(function(m){ return m.text===t; })){ toast('这条已经有了'); return; }
+  memory.push({ id:uid(), text:t, createdAt:Date.now() });
+  if(el) el.value='';
+  persist(); renderMemory(); toast('已添加');
+}
+function delMemory(id){ if(!confirm('删除这条记忆？')) return; memory=memory.filter(function(m){ return m.id!==id; }); persist(); renderMemory(); toast('已删除'); }
+async function extractMemory(){
+  const conv=getCurrentConv(); if(!conv) return;
+  const api=getConvApi(conv); if(!api){ toast('请先配置 API'); return; }
+  const texts=conv.messages.filter(function(m){ return m.role==='user'||m.role==='assistant'; }).map(function(m){ return m.content||''; }).join('\n').slice(0,4000);
+  if(!texts.trim()){ toast('对话太少，无法提炼'); return; }
+  toast('正在提炼记忆…');
+  try{
+    const res=await fetch(api.url+'/chat/completions',{ method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+api.key}, body:JSON.stringify({ model:api.model, stream:false, temperature:0.2, max_tokens:300, messages:[
+      {role:'system',content:'你是记忆提炼助手。从对话中提取关于用户的长期有用信息（身份、偏好、目标、习惯等），每行一条，最多8条，不要包含对话内容本身，不要敏感隐私。只输出条目，不要编号或符号。'},
+      {role:'user',content:texts}
+    ]})});
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const j=await res.json();
+    const lines=String((j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'').split('\n').map(function(s){ return s.replace(/^[-*•\d.\s]+/,'').trim(); }).filter(Boolean).slice(0,8);
+    if(!lines.length){ toast('没提炼出内容'); return; }
+    let n=0;
+    lines.forEach(function(t){ if(!memory.some(function(m){ return m.text===t; })){ memory.push({ id:uid(), text:t, createdAt:Date.now() }); n++; } });
+    persist(); renderMemory(); toast(n?('已添加 '+n+' 条记忆'):'没有新记忆');
+  }catch(e){ toast('提炼失败：'+(e&&e.message?e.message:e), 5000); }
+}
+
+// ================= v0.15.2 右侧面板 =================
+let panelTab='kb';
+function togglePanel(){ document.body.classList.toggle('panel-open'); if(document.body.classList.contains('panel-open')) renderPanel(); }
+function spTab(name){ panelTab=name; renderPanel(); }
+function renderPanel(){
+  const map={kb:'spKb', mem:'spMem', plug:'spPlug', ws:'spWs'};
+  for(const k in map){ const el=document.getElementById(map[k]); if(el) el.hidden=(k!==panelTab); }
+  document.querySelectorAll('.sp-tab').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-sp')===panelTab); });
+  if(panelTab==='kb') renderSpKb();
+  else if(panelTab==='mem') renderSpMem();
+  else if(panelTab==='plug') renderSpPlug();
+  else renderSpWs();
+}
+async function renderSpKb(){
+  const el=document.getElementById('spKb'); if(!el) return;
+  el.innerHTML='<div class="sub">加载中…</div>';
+  try{
+    const docs=await kbGetAll();
+    el.innerHTML='<div class="row-actions" style="margin-bottom:8px"><button class="btn sm" onclick="document.getElementById(\'kbFile\').click()">＋文件</button><button class="btn ghost sm" onclick="openKbPaste()">＋粘贴</button></div>'
+      +(docs.length?docs.map(function(d){ return '<div class="sp-item"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span style="word-break:break-all">'+esc(d.name)+'</span><span class="sub">'+((d.chunks||[]).length)+' 段</span></div><div class="row-actions" style="margin-top:6px"><button class="btn ghost sm" onclick="delKb(\''+d.id+'\');renderPanel()">删除</button></div></div>'; }).join(''):'<div class="sub">还没有资料</div>');
+  }catch(e){ el.innerHTML='<div class="sub">加载失败：'+esc(e&&e.message?e.message:e)+'</div>'; }
+}
+function renderSpMem(){
+  const el=document.getElementById('spMem'); if(!el) return;
+  el.innerHTML='<div class="row" style="margin-bottom:8px"><span>启用记忆</span><button class="toggle '+(settings.memoryOn!==false?'on':'')+'" onclick="toggleMemory(this)"></button></div>'
+    +'<div style="display:flex;gap:6px;margin-bottom:8px"><input id="spMemInput" placeholder="添加记忆…" style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:8px;font-size:13px"><button class="btn sm" onclick="spAddMem()">添加</button></div>'
+    +(memory.length?memory.map(function(m){ return '<div class="sp-item"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span style="word-break:break-all">'+esc(m.text)+'</span><button class="btn ghost sm" onclick="delMemory(\''+m.id+'\');renderPanel()">删除</button></div></div>'; }).join(''):'<div class="sub">还没有记忆</div>');
+}
+function spAddMem(){
+  const el=document.getElementById('spMemInput'); const t=(el&&el.value||'').trim();
+  if(!t){ toast('内容为空'); return; }
+  if(memory.some(function(m){ return m.text===t; })){ toast('已存在'); return; }
+  memory.push({ id:uid(), text:t, createdAt:Date.now() }); persist(); renderPanel(); toast('已添加');
+}
+function renderSpPlug(){
+  const el=document.getElementById('spPlug'); if(!el) return;
+  el.innerHTML=(plugins.length?plugins.map(function(p){ return '<div class="sp-item"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>'+esc(p.name)+'</span><button class="toggle '+(p.enabled?'on':'')+'" onclick="togglePlugin(\''+p.id+'\');renderPanel()"></button></div></div>'; }).join(''):'<div class="sub">还没有插件（设置 → 插件 添加）</div>');
+}
+function renderSpWs(){
+  const el=document.getElementById('spWs'); if(!el) return;
+  const conv=getCurrentConv();
+  const ws=(conv&&conv.workspace)?conv.workspace:'';
+  el.innerHTML='<div class="sp-item"><div class="sub" style="word-break:break-all">'+(ws?('当前：'+esc(ws)):'未设置工作目录')+'</div><div class="row-actions" style="margin-top:8px"><button class="btn sm" onclick="chooseWorkspace().then(renderPanel)">选择</button><button class="btn ghost sm" onclick="testWsPanel()">测试</button><button class="btn ghost sm" onclick="clearWorkspace();renderPanel()">清除</button></div><div class="sub" id="spWsOut" style="margin-top:8px;white-space:pre-wrap"></div></div>';
+}
+async function testWsPanel(){
+  const conv=getCurrentConv(); const out=document.getElementById('spWsOut');
+  if(!conv||!conv.workspace){ if(out) out.textContent='未设置工作目录'; return; }
+  const r=await hostCall('WsProbe', conv.workspace);
+  if(out) out.textContent=(r==='OK'?'✅ 可读写':'❌ '+(r||'无法访问'));
+}
+
+// ================= v0.17 子智能体 =================
+let agentsOn=false;
+const BUILTIN_AGENTS=[
+  { id:'researcher', name:'研究员', builtin:true, prompt:'你是一名严谨的研究员。根据给定任务，整理出准确、有条理的事实与要点；不要编造，不确定的请注明。' },
+  { id:'writer', name:'写手', builtin:true, prompt:'你是一名中文写作高手。根据任务写出通顺、结构清晰、可直接使用的内容。' },
+  { id:'reviewer', name:'审核员', builtin:true, prompt:'你是一名严格的审核员。检查给定内容的事实错误、逻辑漏洞、表达问题，并给出具体修改建议。' },
+  { id:'coder', name:'程序员', builtin:true, prompt:'你是一名资深程序员。根据任务写出正确、可运行的代码，并简要说明关键点。' }
+];
+let agentTemplates = LS.get('agentTemplates', []);
+let editingAgentTemplateId=null;
+function allAgents(){ return BUILTIN_AGENTS.concat(agentTemplates); }
+function toggleAgents(){ agentsOn=!agentsOn; refreshPill('agentsBtn',agentsOn); toast(agentsOn?'子智能体已开启':'子智能体已关闭'); }
+function renderAgentList(){
+  const el=document.getElementById('agentList'); if(!el) return;
+  el.innerHTML=allAgents().map(function(a){
+    return '<div class="list-card" style="margin-bottom:10px"><div class="row"><div class="title" style="font-size:14px">'+esc(a.name)+(a.builtin?' <span class="tag">内置</span>':'')+'</div>'+(a.builtin?'':'<div><button class="btn ghost sm" onclick="editAgentTemplate(\''+a.id+'\')">编辑</button> <button class="btn ghost sm" onclick="delAgentTemplate(\''+a.id+'\')">删除</button></div>')+'</div><div class="sub" style="margin-top:6px;word-break:break-all">'+esc(a.prompt)+'</div></div>';
+  }).join('');
+}
+function editAgentTemplate(id){
+  const a=agentTemplates.find(function(x){ return x.id===id; }); if(!a) return;
+  document.getElementById('agName').value=a.name;
+  document.getElementById('agPrompt').value=a.prompt;
+  editingAgentTemplateId=id;
+  toast('已载入，修改后点「保存模板」');
+}
+function saveAgentTemplate(){
+  const n=document.getElementById('agName').value.trim();
+  const p=document.getElementById('agPrompt').value.trim();
+  if(!n||!p){ toast('名称和提示词都要填'); return; }
+  if(editingAgentTemplateId){
+    const a=agentTemplates.find(function(x){ return x.id===editingAgentTemplateId; });
+    if(a){ a.name=n; a.prompt=p; }
+    editingAgentTemplateId=null;
+  } else {
+    if(allAgents().some(function(a){ return a.name===n; })){ toast('名称已存在'); return; }
+    agentTemplates.push({ id:uid(), name:n, prompt:p, builtin:false });
+  }
+  LS.set('agentTemplates', agentTemplates);
+  document.getElementById('agName').value=''; document.getElementById('agPrompt').value='';
+  renderAgentList(); toast('已保存');
+}
+function delAgentTemplate(id){
+  if(!confirm('删除这个模板？')) return;
+  agentTemplates=agentTemplates.filter(function(a){ return a.id!==id; });
+  LS.set('agentTemplates', agentTemplates); renderAgentList(); toast('已删除');
+}
+async function spawnAgent(templateName, task, context, conv){
+  if(stopRequested) return '（已停止）';
+  const api=getConvApi(conv);
+  if(!api) return '当前对话没有可用 API';
+  const list=allAgents();
+  const tpl=list.find(function(a){ return a.name===templateName || a.id===templateName; });
+  if(!tpl) return '没有找到子智能体模板「'+templateName+'」。可用模板：'+list.map(function(a){ return a.name; }).join('、');
+  const messages=[
+    { role:'system', content: tpl.prompt },
+    { role:'user', content: String(task||'') + (context?('\n\n【背景/资料】\n'+context):'') }
+  ];
+  try{
+    const r=await fetchChatStream(api, messages, function(){}, null);
+    const text=(r && r.text) ? r.text.trim() : '';
+    return text || '（子智能体没有返回内容）';
+  }catch(e){ return '子智能体调用失败：'+(e&&e.message?e.message:e); }
+}
+
+// 兼容 DeepSeek 系的 DSML 文本工具调用格式
+function parseDsmlCalls(text){
+  const out=[];
+  const src=String(text||'');
+  const invokeRe=/<[^<>]*DSML[^<>]*invoke\b([^<>]*)>([\s\S]*?)<\/[^<>]*DSML[^<>]*invoke\s*>/g;
+  let m;
+  while((m=invokeRe.exec(src))){
+    const attrs=m[1]||'', body=m[2]||'';
+    const nm=attrs.match(/name\s*=\s*"([^"]+)"/);
+    if(!nm) continue;
+    const args={};
+    const pRe=/<[^<>]*DSML[^<>]*parameter\b([^<>]*)>([\s\S]*?)<\/[^<>]*DSML[^<>]*parameter\s*>/g;
+    let p;
+    while((p=pRe.exec(body))){
+      const pn=(p[1]||'').match(/name\s*=\s*"([^"]+)"/);
+      if(!pn) continue;
+      args[pn[1]]=String(p[2]||'').replace(/<[^<>]*>/g,'').trim();
+    }
+    out.push({ name:nm[1], args:args });
+  }
+  return out;
+}
+function stripDsml(text){
+  let t=String(text||'');
+  t=t.replace(/<[^<>]*DSML[^<>]*calls[^<>]*>[\s\S]*?<\/[^<>]*DSML[^<>]*calls[^<>]*>/g,'');
+  t=t.replace(/<[^<>]*DSML[^<>]*>/g,'');
+  return t.trim();
+}
+// 兼容 <tool_use>{json}</tool_use> 文本格式
+function parseToolUseJson(text){
+  const out=[];
+  const src=String(text||'');
+  const re=/<tool_use>\s*([\s\S]*?)\s*<\/tool_use>/gi;
+  let m;
+  while((m=re.exec(src))){
+    let raw=String(m[1]||'').trim();
+    raw=raw.replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
+    let j=null;
+    try{ j=JSON.parse(raw); }catch(e){
+      const s=raw.indexOf('{'), e2=raw.lastIndexOf('}');
+      if(s>=0 && e2>s){ try{ j=JSON.parse(raw.slice(s,e2+1)); }catch(e3){ j=null; } }
+    }
+    if(!j) continue;
+    const name=j.name||j.tool||j.tool_name||(j.function&&j.function.name);
+    let args=j.input||j.arguments||j.args||(j.function&&j.function.arguments)||{};
+    if(typeof args==='string'){ try{ args=JSON.parse(args); }catch(e){ args={}; } }
+    if(name) out.push({ name:String(name), args:args||{} });
+  }
+  return out;
+}
+function stripToolUseJson(text){
+  return String(text||'').replace(/<tool_use>[\s\S]*?<\/tool_use>/gi,'').trim();
+}
+function parseToolCallJson(text){
+  const out=[];
+  const src=String(text||'');
+  const re=/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/gi;
+  let m;
+  while((m=re.exec(src))){
+    let raw=String(m[1]||'').trim().replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
+    let j=null;
+    try{ j=JSON.parse(raw); }catch(e){
+      const s=raw.indexOf('{'), e2=raw.lastIndexOf('}');
+      if(s>=0 && e2>s){ try{ j=JSON.parse(raw.slice(s,e2+1)); }catch(e3){ j=null; } }
+    }
+    if(!j) continue;
+    const name=j.name||j.tool||j.tool_name||(j.function&&j.function.name);
+    let args=j.input||j.arguments||j.args||(j.function&&j.function.arguments)||{};
+    if(typeof args==='string'){ try{ args=JSON.parse(args); }catch(e){ args={}; } }
+    if(name) out.push({ name:String(name), args:args||{} });
+  }
+  return out;
+}
+function stripToolCallJson(text){
+  return String(text||'').replace(/<tool_call>[\s\S]*?<\/tool_call>/gi,'').trim();
+}
+// 流式显示时实时剥离所有已知工具标记，避免原文闪现
+function stripLive(text){
+  const t0=String(text||'');
+  if(t0.indexOf('DSML')<0 && t0.indexOf('<tool_use')<0 && t0.indexOf('<tool_call')<0) return t0;
+  let t=stripDsml(t0);
+  t=stripToolUseJson(t);
+  t=stripToolCallJson(t);
+  return t;
+}
+
+// ================= 更新日志 =================
+const CHANGELOG=[
+  {v:'0.19.2', date:'2026-12-23', items:[
+    '手机端精简：窄屏自动隐藏 工具 / 子智能体 / 工作目录 / 插件 / 自动化任务',
+    '手机端保留：聊天、记忆、知识库、联网搜索、账号与同步（竖屏单列 + 底部标签）'
+  ]},
+  {v:'0.19.1', date:'2026-12-23', items:[
+    '关于页：点版本号即可看更新日志（去掉单独的「更新日志」设置项）',
+    '关于页：「云同步」显示真实登录状态（不再是 0.13 预留）',
+    '同步接口在没有本地桥时自动改用 fetch（手机/浏览器可用）'
+  ]},
+  {v:'0.19.0', date:'2026-12-23', items:[
+    '账号与同步：设置 → 👤 账号与同步，注册/登录云端账号',
+    '单个对话可开启同步（对话卡片 ⋯ → ☁️ 同步此对话），登录后立即同步',
+    '启动时自动同步；设置里可「☁️ 立即同步」',
+    '本地桥新增通用 HTTP（页面用 https 访问 http 后端不再被拦截）'
+  ]},
+  {v:'0.18.3', date:'2026-12-23', items:[
+    '旧任务（没有能力设置）默认启用 联网 + 记忆，避免沿用旧的无能力模式'
+  ]},
+  {v:'0.18.2', date:'2026-12-23', items:[
+    '自动化任务支持「能力开关」：联网搜索 / 知识库 / 记忆 / 工具 / 子智能体',
+    '任务运行时会真正调用这些能力（例如联网查新闻），并支持工具循环',
+    '任务列表显示每个任务启用了哪些能力'
+  ]},
+  {v:'0.18.1', date:'2026-12-23', items:[
+    '修复：从设置页打开的弹窗被设置页盖住（点「新建任务」「添加插件」等看起来点不动）',
+    '提高弹窗层级到设置页之上，提示条也同步提高'
+  ]},
+  {v:'0.18.0', date:'2026-12-23', items:[
+    '自动化任务：设置 → ⏰ 自动化任务，可设定时（每天/每周/每隔 X 分钟）自动执行提示词',
+    '任务到点自动跑，结果生成一个新对话；可在应用运行时生效',
+    '子智能体模板支持编辑（自定义模板）',
+    '导出/导入备份现在包含 插件、子智能体模板、自动化任务、知识库'
+  ]},
+  {v:'0.17.6', date:'2026-12-13', items:[
+    '修复「停止」是假停止：现在真正中断当前请求，并阻止后续（含子智能体）继续发起',
+    '停止后立即保留已生成内容'
+  ]},
+  {v:'0.17.5', date:'2026-12-13', items:[
+    '新增「■ 停止」按钮：生成中可随时中断（含子智能体调用）',
+    '中断时保留已生成的部分内容，并标注「已停止」'
+  ]},
+  {v:'0.17.4', date:'2026-12-13', items:[
+    '子智能体调用改为并行（一次派多个同时跑），整体更快',
+    '流式渲染限流（60ms/次），打字更顺、不卡',
+    '提示词鼓励一次派多个子任务'
+  ]},
+  {v:'0.17.3', date:'2026-12-13', items:[
+    '兼容 <tool_call>{JSON}</tool_call> 格式（第三种文本工具格式）',
+    '流式打字时实时剥离工具标记，不再闪现原始标记',
+    '子智能体提示词加强：只输出成品，不复述过程/草稿'
+  ]},
+  {v:'0.17.2', date:'2026-12-13', items:[
+    '兼容 <tool_use>{JSON}</tool_use> 工具调用格式（DeepSeek 系的另一种格式）',
+    '两种文本格式（DSML / tool_use JSON）都能识别、执行、回填',
+    '回复里不再出现原始工具标记'
+  ]},
+  {v:'0.17.1', date:'2026-12-13', items:[
+    '兼容 DeepSeek 系模型的 DSML 文本工具调用格式（不再把它当普通文字显示）',
+    '识别到 DSML 后自动解析、执行、回填结果并继续',
+    '回复里不再出现 <|DSML|> 原始标记'
+  ]},
+  {v:'0.17.0', date:'2026-12-13', items:[
+    '子智能体：主 AI 可把子任务派给「研究员 / 写手 / 审核员 / 程序员」等模板',
+    '模板可自定义（设置 → 子智能体模板），内置 4 个不可删',
+    '聊天页新增「🤖 子智能体」开关（默认关），开了才会派活',
+    '子智能体调用会在回复下方显示轨迹'
+  ]},
+  {v:'0.16.0', date:'2026-12-13', items:[
+    '知识库支持 PDF：上传 .pdf 自动提取文字（含页码）',
+    'PDF 解析库按需联网加载（首次使用需联网）',
+    '扫描件/纯图片 PDF 暂不支持（需要 OCR，后续再说）'
+  ]},
+  {v:'0.15.4', date:'2026-12-13', items:[
+    '命令面板补全：记忆 / 知识库 / 插件 / 工作目录 / API / 语音 / 联网搜索等命令',
+    '新增「🧠 记忆」开关命令、「🧠 记忆管理」「📁 工作目录」等快捷命令',
+    '解决命令面板搜“记忆”没有结果的问题'
+  ]},
+  {v:'0.15.3', date:'2026-12-13', items:[
+    '命令面板：Ctrl+K 打开，可搜索对话、执行命令（新建/设置/开关工具等）',
+    '↑↓ 选择、Enter 执行、Esc 关闭',
+    'Esc 逐层关闭（命令面板 / 弹窗 / 菜单 / 右侧面板）'
+  ]},
+  {v:'0.15.2', date:'2026-12-13', items:[
+    '新增右侧可折叠面板：资料 / 记忆 / 插件 / 目录，聊天时不用切设置页',
+    '对话头部新增「◧」按钮开关面板；面板打开时对话区自动让位',
+    '面板里可直接添加/删除资料与记忆、启停插件、设置工作目录'
+  ]},
+  {v:'0.15.1', date:'2026-12-13', items:[
+    '左侧会话栏新增搜索框，可按标题/内容过滤',
+    '当前打开的对话在侧栏高亮显示'
+  ]},
+  {v:'0.15.0', date:'2026-12-13', items:[
+    '桌面外壳：电脑上改为「左侧会话栏 + 右侧对话」布局（窄屏仍保留手机布局）',
+    '左侧栏常驻，切换对话不用再返回列表；设置按钮移到侧栏',
+    '移除「示例资料」按钮（知识库改为真实文件/粘贴）'
+  ]},
+  {v:'0.14.0', date:'2026-12-13', items:[
+    '长期记忆：设置 → 🧠 记忆，可手动添加/删除，记忆会注入每次对话',
+    '对话里 ☰ →「🧠 提炼记忆」，自动从当前对话提取关于你的信息',
+    '记忆开关可关闭；记忆只保存在本地，已纳入导出备份'
+  ]},
+  {v:'0.13.3', date:'2026-12-13', items:[
+    '修复：「🔄 重新回复」不检索知识库的问题',
+    '联网与知识库统一为公共流程，首次发送和重新回复行为一致'
+  ]},
+  {v:'0.13.2', date:'2026-12-13', items:[
+    '知识库新增「🔍 测试检索」：不用发消息，直接看检索是否命中',
+    '便于定位问题：是没加资料，还是关键词没匹配'
+  ]},
+  {v:'0.13.1', date:'2026-12-13', items:[
+    '知识库新增「＋示例资料」：一键加入测试文档，方便验证',
+    '补充说明：选文件窗口的「打开」按钮就是选定',
+    '文件支持 TXT / Markdown / DOCX'
+  ]},
+  {v:'0.13.0', date:'2026-12-13', items:[
+    '知识库：设置 → 📚 知识库，可添加 TXT / Markdown / Word(.docx) 或粘贴文本',
+    '聊天页点亮「📚 知识」后，AI 会先检索资料再回答',
+    '回答下方显示「引用资料」，标明来自哪篇',
+    '本地关键词检索（无需额外 API Key），资料保存在本地'
+  ]},
+  {v:'0.12.1', date:'2026-12-13', items:[
+    'AI 每次调用工具都会在回复下方显示「工具调用」轨迹（工具名 / 参数 / 结果）',
+    '调用时实时显示「🧰 调用工具：xxx…」',
+    '开/关工具一对比，就能清楚看出到底有没有真调用'
+  ]},
+  {v:'0.12.0', date:'2026-12-13', items:[
+    '插件系统：设置 → 🧩 插件，可添加 / 编辑 / 启停 / 删除插件',
+    '插件可给 AI 增加新工具（开启「🧰 工具」后可用）',
+    '内置「插入示例」：随机数插件，一键体验',
+    '插件代码在应用内运行，请只添加你信任的插件'
+  ]},
+  {v:'0.11.2', date:'2026-12-13', items:[
+    '文件操作失败时显示真实原因（如 Access denied），不再只显示“失败”',
+    '「测试」改为实测读写：写临时文件→读回→删除，直接判断目录是否可写',
+    'AI 能看到具体失败原因，能自己判断并换目录'
+  ]},
+  {v:'0.11.1', date:'2026-12-13', items:[
+    '设置工作目录时自动开启「工具」，并校验路径有效',
+    '工作目录弹窗新增「测试」，可直接验证能否访问',
+    '模型不支持工具调用时自动降级重试（不报错）'
+  ]},
+  {v:'0.11.0', date:'2026-12-13', items:[
+    '每个对话可单独设置「📁 工作目录」（对话菜单 → 工作目录）',
+    '开启「🧰 工具」后，AI 可读写/删除/移动/新建该目录内的文件',
+    '文件操作严格限制在工作目录内，不能越界'
+  ]},
+  {v:'0.10.0', date:'2026-12-13', items:[
+    '新增「🔄 重新回复」：AI 回复的 ··· 菜单里，不满意可一键重新生成',
+    '新增「🧰 工具」开关（默认关）：计算器 / 时间 / 读写文件 / 列目录',
+    '工具调用经本地桥执行，限制在应用目录内'
+  ]},
+  {v:'0.9.3', date:'2026-12-13', items:[
+    '修复点击「来源」链接导致界面卡死的问题',
+    '外链改为后台线程用系统浏览器打开，不再阻塞界面',
+    '拦截页面内跳转到外部网址（保持应用不被导航走）'
+  ]},
+  {v:'0.9.2', date:'2026-12-13', items:[
+    '修复博查成功码判断（200 视为成功，不再误报错）',
+    '放宽搜索结果解析，兼容多种返回结构'
+  ]},
+  {v:'0.9.1', date:'2026-12-13', items:[
+    '联网设置新增「🔍 测试联网」，直接显示 Key / 本地桥 / 真实错误',
+    'Key 输入即时保存',
+    '搜索失败或没结果时提示更明显'
+  ]},
+  {v:'0.9.0', date:'2026-12-13', items:[
+    '联网搜索（博查）：开启「🌐 智能搜索」后发消息，自动联网查资料',
+    '回答下方附「来源」链接，可直接点开原文',
+    '设置新增「联网搜索」，只需填博查 API Key（接口地址已内置）',
+    '设置新增「更新日志」'
+  ]},
+  {v:'0.8.0', date:'2026-12-13', items:[
+    '数据版本 + 自动迁移：更新不再丢数据',
+    '对话预留同步字段（uuid / sync / version / updatedAt）',
+    '覆盖更新：新版自动覆盖 index.html，webview2-data 数据保留',
+    '新增本地能力桥 HostBridge（为工具/插件铺路）',
+    '窗口标题与「关于」显示版本号'
+  ]},
+  {v:'0.7.0', date:'', items:[
+    '桌面版（WebView2）+ 安装包',
+    '基础聊天、多 API、TTS、导出/导入'
+  ]}
+];
+function renderChangelog(){
+  const el=document.getElementById('changelogList');
+  if(!el) return;
+  el.innerHTML=CHANGELOG.map(c=>`<div class="list-card"><div class="row"><div class="title">v${esc(c.v)}</div><div class="sub">${esc(c.date||'')}</div></div><ul style="margin:8px 0 0 18px;padding:0;font-size:13px;color:var(--text2);line-height:1.9">${c.items.map(i=>'<li>'+esc(i)+'</li>').join('')}</ul></div>`).join('');
+}
+
+function persist(){ LS.set('settings',settings); LS.set('apis',apis); LS.set('conversations',conversations); LS.set('plugins',plugins); LS.set('memory',memory) }
 function apiById(id){ return apis.find(a=>a.id===id) }
 function getDefaultApi(){ return apis.find(a=>a.id===settings.defaultApiId) || apis[0] || null }
-function getConvApi(conv){ return apiById(conv.apiId) || getDefaultApi() }
+function getConvApi(conv){ return (conv && conv.apiId && apiById(conv.apiId)) || getDefaultApi() }
 function getCurrentConv(){ return conversations.find(c=>c.id===currentConvId) }
 
 // ================= 工具 =================
-function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>el.style.display='none',1800) }
+function toast(t, ms){ const el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>el.style.display='none', ms||1800) }
 function esc(t){ const d=document.createElement('div'); d.textContent=t==null?'':String(t); return d.innerHTML }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6) }
 function fmtTime(ts){
@@ -351,6 +1400,19 @@ function openSettingsSub(name){
   const home=document.getElementById('settingsHome'); if(home) home.hidden=true;
   document.querySelectorAll('.settings-sub').forEach(s=>s.hidden=true);
   const sub=document.getElementById('sub-'+name); if(sub) sub.hidden=false;
+  if(name==='changelog') renderChangelog();
+  if(name==='search') refreshSearchStatus();
+  if(name==='plugins') renderPlugins();
+  if(name==='knowledge') renderKbList();
+  if(name==='memory') renderMemory();
+  if(name==='agents') renderAgentList();
+  if(name==='tasks') renderTaskList();
+  if(name==='account') renderAccount();
+  if(name==='about') renderAbout();
+}
+function renderAbout(){
+  const el=document.getElementById('syncStatusTag'); if(!el) return;
+  el.textContent=(account && account.token) ? ('已登录：'+(account.email||'')) : '未登录（设置 → 账号与同步）';
 }
 function closeSettingsSub(){
   settingsSub=null;
@@ -397,6 +1459,7 @@ function saveSettings(){
   settings.siliconflowKey=document.getElementById('siliconflowKey').value.trim();
   settings.ttsVoiceDefault=document.getElementById('ttsVoiceDefault').value;
   settings.globalRate=parseFloat(document.getElementById('globalRate').value);
+  const bk=document.getElementById('bochaKey'); if(bk) settings.bochaKey=bk.value.trim();
   LS.set('settings',settings);
 }
 function toggleVoice(btn){ btn.classList.toggle('on'); settings.voiceOn=btn.classList.contains('on'); LS.set('settings',settings); if(!settings.voiceOn) stopSpeak(); toast(settings.voiceOn?'语音已开启':'语音已关闭') }
@@ -408,6 +1471,9 @@ function applySettings(){
   document.getElementById('siliconflowKey').value=settings.siliconflowKey||'';
   renderTtsVoiceSelect(document.getElementById('ttsVoiceDefault'), settings.ttsVoiceDefault);
   document.getElementById('globalRate').value=settings.globalRate;
+  const bk=document.getElementById('bochaKey'); if(bk) bk.value=settings.bochaKey||'';
+  const mt=document.getElementById('memoryToggle'); if(mt) mt.classList.toggle('on', settings.memoryOn!==false);
+  refreshSearchStatus();
 }
 
 // ================= API 管理 =================
@@ -455,13 +1521,23 @@ function delApi(id){
 
 // ================= 对话列表 =================
 function renderConversations(){
-  const list=document.getElementById('convList');
-  if(!conversations.length){ list.innerHTML='<div class="empty">还没有对话，点右上角【＋新建对话】</div>'; return; }
-  list.innerHTML=conversations.map(c=>{
+  const list=document.getElementById('convList'); if(!list) return;
+  const qEl=document.getElementById('convSearch');
+  const q=(qEl&&qEl.value||'').trim().toLowerCase();
+  let arr=conversations;
+  if(q){
+    arr=conversations.filter(function(c){
+      const last=c.messages[c.messages.length-1]||{};
+      return ((c.title||'')+' '+(last.content||'')).toLowerCase().indexOf(q)>=0;
+    });
+  }
+  if(!arr.length){ list.innerHTML='<div class="empty">'+(q?'没有匹配的对话':'还没有对话，点右上角【＋新建对话】')+'</div>'; return; }
+  list.innerHTML=arr.map(c=>{
     const last=c.messages[c.messages.length-1];
     let preview='开始聊天';
     if(last){ preview=last.content||(last.images&&last.images.length?'[图片]':'')||'开始聊天'; }
-    return `<div class="conv-item" onclick="openConversation('${c.id}')">
+    const act=(c.id===currentConvId)?' active':'';
+    return `<div class="conv-item${act}" onclick="openConversation('${c.id}')">
       <div class="conv-avatar">💬</div>
       <div class="conv-info"><div class="conv-title">${esc(c.title||'新对话')}</div><div class="conv-preview">${esc(preview)}</div></div>
       <div class="conv-time">${fmtTime(c.updatedAt)}</div>
@@ -470,7 +1546,8 @@ function renderConversations(){
   }).join('');
 }
 function newConversation(){
-  const conv={id:uid(), title:'新对话', systemPrompt:'', messages:[], createdAt:Date.now(), updatedAt:Date.now()};
+  const id=uid();
+  const conv={id, uuid:id, title:'新对话', systemPrompt:'', messages:[], createdAt:Date.now(), updatedAt:Date.now(), sync:false, version:1};
   conversations.unshift(conv);
   persist(); renderConversations();
   openConversation(conv.id);
@@ -478,6 +1555,7 @@ function newConversation(){
 }
 function openConversation(id){
   currentConvId=id;
+  renderConversations();
   const conv=getCurrentConv();
   document.getElementById('cName').textContent=conv?conv.title:'对话';
   updateModelBtn();
@@ -497,7 +1575,12 @@ function deleteConversation(id){
 
 // ---- 对话卡片菜单 / 重命名 / 模型切换 / 自动标题 ----
 let convMenuId=null;
-function openConvMenu(id){ convMenuId=id; document.getElementById('convMenu').hidden=false; }
+function openConvMenu(id){
+  convMenuId=id;
+  const b=document.getElementById('convSyncBtn');
+  if(b){ const c=conversations.find(x=>x.id===id); b.textContent=(c&&c.sync)?'☁️ 已开启同步（点击关闭）':'☁️ 同步此对话'; }
+  document.getElementById('convMenu').hidden=false;
+}
 function renameConv(){
   document.getElementById('convMenu').hidden=true;
   const c=conversations.find(x=>x.id===convMenuId);
@@ -575,6 +1658,8 @@ function closeChat(){ stopSpeak(); uiState.chat=false; closeChatMenu(); closeMod
 function openChatMenu(){
   document.getElementById('chatMenuItems').innerHTML=`
     <button onclick="closeChatMenu();openPromptModal()">⚙️ 系统设定</button>
+    ${isPhone()?'':'<button onclick="closeChatMenu();openWorkspaceModal()">📁 工作目录</button>'}
+    <button onclick="closeChatMenu();extractMemory()">🧠 提炼记忆</button>
     <button onclick="closeChatMenu();exportConversation()">💬 导出对话文本</button>
     <button onclick="closeChatMenu();clearCurrentChat()">🧹 清空对话</button>
     <button class="danger" onclick="closeChatMenu();deleteConversation('${currentConvId}')">🗑 删除对话</button>`;
@@ -583,6 +1668,38 @@ function openChatMenu(){
 function closeChatMenu(){ document.getElementById('chatMenu').hidden=true }
 function openPromptModal(){ const conv=getCurrentConv(); if(!conv) return; document.getElementById('convPrompt').value=conv.systemPrompt||''; openModal('promptModal'); }
 function savePrompt(){ const conv=getCurrentConv(); if(!conv) return; conv.systemPrompt=document.getElementById('convPrompt').value; persist(); closeModal('promptModal'); toast('已保存') }
+function openWorkspaceModal(){
+  const conv=getCurrentConv(); if(!conv) return;
+  const el=document.getElementById('wsPath');
+  if(el) el.textContent = conv.workspace ? ('当前：'+conv.workspace) : '当前：未设置';
+  openModal('workspaceModal');
+}
+async function chooseWorkspace(){
+  const conv=getCurrentConv(); if(!conv) return;
+  const p=await hostCall('PickFolder');
+  if(!p){ toast('已取消'); return; }
+  const ok=await hostCall('WsIsDir', p);
+  if(!ok){ toast('该路径不是有效文件夹'); return; }
+  conv.workspace=p; persist();
+  if(!toolsOn){ toolsOn=true; refreshPill('toolsBtn',true); }
+  const el=document.getElementById('wsPath'); if(el) el.textContent='当前：'+p;
+  const out=document.getElementById('wsTest'); if(out) out.textContent='';
+  toast('已设置并自动开启工具');
+}
+async function testWorkspace(){
+  const conv=getCurrentConv(); if(!conv) return;
+  const out=document.getElementById('wsTest');
+  if(!conv.workspace){ if(out) out.textContent='还没设置工作目录'; return; }
+  if(out) out.textContent='测试中…';
+  const r=await hostCall('WsProbe', conv.workspace);
+  if(out) out.textContent = (r==='OK') ? ('✅ 可读写：'+conv.workspace) : ('❌ '+(r||'无法访问（路径无效或本地桥不可用）'));
+}
+function clearWorkspace(){
+  const conv=getCurrentConv(); if(!conv) return;
+  conv.workspace=''; persist();
+  const el=document.getElementById('wsPath'); if(el) el.textContent='当前：未设置';
+  toast('已清除工作目录');
+}
 function clearCurrentChat(){
   if(!confirm('确定清空当前对话记录？')) return;
   const conv=getCurrentConv(); if(!conv) return;
@@ -628,6 +1745,36 @@ function msgNode(m, idx){
     u.textContent=`Token 输入 ${p} · 输出 ${c} · 合计 ${p+c}`;
     group.appendChild(u);
   }
+  if(m.sources && m.sources.length){
+    const box=document.createElement('div'); box.className='sources';
+    const t=document.createElement('div'); t.className='sources-title'; t.textContent='来源'; box.appendChild(t);
+    m.sources.forEach((r,i)=>{
+      const a=document.createElement('a'); a.className='src'; a.href=r.url||'#'; a.target='_blank'; a.rel='noopener';
+      a.textContent='['+(i+1)+'] '+(r.title||r.url||'');
+      box.appendChild(a);
+    });
+    group.appendChild(box);
+  }
+  if(m.toolCalls && m.toolCalls.length){
+    const box=document.createElement('div'); box.className='tool-trace';
+    const t=document.createElement('div'); t.className='sources-title'; t.textContent='工具调用（'+m.toolCalls.length+'）'; box.appendChild(t);
+    m.toolCalls.forEach(function(x){
+      const d=document.createElement('div'); d.className='tool-call';
+      d.textContent='🔧 '+(x.name||'')+'('+(x.args||'')+') → '+String(x.result||'').slice(0,300);
+      box.appendChild(d);
+    });
+    group.appendChild(box);
+  }
+  if(m.kbRefs && m.kbRefs.length){
+    const box=document.createElement('div'); box.className='tool-trace';
+    const t=document.createElement('div'); t.className='sources-title'; t.textContent='引用资料（'+m.kbRefs.length+'）'; box.appendChild(t);
+    m.kbRefs.forEach(function(r){
+      const d=document.createElement('div'); d.className='tool-call';
+      d.textContent='📄 '+(r.name||'')+'：'+String(r.text||'');
+      box.appendChild(d);
+    });
+    group.appendChild(box);
+  }
   const primary=[], more=[];
   if(m.role==='user'){
     primary.push(`<button onclick="editMyMsg(this)">✏️ 撤回重编</button>`);
@@ -635,7 +1782,7 @@ function msgNode(m, idx){
   }else if(m.content){
     primary.push(`<button onclick="copyMsg(this)">📋 复制</button>`);
     primary.push(`<button class="speak-btn" onclick="toggleSpeak(this)" data-idx="${idx}">🔊 播放</button>`);
-    more.push(`<button onclick="quoteMsg(this)">↩️ 引用</button>`,`<button onclick="deleteMsg(this)">🗑 删除</button>`);
+    more.push(`<button onclick="regenerateMsg(this)">🔄 重新回复</button>`,`<button onclick="quoteMsg(this)">↩️ 引用</button>`,`<button onclick="deleteMsg(this)">🗑 删除</button>`);
   }
   if(primary.length || more.length){
     const act=document.createElement('div'); act.className='msg-actions';
@@ -679,6 +1826,17 @@ function deleteMsg(btn){
   if(!confirm('确定删除这条消息？')) return;
   conv.messages.splice(idx,1); persist(); renderChat(); toast('已删除');
 }
+async function regenerateMsg(btn){
+  const conv=getCurrentConv(); if(!conv) return;
+  const idx=msgIndex(btn.closest('.msg-group'), conv.messages);
+  if(idx<0 || conv.messages[idx].role!=='assistant'){ toast('只能重新生成 AI 回复'); return; }
+  conv.messages.splice(idx);   // 删掉这条 AI 回复及其后内容，再重新生成
+  persist(); renderChat();
+  const lastUser=[...conv.messages].reverse().find(m=>m.role==='user');
+  const _ctx=await gatherContext(lastUser?lastUser.content:'');
+  await replyAssistant(conv, _ctx.searchResults, _ctx.kbResults);
+  persist();
+}
 function copyMsg(btn){
   const text=btn.closest('.msg-group').querySelector('.msg').textContent;
   navigator.clipboard?.writeText(text).then(()=>toast('已复制')).catch(()=>toast('复制失败'));
@@ -695,10 +1853,13 @@ function autoGrowInput(){
   el.style.overflowY=el.scrollHeight>maxH?'auto':'hidden';
 }
 function onChatKeydown(e){ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMsg(); } }
-let deepThink=false, webSearch=false;
+let deepThink=false, webSearch=false, toolsOn=false;
 function refreshPill(id,on){ const b=document.getElementById(id); if(b) b.classList.toggle('on',on); }
 function toggleDeepThink(){ deepThink=!deepThink; refreshPill('deepThinkBtn',deepThink); toast(deepThink?'深度思考已开启':'深度思考已关闭'); }
 function toggleWebSearch(){ webSearch=!webSearch; refreshPill('webSearchBtn',webSearch); toast(webSearch?'智能搜索已开启':'智能搜索已关闭'); }
+function toggleTools(){ toolsOn=!toolsOn; refreshPill('toolsBtn',toolsOn); toast(toolsOn?'工具调用已开启':'工具调用已关闭'); }
+let knowledgeOn=false;
+function toggleKnowledge(){ knowledgeOn=!knowledgeOn; refreshPill('kbBtn',knowledgeOn); toast(knowledgeOn?'知识库已开启':'知识库已关闭'); }
 function toggleAttachMenu(){
   const menu=document.getElementById('attachMenu');
   if(menu.hidden){
@@ -741,6 +1902,18 @@ function onChatFile(ev){
   ev.target.value='';
 }
 
+async function gatherContext(text){
+  let searchResults=null, kbResults=null;
+  if(webSearch){
+    if(!settings.bochaKey){ toast('未填博查 Key：设置 → 联网搜索', 5000); }
+    else{ try{ searchResults=await bochaSearch(text); if(!searchResults||!searchResults.length) toast('联网搜索没返回结果（可能额度用完或关键词无结果）', 4000); }catch(e){ toast('联网搜索失败：'+e.message, 6000); } }
+  }
+  if(knowledgeOn){
+    try{ kbResults=await kbRetrieve(text,4); if(!kbResults||!kbResults.length) toast('知识库没检索到相关内容', 3000); }
+    catch(e){ toast('知识库检索失败：'+(e&&e.message?e.message:e), 5000); }
+  }
+  return { searchResults: searchResults, kbResults: kbResults };
+}
 async function sendMsg(){
   const input=document.getElementById('chatInput');
   const text=input.value.trim();
@@ -754,7 +1927,10 @@ async function sendMsg(){
   conv.messages.push(userMsg);
   updateConversationTitle(conv, text);
   renderChat(); persist();
-  await replyAssistant(conv);
+  let searchResults=null, kbResults=null;
+  const _ctx=await gatherContext(text);
+  searchResults=_ctx.searchResults; kbResults=_ctx.kbResults;
+  await replyAssistant(conv, searchResults, kbResults);
   persist();
 }
 
@@ -769,22 +1945,45 @@ function toApiMessage(m){
   }
   return {role,content:m.content||''};
 }
-function buildApiMessages(conv){
+function buildApiMessages(conv, searchResults, kbResults){
   const out=[];
   if(conv.systemPrompt && conv.systemPrompt.trim()) out.push({role:'system',content:conv.systemPrompt.trim()});
+  if(toolsOn && conv.workspace) out.push({role:'system',content:'当前对话的工作目录是：'+conv.workspace+'。你可以用工具读写/删除/移动其中的文件；文件路径请用相对工作目录的路径（例如 a.txt、sub/b.txt）。'});
+  if(settings.memoryOn!==false && memory.length){
+    out.push({role:'system',content:'关于用户的一些已知信息（供参考，不要主动复述）：\n'+memory.map(function(m){ return '· '+m.text; }).join('\n')});
+  }
+  if(agentsOn && allAgents().length){
+    out.push({role:'system',content:'你可以使用工具 spawn_agent 把子任务派给子智能体。可用模板：'+allAgents().map(function(a){ return a.name; }).join('、')+'。复杂任务建议拆成 2~3 个子任务；**若需要多个子任务，请在这一次回复里同时调用多个 spawn_agent（并行更快），不要一个一个来**。最终只输出成品答案，不要把子智能体的原始输出、要点清单、草稿或中间过程复述出来。'});
+  }
+  if(kbResults && kbResults.length){
+    const ctx=kbResults.map((r,i)=>'【资料'+(i+1)+'｜'+r.docName+'】\n'+r.text).join('\n\n');
+    out.push({role:'system',content:'以下是知识库检索到的资料，请优先据此回答，并用【资料1】【资料2】标注引用。\n\n'+ctx});
+  }
+  if(searchResults && searchResults.length){
+    const ctx=searchResults.map((r,i)=>(i+1)+'. '+(r.title||'')+'\n'+(r.url||'')+'\n'+(r.snippet||'')).join('\n\n');
+    out.push({role:'system',content:'以下是联网搜索结果，请优先基于这些结果回答，并在回答中用 [1][2] 这样的编号标注引用来源。\n\n'+ctx});
+  }
   for(const m of conv.messages) out.push(toApiMessage(m));
   return out;
 }
-async function fetchChatStream(api, messages, onDelta){
+let currentAbort=null; let stopRequested=false;
+function stopGeneration(){
+  stopRequested=true;
+  if(currentAbort){ try{ currentAbort.abort(); }catch(e){} }
+  toast('已停止生成');
+}
+async function fetchChatStream(api, messages, onDelta, tools){
   const body={model:api.model, messages, stream:true, stream_options:{include_usage:true}};
   if(deepThink) body.thinking={type:'enabled'};
   if(webSearch) body.enable_search=true;
+  if(tools && tools.length) body.tools=tools;
   const res=await fetch(`${api.url}/chat/completions`,{
     method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${api.key}`},
-    body:JSON.stringify(body)
+    body:JSON.stringify(body),
+    signal: currentAbort ? currentAbort.signal : undefined
   });
   if(!res.ok){ let msg=res.statusText; try{ const e=await res.json(); msg=e.error?.message||msg }catch(_){} throw new Error(msg); }
-  const reader=res.body.getReader(); const decoder=new TextDecoder(); let full='', usage=null;
+  const reader=res.body.getReader(); const decoder=new TextDecoder(); let full='', usage=null, toolAcc=[];
   while(true){
     const {done,value}=await reader.read(); if(done) break;
     for(const line of decoder.decode(value).split('\n')){
@@ -792,27 +1991,129 @@ async function fetchChatStream(api, messages, onDelta){
       const d=line.slice(6); if(d==='[DONE]') continue;
       try{
         const j=JSON.parse(d);
-        const c=j.choices?.[0]?.delta?.content;
-        if(c){ full+=c; onDelta(c); }
+        const delta=j.choices?.[0]?.delta;
+        if(delta){
+          if(delta.content){ full+=delta.content; onDelta(delta.content); }
+          if(delta.tool_calls){
+            delta.tool_calls.forEach(function(tc){
+              const i=tc.index||0;
+              if(!toolAcc[i]) toolAcc[i]={id:'', type:'function', function:{name:'', arguments:''}};
+              if(tc.id) toolAcc[i].id=tc.id;
+              if(tc.function){
+                if(tc.function.name) toolAcc[i].function.name+=tc.function.name;
+                if(tc.function.arguments) toolAcc[i].function.arguments+=tc.function.arguments;
+              }
+            });
+          }
+        }
         if(j.usage) usage=j.usage;
       }catch(_){}
     }
   }
-  reader.releaseLock(); return {text:full, usage};
+  reader.releaseLock();
+  return {text:full, usage, toolCalls: toolAcc.filter(Boolean)};
 }
-async function replyAssistant(conv){
+async function replyAssistant(conv, searchResults, kbResults){
   const api=getConvApi(conv);
   if(!api){ conv.messages.push({role:'assistant', content:'请先在设置里配置 API'}); renderChat(); return; }
   const body=document.getElementById('chatBody');
   const group=document.createElement('div'); group.className='msg-group ai';
-  const msg=document.createElement('div'); msg.className='msg ai'; msg.innerHTML='<span class="loading"></span>';
+  const msg=document.createElement('div'); msg.className='msg ai';
+  if(searchResults && searchResults.length) msg.innerHTML='<span class="loading"></span> 🔍 已联网，正在整理…';
+  else msg.innerHTML='<span class="loading"></span>';
   group.appendChild(msg); body.appendChild(group); scrollToBottom();
-  let full='';
+  let full='', usage=null; const toolTrace=[]; let lastPaint=0;
+  const onDelta=function(c){ full+=c; const now=Date.now(); if(now-lastPaint<60) return; lastPaint=now; msg.textContent=stripLive(full)||'…'; scrollToBottom(); };
+  stopRequested=false;
+  if(currentAbort){ try{ currentAbort.abort(); }catch(e){} }
+  currentAbort=new AbortController();
+  { const sb=document.getElementById('stopBtn'); if(sb) sb.style.display='inline-block'; }
   try{
-    const r=await fetchChatStream(api, buildApiMessages(conv), c=>{ full+=c; msg.textContent=full; scrollToBottom(); });
+    const messages=buildApiMessages(conv, searchResults, kbResults);
+    const defs=getToolDefs();
+    const tools=(toolsOn && defs.length)?defs:null;
+    let rounds=0;
+    while(true){
+      if(stopRequested) throw new Error('aborted');
+      let r;
+      try{
+        r=await fetchChatStream(api, messages, onDelta, tools);
+      }catch(err){
+        if(tools && /tool|function|not support|unsupported/i.test(String(err&&err.message||''))){
+          toast('该模型不支持工具调用，已自动关闭工具重试', 5000);
+          toolsOn=false; refreshPill('toolsBtn',false);
+          r=await fetchChatStream(api, messages, onDelta, null);
+        } else { throw err; }
+      }
+      if(r && r.usage) usage=r.usage;
+      let calls=(r && r.toolCalls) ? r.toolCalls : [];
+      let dsml=false;
+      if(!calls.length && r && r.text){
+        const parsed=parseDsmlCalls(r.text);
+        if(parsed.length){
+          dsml=true;
+          calls=parsed.map(function(c,i){ return { id:'dsml_'+i+'_'+Date.now(), type:'function', function:{ name:c.name, arguments:JSON.stringify(c.args||{}) } }; });
+          full=stripDsml(full);
+          msg.textContent=full||'（调用工具）';
+        }
+      }
+      if(!calls.length && r && r.text){
+        const parsed2=parseToolUseJson(r.text);
+        if(parsed2.length){
+          dsml=true;
+          calls=parsed2.map(function(c,i){ return { id:'tu_'+i+'_'+Date.now(), type:'function', function:{ name:c.name, arguments:JSON.stringify(c.args||{}) } }; });
+          full=stripToolUseJson(full);
+          msg.textContent=full||'（调用工具）';
+        }
+      }
+      if(!calls.length && r && r.text){
+        const parsed3=parseToolCallJson(r.text);
+        if(parsed3.length){
+          dsml=true;
+          calls=parsed3.map(function(c,i){ return { id:'tc_'+i+'_'+Date.now(), type:'function', function:{ name:c.name, arguments:JSON.stringify(c.args||{}) } }; });
+          full=stripToolCallJson(full);
+          msg.textContent=full||'（调用工具）';
+        }
+      }
+      if(calls.length && rounds<4){
+        msg.innerHTML='<span class="loading"></span> 🧰 正在调用工具（'+calls.length+'）…';
+        const results=await Promise.all(calls.map(function(tc){
+          return (async function(){
+            try{ const args=JSON.parse(tc.function.arguments||'{}'); return await runTool(tc.function.name, args, conv); }
+            catch(e){ return '工具执行失败：'+(e&&e.message?e.message:e); }
+          })();
+        }));
+        if(stopRequested) throw new Error('aborted');
+        if(dsml){
+          messages.push({ role:'assistant', content: full || '（调用工具）' });
+          const lines=[];
+          for(let k=0;k<calls.length;k++){
+            const tc=calls[k];
+            toolTrace.push({ name: tc.function.name, args: tc.function.arguments||'', result: String(results[k]) });
+            lines.push('工具 '+tc.function.name+' 返回：\n'+String(results[k]));
+          }
+          messages.push({ role:'user', content:'【工具结果】\n'+lines.join('\n\n')+'\n\n请基于以上结果继续完成任务；如需再调用工具请继续调用，否则直接给出最终答案。' });
+        } else {
+          messages.push({ role:'assistant', content:r.text||null, tool_calls:calls });
+          for(let k=0;k<calls.length;k++){
+            const tc=calls[k];
+            toolTrace.push({ name: tc.function.name, args: tc.function.arguments||'', result: String(results[k]) });
+            messages.push({ role:'tool', tool_call_id:tc.id, content:String(results[k]) });
+          }
+        }
+        rounds++; full='';
+        msg.innerHTML='<span class="loading"></span> 🧰 正在调用工具…';
+        continue;
+      }
+      break;
+    }
+    full=stripToolCallJson(stripToolUseJson(stripDsml(full)));
     group.remove();
     const asst={role:'assistant', content:full.trim()};
-    if(r && r.usage) asst.usage=r.usage;
+    if(usage) asst.usage=usage;
+    if(searchResults && searchResults.length) asst.sources=searchResults.map(x=>({ title:x.title, url:x.url }));
+    if(toolTrace.length) asst.toolCalls=toolTrace;
+    if(kbResults && kbResults.length) asst.kbRefs=kbResults.map(function(r){ return { name:r.docName, text:String(r.text||'').slice(0,120) }; });
     if(full.trim()){
       conv.messages.push(asst); renderChat(); if(autoRead) speak(full);
       if((!conv.title || conv.title==='新对话') && conv.messages.filter(m=>m.role==='assistant').length>=2){ autoTitle(conv); }
@@ -820,8 +2121,17 @@ async function replyAssistant(conv){
     else{ renderChat(); }
   }catch(e){
     group.remove();
-    conv.messages.push({role:'assistant', content:'请求失败：'+e.message});
-    renderChat();
+    if(stopRequested || (e && (e.name==='AbortError' || /abort/i.test(String(e.message||''))))){
+      const partial=stripToolCallJson(stripToolUseJson(stripDsml(full))).trim();
+      if(partial) conv.messages.push({role:'assistant', content: partial+'\n\n（已停止）'});
+      renderChat(); toast('已停止生成');
+    } else {
+      conv.messages.push({role:'assistant', content:'请求失败：'+e.message});
+      renderChat();
+    }
+  }finally{
+    const sb2=document.getElementById('stopBtn'); if(sb2) sb2.style.display='none';
+    currentAbort=null; stopRequested=false;
   }
 }
 
@@ -1033,9 +2343,202 @@ function toggleAutoRead(){
   else{ toast(autoRead?'自动朗读已开启':'自动朗读已关闭'); }
 }
 
+// ================= v0.18 自动化任务 =================
+let tasks = LS.get('tasks', []);
+function taskCapsText(t){
+  const c=(t&&t.caps)||{}; const a=[];
+  if(c.web) a.push('联网'); if(c.kb) a.push('知识库'); if(c.memory) a.push('记忆'); if(c.tools) a.push('工具'); if(c.agents) a.push('子智能体');
+  return a.length?('能力：'+a.join('/')):'';
+}
+let editingTaskId=null;
+const TASK_DAYS=['周日','周一','周二','周三','周四','周五','周六'];
+function taskSchedText(t){
+  const s=t&&t.schedule; if(!s) return '';
+  if(s.type==='daily') return '每天 '+(s.time||'09:00');
+  if(s.type==='weekly') return (TASK_DAYS[Number(s.day)||0]||'')+' '+(s.time||'09:00');
+  if(s.type==='interval') return '每 '+(s.minutes||60)+' 分钟';
+  return '';
+}
+function computeNext(s, from){
+  from=from||Date.now();
+  if(!s) return null;
+  if(s.type==='interval') return from+Math.max(1, Number(s.minutes)||60)*60000;
+  const parts=String(s.time||'09:00').split(':');
+  const h=Number(parts[0])||0, m=Number(parts[1])||0;
+  const d=new Date(from); d.setSeconds(0,0);
+  if(s.type==='daily'){
+    d.setHours(h,m,0,0);
+    if(d.getTime()<=from) d.setDate(d.getDate()+1);
+    return d.getTime();
+  }
+  if(s.type==='weekly'){
+    d.setHours(h,m,0,0);
+    let diff=((Number(s.day)||0)-d.getDay()+7)%7;
+    if(diff===0 && d.getTime()<=from) diff=7;
+    d.setDate(d.getDate()+diff);
+    return d.getTime();
+  }
+  return null;
+}
+function fmtTaskTime(ts){
+  if(!ts) return '—';
+  const d=new Date(ts);
+  return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+function renderTaskList(){
+  const el=document.getElementById('taskList'); if(!el) return;
+  if(!tasks.length){ el.innerHTML='<div class="empty">还没有任务，点上方新建</div>'; return; }
+  el.innerHTML=tasks.map(function(t){
+    return '<div class="list-card" style="margin-bottom:10px"><div class="row"><div class="title" style="font-size:14px">'+esc(t.name)+'</div><button class="toggle '+(t.enabled?'on':'')+'" onclick="toggleTask(\''+t.id+'\')"></button></div>'
+      +'<div class="sub" style="margin-top:6px">'+esc(taskSchedText(t))+' · 上次：'+esc(fmtTaskTime(t.lastRun))+' · 下次：'+esc(fmtTaskTime(t.nextRun))+(taskCapsText(t)?(' · '+esc(taskCapsText(t))):'')+'</div>'
+      +'<div class="sub" style="margin-top:4px;word-break:break-all">'+esc(String(t.prompt||'').slice(0,120))+'</div>'
+      +'<div class="row-actions" style="margin-top:8px"><button class="btn ghost sm" onclick="openTaskModal(\''+t.id+'\')">编辑</button><button class="btn ghost sm" onclick="delTask(\''+t.id+'\')">删除</button><button class="btn ghost sm" onclick="runTaskNow(\''+t.id+'\')">立即运行</button></div></div>';
+  }).join('');
+}
+function toggleTask(id){ const t=tasks.find(x=>x.id===id); if(!t) return; t.enabled=!t.enabled; if(t.enabled) t.nextRun=computeNext(t.schedule, Date.now()); LS.set('tasks', tasks); renderTaskList(); }
+function delTask(id){ if(!confirm('删除这个任务？')) return; tasks=tasks.filter(x=>x.id!==id); LS.set('tasks', tasks); renderTaskList(); toast('已删除'); }
+function openTaskModal(id){
+  editingTaskId=id||null;
+  const t=id?tasks.find(x=>x.id===id):null;
+  document.getElementById('taskModalTitle').textContent=t?'编辑任务':'新建自动化任务';
+  document.getElementById('taskName').value=t?t.name:'';
+  document.getElementById('taskPrompt').value=t?t.prompt:'';
+  document.getElementById('taskType').value=(t&&t.schedule&&t.schedule.type)?t.schedule.type:'daily';
+  document.getElementById('taskTime').value=(t&&t.schedule&&t.schedule.time)?t.schedule.time:'09:00';
+  document.getElementById('taskDay').value=(t&&t.schedule&&t.schedule.day!=null)?t.schedule.day:1;
+  document.getElementById('taskMin').value=(t&&t.schedule&&t.schedule.minutes)?t.schedule.minutes:60;
+  const caps=(t&&t.caps)||{web:true,kb:false,memory:true,tools:false,agents:false};
+  document.getElementById('taskCapWeb').checked=!!caps.web;
+  document.getElementById('taskCapKb').checked=!!caps.kb;
+  document.getElementById('taskCapMem').checked=!!caps.memory;
+  document.getElementById('taskCapTools').checked=!!caps.tools;
+  document.getElementById('taskCapAgents').checked=!!caps.agents;
+  syncTaskFields();
+  openModal('taskModal');
+}
+function syncTaskFields(){
+  const ty=document.getElementById('taskType').value;
+  document.getElementById('taskTimeRow').hidden=(ty==='interval');
+  document.getElementById('taskDayRow').hidden=(ty!=='weekly');
+  document.getElementById('taskMinRow').hidden=(ty!=='interval');
+}
+function saveTask(){
+  const name=document.getElementById('taskName').value.trim();
+  const prompt=document.getElementById('taskPrompt').value.trim();
+  if(!name||!prompt){ toast('名称和提示词都要填'); return; }
+  const ty=document.getElementById('taskType').value;
+  let schedule;
+  if(ty==='daily') schedule={type:'daily', time:document.getElementById('taskTime').value||'09:00'};
+  else if(ty==='weekly') schedule={type:'weekly', day:Number(document.getElementById('taskDay').value)||0, time:document.getElementById('taskTime').value||'09:00'};
+  else schedule={type:'interval', minutes:Math.max(1, Number(document.getElementById('taskMin').value)||60)};
+  const caps={ web:document.getElementById('taskCapWeb').checked, kb:document.getElementById('taskCapKb').checked, memory:document.getElementById('taskCapMem').checked, tools:document.getElementById('taskCapTools').checked, agents:document.getElementById('taskCapAgents').checked };
+  if(editingTaskId){
+    const t=tasks.find(x=>x.id===editingTaskId);
+    if(t) Object.assign(t,{name,prompt,schedule,caps,nextRun:computeNext(schedule, Date.now())});
+  } else {
+    tasks.push({ id:uid(), name, prompt, schedule, caps, enabled:true, lastRun:0, nextRun:computeNext(schedule, Date.now()) });
+  }
+  LS.set('tasks', tasks); closeModal('taskModal'); renderTaskList(); toast('已保存');
+}
+function runTaskNow(id){ const t=tasks.find(x=>x.id===id); if(t) runTask(t); }
+let _taskTimer=null;
+function startScheduler(){ if(_taskTimer) clearInterval(_taskTimer); _taskTimer=setInterval(checkTasks, 30000); checkTasks(); }
+function checkTasks(){
+  const now=Date.now(); let changed=false;
+  tasks.forEach(function(t){
+    if(!t.enabled) return;
+    if(!t.nextRun){ t.nextRun=computeNext(t.schedule, now); changed=true; return; }
+    if(t.nextRun<=now){ t.nextRun=computeNext(t.schedule, now); changed=true; runTask(t); }
+  });
+  if(changed){ LS.set('tasks', tasks); if(settingsSub==='tasks') renderTaskList(); }
+}
+async function callChatNonStream(api, messages, tools){
+  const body={ model:api.model, stream:false, messages };
+  if(tools && tools.length) body.tools=tools;
+  const res=await fetch(api.url+'/chat/completions',{ method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+api.key}, body:JSON.stringify(body) });
+  if(!res.ok){ let msg=res.statusText; try{ const e=await res.json(); msg=e.error?.message||msg }catch(_){} throw new Error(msg); }
+  const j=await res.json();
+  const m=(j.choices&&j.choices[0]&&j.choices[0].message)||{};
+  return { text:String(m.content||''), toolCalls:m.tool_calls||[] };
+}
+async function runTask(t){
+  const api=getDefaultApi();
+  if(!api){ toast('未配置 API，任务跳过'); return; }
+  toast('⏰ 执行任务：'+t.name);
+  const caps=t.caps||{web:true,kb:false,memory:true,tools:false,agents:false};
+  let content='';
+  try{
+    let searchResults=null, kbResults=null;
+    if(caps.web && settings.bochaKey){ try{ searchResults=await bochaSearch(t.prompt); }catch(e){} }
+    if(caps.kb){ try{ kbResults=await kbRetrieve(t.prompt,4); }catch(e){} }
+    const messages=[];
+    if(caps.memory && settings.memoryOn!==false && memory.length){
+      messages.push({role:'system', content:'关于用户的一些已知信息（供参考，不要主动复述）：\n'+memory.map(function(m){ return '· '+m.text; }).join('\n')});
+    }
+    if(searchResults && searchResults.length){
+      const ctx=searchResults.map(function(r,i){ return (i+1)+'. '+(r.title||'')+'\n'+(r.url||'')+'\n'+(r.snippet||''); }).join('\n\n');
+      messages.push({role:'system', content:'以下是联网搜索结果，请优先基于这些结果回答，并用 [1][2] 标注引用来源。\n\n'+ctx});
+    }
+    if(kbResults && kbResults.length){
+      const ctx=kbResults.map(function(r,i){ return '【资料'+(i+1)+'｜'+r.docName+'】\n'+r.text; }).join('\n\n');
+      messages.push({role:'system', content:'以下是知识库检索到的资料，请优先据此回答，并用【资料1】标注引用。\n\n'+ctx});
+    }
+    let tools=null;
+    if(caps.tools || caps.agents){
+      tools=[];
+      if(caps.tools) tools=tools.concat(TOOL_DEFS);
+      if(caps.agents && allAgents().length){
+        tools.push({ type:'function', function:{ name:'spawn_agent', description:'把子任务派给一个子智能体执行。', parameters:{ type:'object', properties:{ template:{type:'string'}, task:{type:'string'}, context:{type:'string'} }, required:['template','task'] } } });
+        messages.push({role:'system', content:'你可以使用工具 spawn_agent 把子任务派给子智能体。可用模板：'+allAgents().map(function(a){ return a.name; }).join('、')+'。'});
+      }
+      if(!tools.length) tools=null;
+    }
+    messages.push({role:'user', content:t.prompt});
+    let rounds=0;
+    while(true){
+      const r=await callChatNonStream(api, messages, tools);
+      let calls=r.toolCalls||[];
+      let textProtocol=false;
+      if(!calls.length && r.text){
+        const parsed=parseDsmlCalls(r.text).concat(parseToolUseJson(r.text)).concat(parseToolCallJson(r.text));
+        if(parsed.length){
+          textProtocol=true;
+          calls=parsed.map(function(c,i){ return { id:'task_'+i+'_'+Date.now(), type:'function', function:{ name:c.name, arguments:JSON.stringify(c.args||{}) } }; });
+          r.text=stripLive(r.text);
+        }
+      }
+      if(calls.length && rounds<4){
+        const results=await Promise.all(calls.map(function(tc){
+          return (async function(){
+            try{ const args=JSON.parse(tc.function.arguments||'{}'); return await runTool(tc.function.name, args, null); }
+            catch(e){ return '工具执行失败：'+(e&&e.message?e.message:e); }
+          })();
+        }));
+        if(textProtocol){
+          messages.push({role:'assistant', content:r.text||'（调用工具）'});
+          const lines=calls.map(function(tc,i){ return '工具 '+tc.function.name+' 返回：\n'+String(results[i]); });
+          messages.push({role:'user', content:'【工具结果】\n'+lines.join('\n\n')+'\n\n请继续完成任务，否则直接给出最终答案。'});
+        } else {
+          messages.push({role:'assistant', content:r.text||null, tool_calls:calls});
+          calls.forEach(function(tc,i){ messages.push({role:'tool', tool_call_id:tc.id, content:String(results[i])}); });
+        }
+        rounds++; continue;
+      }
+      content=stripLive(r.text||''); break;
+    }
+  }catch(e){ content='（任务执行失败：'+(e&&e.message?e.message:e)+'）'; }
+  if(!String(content||'').trim()) content='（无内容）';
+  const id=uid();
+  const conv={ id, uuid:id, title:'⏰ '+t.name, systemPrompt:'', messages:[{role:'user', content:t.prompt},{role:'assistant', content:content}], createdAt:Date.now(), updatedAt:Date.now(), sync:false, version:1 };
+  conversations.unshift(conv);
+  t.lastRun=Date.now();
+  LS.set('tasks', tasks); persist(); renderConversations();
+  if(settingsSub==='tasks') renderTaskList();
+  toast('⏰ 任务完成：'+t.name);
+}
+
 // ================= 备份 / 导入 =================
-function exportData(withConvos){
-  const data={ settings, apis, conversations: withConvos?conversations:[] };
+function downloadJson(data){
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
@@ -1043,27 +2546,234 @@ function exportData(withConvos){
   a.click(); URL.revokeObjectURL(a.href);
   toast('已导出');
 }
+function exportData(withConvos){
+  const data={ settings, apis, conversations: withConvos?conversations:[], memory, plugins, agentTemplates, tasks };
+  kbGetAll().then(function(docs){ data.kb=docs||[]; downloadJson(data); }).catch(function(){ downloadJson(data); });
+}
 function importData(ev){
   const file=ev.target.files[0]; if(!file) return;
   const reader=new FileReader();
-  reader.onload=()=>{
+  reader.onload=async ()=>{
     try{
       const d=JSON.parse(reader.result);
       if(d.settings) settings=Object.assign(settings,d.settings);
       if(d.apis) apis=d.apis;
       if(d.conversations) conversations=d.conversations;
-      persist(); applySettings(); renderApis(); renderConversations();
+      if(d.memory) memory=d.memory;
+      if(d.plugins) plugins=d.plugins;
+      if(d.agentTemplates) agentTemplates=d.agentTemplates;
+      if(d.tasks) tasks=d.tasks;
+      if(Array.isArray(d.kb)){
+        for(const doc of d.kb){ try{ await kbPut(doc); }catch(e){} }
+      }
+      persist();
+      LS.set('plugins',plugins); LS.set('agentTemplates',agentTemplates); LS.set('tasks',tasks);
+      applySettings(); renderApis(); renderConversations(); loadPlugins(); renderKbList(); renderTaskList();
+      startScheduler();
       toast('导入成功');
     }catch(e){ toast('导入失败：文件格式错误') }
   };
   reader.readAsText(file); ev.target.value='';
 }
 
+// ================= v0.19 账号与同步 =================
+const PB_DEFAULT_URL='http://101.201.152.187:8090';
+let account = LS.get('account', null);
+function pbBase(){ return ((account&&account.url)||PB_DEFAULT_URL).replace(/\/+$/,''); }
+async function pbCall(method, path, body){
+  const url=pbBase()+path;
+  const tk=(account&&account.token)||'';
+  const auth=tk?('Bearer '+tk):'';
+  let raw;
+  if(getHost()){
+    // 桌面端：走本地桥（页面是 https，直连 http 会被拦截）
+    raw=await hostCall('HttpRequest', method, url, body?JSON.stringify(body):'', auth);
+    if(raw==null) throw new Error('本地桥不可用');
+    if(typeof raw==='string' && raw.indexOf('ERR:')===0) throw new Error(raw.slice(4).trim());
+  } else {
+    // 手机/浏览器：没有本地桥，直接 fetch（PocketBase 默认允许跨域）
+    const headers={'Content-Type':'application/json'};
+    if(tk) headers['Authorization']='Bearer '+tk;
+    const res=await fetch(url,{ method:method, headers:headers, body:(body&&method!=='GET')?JSON.stringify(body):undefined });
+    raw=await res.text();
+  }
+  let j; try{ j=JSON.parse(raw); }catch(e){ throw new Error('服务器返回异常：'+String(raw).slice(0,120)); }
+  if(j && j.status && j.status>=400) throw new Error(j.message||('HTTP '+j.status));
+  return j;
+}
+function renderAccount(){
+  const el=document.getElementById('accountBox'); if(!el) return;
+  if(account && account.token){
+    el.innerHTML='<div class="sub">已登录：<b>'+esc(account.email||'')+'</b></div>'
+      +'<div class="sub" style="margin-top:6px">服务器：'+esc(account.url||PB_DEFAULT_URL)+'</div>'
+      +'<div class="row-actions" style="margin-top:10px"><button class="btn" onclick="syncNow()">☁️ 立即同步</button><button class="btn ghost" onclick="logoutAccount()">退出登录</button></div>'
+      +'<div class="sub" style="margin-top:8px">在对话卡片菜单（⋯）里可对单个对话开启「同步」。</div>';
+  } else {
+    el.innerHTML='<div class="field"><label>服务器地址</label><input id="accUrl" value="'+esc(PB_DEFAULT_URL)+'"></div>'
+      +'<div class="field"><label>邮箱</label><input id="accEmail" placeholder="you@example.com"></div>'
+      +'<div class="field"><label>密码（至少 8 位）</label><input id="accPass" type="password" placeholder="••••••••"></div>'
+      +'<div class="row-actions"><button class="btn" onclick="accountLogin(false)">登录</button><button class="btn ghost" onclick="accountLogin(true)">注册新账号</button></div>'
+      +'<div class="sub" style="margin-top:8px">登录后可把标记为「同步」的对话存到云端。</div>';
+  }
+}
+async function accountLogin(register){
+  const url=(document.getElementById('accUrl').value||'').trim().replace(/\/+$/,'')||PB_DEFAULT_URL;
+  const email=(document.getElementById('accEmail').value||'').trim();
+  const pass=document.getElementById('accPass').value||'';
+  if(!email||!pass){ toast('邮箱和密码都要填'); return; }
+  if(pass.length<8){ toast('密码至少 8 位'); return; }
+  const prev=account;
+  account={ url:url, token:'', email:email, userId:'' };
+  try{
+    if(register){
+      await pbCall('POST','/api/collections/users/records',{ email:email, password:pass, passwordConfirm:pass });
+    }
+    const j=await pbCall('POST','/api/collections/users/auth-with-password',{ identity:email, password:pass });
+    account={ url:url, token:j.token, email:(j.record&&j.record.email)||email, userId:(j.record&&j.record.id)||'' };
+    LS.set('account', account);
+    renderAccount();
+    toast(register?'注册并登录成功':'登录成功');
+    syncNow();
+  }catch(e){
+    account=prev; renderAccount();
+    toast('失败：'+(e&&e.message?e.message:e), 6000);
+  }
+}
+function logoutAccount(){ account=null; LS.set('account', null); renderAccount(); toast('已退出登录'); }
+async function syncNow(silent){
+  if(!account||!account.token){ if(!silent) toast('请先在「设置 → 账号与同步」登录'); return; }
+  if(!silent) toast('☁️ 同步中…');
+  try{
+    const list=await pbCall('GET','/api/collections/conversations/records?perPage=200&sort=-updatedAt');
+    const remote=list.items||[];
+    for(const r of remote){
+      let c=conversations.find(x=>x.uuid===r.uuid);
+      if(!c){
+        c={ id:uid(), uuid:r.uuid, title:r.title||'（来自云端）', systemPrompt:'', messages:Array.isArray(r.messages)?r.messages:(r.messages||[]), createdAt:r.createdAt?Date.parse(r.createdAt):Date.now(), updatedAt:r.updatedAt||Date.now(), sync:true, version:1 };
+        conversations.unshift(c);
+      } else if((r.updatedAt||0)>(c.updatedAt||0)){
+        c.title=r.title||c.title;
+        c.messages=Array.isArray(r.messages)?r.messages:(r.messages||[]);
+        c.updatedAt=r.updatedAt;
+        c.sync=true;
+      }
+    }
+    const byUuid={}; remote.forEach(function(r){ byUuid[r.uuid]=r; });
+    for(const c of conversations.filter(x=>x.sync)){
+      const payload={ uuid:c.uuid, title:c.title||'', messages:c.messages||[], updatedAt:c.updatedAt||Date.now(), owner:account.userId };
+      const ex=byUuid[c.uuid];
+      if(ex){
+        if((c.updatedAt||0)>(ex.updatedAt||0)) await pbCall('PATCH','/api/collections/conversations/records/'+ex.id, payload);
+      } else {
+        const created=await pbCall('POST','/api/collections/conversations/records', payload);
+        if(created && created.id) byUuid[c.uuid]=created;
+      }
+    }
+    persist(); renderConversations();
+    if(!silent) toast('☁️ 同步完成');
+  }catch(e){ toast('同步失败：'+(e&&e.message?e.message:e), 6000); }
+}
+function toggleConvSync(){
+  document.getElementById('convMenu').hidden=true;
+  const c=conversations.find(x=>x.id===convMenuId); if(!c) return;
+  if(!account||!account.token){ toast('请先在 设置 → 账号与同步 登录'); go('settings'); openSettingsSub('account'); return; }
+  c.sync=!c.sync; persist(); renderConversations();
+  toast(c.sync?'已开启同步':'已关闭同步');
+  if(c.sync) syncNow();
+}
+
 // ================= 初始化 =================
+// ================= v0.15.3 命令面板 / 快捷键 =================
+let paletteSel=0, paletteData=[];
+function isDesktop(){ return window.matchMedia('(min-width: 760px)').matches; }
+function isPhone(){ return window.matchMedia('(max-width: 759px)').matches; }
+function openPanelTab(name){
+  if(isDesktop()){
+    if(!document.body.classList.contains('panel-open')) togglePanel();
+    panelTab=name; renderPanel();
+  } else {
+    go('settings');
+    if(name==='mem') openSettingsSub('memory');
+    else if(name==='kb') openSettingsSub('knowledge');
+    else if(name==='plug') openSettingsSub('plugins');
+    else openWorkspaceModal();
+  }
+}
+function paletteItems(){
+  const cmds=[
+    {label:'＋ 新建对话', run:newConversation},
+    {label:'⚙ 设置', run:function(){ go('settings'); }},
+    {label:((document.body.classList.contains('panel-open')?'收起':'打开')+'右侧面板'), run:togglePanel},
+    {label:'🧰 工具'+(toolsOn?'（开）':'（关）'), run:toggleTools},
+    {label:'🌐 智能搜索'+(webSearch?'（开）':'（关）'), run:toggleWebSearch},
+    {label:'📚 知识'+(knowledgeOn?'（开）':'（关）'), run:toggleKnowledge},
+    {label:'🧠 记忆'+(settings.memoryOn!==false?'（开）':'（关）'), run:toggleMemorySetting},
+    {label:'🧠 记忆管理', run:function(){ openPanelTab('mem'); }},
+    {label:'📚 知识库管理', run:function(){ openPanelTab('kb'); }},
+    {label:'🧩 插件管理', run:function(){ openPanelTab('plug'); }},
+    {label:'📁 工作目录', run:function(){ openPanelTab('ws'); }},
+    {label:'🔑 API 配置', run:function(){ go('settings'); openSettingsSub('api'); }},
+    {label:'🔊 语音设置', run:function(){ go('settings'); openSettingsSub('voice'); }},
+    {label:'🌐 联网搜索设置', run:function(){ go('settings'); openSettingsSub('search'); }},
+    {label:'⏰ 自动化任务', run:function(){ go('settings'); openSettingsSub('tasks'); }},
+    {label:'📋 更新日志', run:function(){ go('settings'); openSettingsSub('changelog'); }}
+  ];
+  const convs=conversations.slice(0,80).map(function(c){ return { label:'💬 '+(c.title||'新对话'), run:function(){ openConversation(c.id); } }; });
+  return cmds.concat(convs);
+}
+function openPalette(){
+  const ov=document.getElementById('paletteOverlay'); if(!ov) return;
+  ov.hidden=false; paletteSel=0;
+  const inp=document.getElementById('paletteInput');
+  if(inp){ inp.value=''; setTimeout(function(){ try{ inp.focus(); }catch(e){} },0); }
+  renderPalette();
+}
+function closePalette(){ const ov=document.getElementById('paletteOverlay'); if(ov) ov.hidden=true; }
+function renderPalette(){
+  const inp=document.getElementById('paletteInput'); if(!inp) return;
+  const q=(inp.value||'').trim().toLowerCase();
+  const all=paletteItems();
+  paletteData=q?all.filter(function(x){ return x.label.toLowerCase().indexOf(q)>=0; }):all;
+  if(paletteSel>=paletteData.length) paletteSel=Math.max(0,paletteData.length-1);
+  const list=document.getElementById('paletteList');
+  list.innerHTML=paletteData.length?paletteData.map(function(x,i){ return '<div class="palette-item'+(i===paletteSel?' sel':'')+'" onclick="runPalette('+i+')">'+esc(x.label)+'</div>'; }).join(''):'<div class="plt-hint">没有匹配项</div>';
+  const sel=list.querySelector('.palette-item.sel'); if(sel && sel.scrollIntoView) sel.scrollIntoView({block:'nearest'});
+}
+function runPalette(i){ const it=paletteData[i]; if(!it) return; closePalette(); try{ it.run(); }catch(e){ console.warn(e); } }
+function paletteKey(e){
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'||e.key==='Enter'||e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); }
+  if(e.key==='ArrowDown'){ paletteSel=Math.min(paletteSel+1,paletteData.length-1); renderPalette(); }
+  else if(e.key==='ArrowUp'){ paletteSel=Math.max(paletteSel-1,0); renderPalette(); }
+  else if(e.key==='Enter'){ runPalette(paletteSel); }
+  else if(e.key==='Escape'){ closePalette(); }
+}
+function closeTop(){
+  const ov=document.getElementById('paletteOverlay');
+  if(ov && !ov.hidden){ closePalette(); return; }
+  if(uiState.modals.length){ const id=uiState.modals.pop(); closeModal(id); return; }
+  const cm=document.getElementById('chatMenu'); if(cm && !cm.hidden){ closeChatMenu(); return; }
+  const mm=document.getElementById('modelMenu'); if(mm && !mm.hidden){ closeModelMenu(); return; }
+  const vm=document.getElementById('convMenu'); if(vm && !vm.hidden){ vm.hidden=true; return; }
+  const am=document.getElementById('attachMenu'); if(am && !am.hidden){ hideAttachMenu(); return; }
+  if(document.body.classList.contains('panel-open')){ togglePanel(); return; }
+}
+document.addEventListener('keydown', function(e){
+  if((e.ctrlKey||e.metaKey) && !e.shiftKey && (e.key==='k'||e.key==='K')){ e.preventDefault(); openPalette(); return; }
+  if(e.key==='Escape'){ closeTop(); }
+});
+
 document.addEventListener('DOMContentLoaded',()=>{
+  migrate();
+  persist();
+  loadPlugins();
+  startScheduler();
+  if(account && account.token) setTimeout(function(){ syncNow(true); }, 3000);
   applySettings();
   renderConversations();
   renderApis();
+  const av=document.getElementById('appVersionTag'); if(av) av.textContent='v'+APP_VERSION;
+  const sv=document.getElementById('schemaTag'); if(sv) sv.textContent='v'+schemaVersion;
+  renderAbout();
   if(window.speechSynthesis){ speechSynthesis.onvoiceschanged=()=>{}; }
   // 点外部收起各下拉菜单
   document.addEventListener('click',e=>{
