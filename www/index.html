@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="0.7.0">
+<meta name="app-version" content="0.8.0">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -172,6 +172,17 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
   </div>
 </div>
 
+<div class="modal" id="exportModal" onclick="if(event.target===this)closeExport()">
+  <div class="sheet">
+    <h2>导出作品</h2>
+    <div class="field"><textarea id="exportText" style="min-height:220px" readonly></textarea></div>
+    <div class="row-actions" style="justify-content:flex-end">
+      <button class="btn ghost" onclick="closeExport()">关闭</button>
+      <button class="btn" onclick="copyExport()">复制全文</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -184,7 +195,8 @@ let apisSyncTs=LS.get('apisSyncTs',0);
 let editingApiId=null;
 let books=LS.get('books',[]);
 let currentBookId=null, bookTab='setting';
-const APP_VERSION='0.7.0';
+const APP_VERSION='0.8.0';
+let booksSyncTs=LS.get('booksSyncTs', 0), booksSyncTimer=null;
 let readerBookId=null, readerChapterId=null, READ_FONT=LS.get('readFont', 16);
 let currentDraftId=null;
 let editingMemId=null, memFilterType='', memQuery='';
@@ -231,7 +243,7 @@ function renderAccount(){
   if(account && account.token){
     el.innerHTML='<div class="sub">已登录：<b>'+esc(account.email||'')+'</b></div>'
       +'<div class="sub" style="margin-top:6px">服务器：'+esc(account.url||DEF_SERVER)+'</div>'
-      +'<div class="row-actions" style="margin-top:10px"><button class="btn" onclick="syncApis()">☁️ 同步 API</button><button class="btn ghost" onclick="logout()">退出登录</button></div>'
+      +'<div class="row-actions" style="margin-top:10px"><button class="btn" onclick="syncAll()">☁️ 立即同步</button><button class="btn ghost" onclick="logout()">退出登录</button></div>'
       +'<div class="sub" style="margin-top:8px">登录后与「智灵阁」共用账号，API 配置会自动同步。</div>';
   } else {
     el.innerHTML='<div class="field"><label>服务器地址</label><input id="accUrl" value="'+esc(settings.server||DEF_SERVER)+'"></div>'
@@ -256,6 +268,7 @@ async function doAuth(register){
     account={url:url,token:j.token,email:(j.record&&j.record.email)||email,userId:(j.record&&j.record.id)||''};
     LS.set('account',account); renderAccount(); toast(register?'注册并登录成功':'登录成功');
     await syncApis(true);
+    await syncBooks(true);
   }catch(e){ account=prev; LS.set('account',account); renderAccount(); toast('失败：'+(e&&e.message?e.message:e), 5000); }
 }
 function logout(){ account=null; LS.set('account',null); renderAccount(); toast('已退出登录'); }
@@ -343,7 +356,56 @@ function renderAbout(){
 
 /* ---------- 作品 & 设定 ---------- */
 function bookById(id){ return books.find(function(b){ return b.id===id; }); }
-function saveBooks(){ LS.set('books',books); }
+function saveBooks(){ booksSyncTs=Date.now(); LS.set('booksSyncTs',booksSyncTs); LS.set('books',books); scheduleBookSync(); }
+function scheduleBookSync(){
+  if(!account||!account.token) return;
+  if(booksSyncTimer) clearTimeout(booksSyncTimer);
+  booksSyncTimer=setTimeout(function(){ booksSyncTimer=null; syncBooks(true); }, 2500);
+}
+async function syncBooks(silent){
+  if(!account||!account.token) return;
+  try{
+    const list=await pb('GET','/api/collections/conversations/records?perPage=1&filter='+encodeURIComponent("uuid='__biling__'"));
+    const rec=(list.items&&list.items[0])||null;
+    const remote=(rec && Array.isArray(rec.messages) && rec.messages.length) ? rec.messages : null;
+    const rts=rec?(rec.updatedAt||0):0;
+    if(remote && rts > (booksSyncTs||0)){
+      books=remote; booksSyncTs=rts; LS.set('booksSyncTs',booksSyncTs); LS.set('books',books); renderShelf();
+      if(!silent) toast('☁️ 作品已从云端更新'); return;
+    }
+    if(books.length && (booksSyncTs||0) > rts){
+      const payload={ uuid:'__biling__', title:'__biling__', messages:books, updatedAt:booksSyncTs||Date.now(), owner:account.userId };
+      if(rec) await pb('PATCH','/api/collections/conversations/records/'+rec.id,payload);
+      else await pb('POST','/api/collections/conversations/records',payload);
+    }
+  }catch(e){ if(!silent) toast('同步失败：'+(e&&e.message?e.message:e), 4000); }
+}
+async function syncAll(){ await syncApis(true); await syncBooks(false); }
+function exportBook(id){
+  const b=bookById(id||currentBookId); if(!b){ toast('作品不存在'); return; }
+  let t='《'+(b.title||'')+'》\n';
+  if(b.genre) t+='类型：'+b.genre+'\n';
+  if(b.style) t+='文风：'+b.style+'\n';
+  if(b.synopsis) t+='简介：'+b.synopsis+'\n';
+  if(b.world) t+='世界观：'+b.world+'\n';
+  const offs=(b.chapters||[]).filter(function(c){ return c.status==='official'; }).sort(function(a,b){ return (a.no||0)-(b.no||0); });
+  if(offs.length){
+    t+='\n';
+    offs.forEach(function(c){ t+='\n第'+(c.no||'')+'章 '+(c.title||'')+'\n\n'+(c.content||'')+'\n'; });
+  } else {
+    t+='\n（还没有正式章节）\n';
+  }
+  document.getElementById('exportText').value=t;
+  document.getElementById('exportModal').classList.add('open');
+}
+function closeExport(){ document.getElementById('exportModal').classList.remove('open'); }
+function copyExport(){
+  const el=document.getElementById('exportText'); if(!el) return;
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(el.value).then(function(){ toast('已复制全文'); }).catch(function(){ el.select(); document.execCommand('copy'); toast('已复制'); }); }
+    else { el.select(); document.execCommand('copy'); toast('已复制'); }
+  }catch(e){ el.select(); }
+}
 function renderShelf(){
   const el=document.getElementById('shelfList'); if(!el) return;
   if(!books.length){ el.innerHTML='<div class="empty">书架还是空的<span class="sub">点右上角「＋新建」建第一部作品</span></div>'; return; }
@@ -474,7 +536,7 @@ function renderBook(){
     h+='</div>';
   } else if(bookTab==='read'){
     const offs=(b.chapters||[]).filter(function(c){ return c.status==='official'; }).sort(function(a,b){ return (a.no||0)-(b.no||0); });
-    h+='<div class="list-card"><div class="row-actions"><button class="btn" onclick="openReader(currentBookId)">📖 开始阅读</button></div></div>';
+    h+='<div class="list-card"><div class="row-actions"><button class="btn" onclick="openReader(currentBookId)">📖 开始阅读</button><button class="btn ghost" onclick="exportBook()">导出 txt</button></div></div>';
     if(!offs.length){ h+='<div class="empty">还没有正式章节<span class="sub">先到「作者」写一章，再到「主编」收录</span></div>'; }
     h+=offs.map(function(c,i){
       const cur=(b.readProgress&&b.readProgress.chapterId===c.id);
@@ -762,7 +824,7 @@ function memoryRetrieve(book, query, topK){
 document.addEventListener('DOMContentLoaded', function(){
   renderAccount(); renderApis(); renderAbout(); renderShelf();
   const vt=document.getElementById('verTag'); if(vt) vt.textContent='v'+APP_VERSION;
-  if(account && account.token) syncApis(true);
+  if(account && account.token){ syncApis(true); syncBooks(true); }
 });
 </script>
 </body>
