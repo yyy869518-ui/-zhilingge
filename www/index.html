@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="0.2.0">
+<meta name="app-version" content="0.3.0">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -43,6 +43,9 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .sheet{width:100%;max-height:85vh;overflow-y:auto;background:var(--bg2);border-radius:20px 20px 0 0;padding:20px;padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}
 .sheet h2{font-size:16px;margin-bottom:14px}
 .toast{position:fixed;top:20%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:8px 18px;border-radius:20px;font-size:13px;z-index:400;display:none;white-space:nowrap;max-width:90%;text-align:center}
+.msg{padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word;margin-bottom:6px}
+.msg.ai{background:var(--bg);border:1px solid var(--border)}
+.msg.me{background:var(--accent);color:#fff;margin-left:auto;max-width:85%}
 </style>
 </head>
 <body>
@@ -56,10 +59,11 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 
 <div class="page" id="pageBook">
   <div class="topbar"><button class="btn ghost sm" onclick="go('pageShelf')">‹ 书架</button><h1 id="bookTitle">作品</h1><div></div></div>
-  <div class="content">
+  <div class="content" id="bookContent">
     <div class="row-actions" style="margin-bottom:12px">
       <button class="btn sm" id="btabSetting" onclick="bookTabSet('setting')">设定</button>
       <button class="btn sm ghost" id="btabChars" onclick="bookTabSet('chars')">角色</button>
+      <button class="btn sm ghost" id="btabAdvisor" onclick="bookTabSet('advisor')">责编</button>
     </div>
     <div id="bookBox"></div>
   </div>
@@ -146,7 +150,7 @@ let apisSyncTs=LS.get('apisSyncTs',0);
 let editingApiId=null;
 let books=LS.get('books',[]);
 let currentBookId=null, bookTab='setting';
-const APP_VERSION='0.2.0';
+const APP_VERSION='0.3.0';
 
 function toast(t,ms){ const el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>el.style.display='none', ms||1800); }
 function esc(t){ const d=document.createElement('div'); d.textContent=t==null?'':String(t); return d.innerHTML; }
@@ -327,12 +331,14 @@ function openBook(id){
   document.getElementById('bookTitle').textContent=(b&&b.title)||'作品';
   document.getElementById('btabSetting').classList.remove('ghost');
   document.getElementById('btabChars').classList.add('ghost');
+  document.getElementById('btabAdvisor').classList.add('ghost');
   go('pageBook'); renderBook();
 }
 function bookTabSet(t){
   bookTab=t;
   document.getElementById('btabSetting').classList.toggle('ghost', t!=='setting');
   document.getElementById('btabChars').classList.toggle('ghost', t!=='chars');
+  document.getElementById('btabAdvisor').classList.toggle('ghost', t!=='advisor');
   renderBook();
 }
 function bookField(k,v){ const b=bookById(currentBookId); if(!b) return; b[k]=v; b.updatedAt=Date.now(); saveBooks(); }
@@ -350,7 +356,7 @@ function renderBook(){
       +'<div class="field"><label>简介</label><textarea style="min-height:80px" oninput="bookField(\'synopsis\',this.value)" placeholder="一句话或一段话">'+esc(b.synopsis||'')+'</textarea></div>'
       +'<div class="field"><label>世界观/设定</label><textarea style="min-height:160px" oninput="bookField(\'world\',this.value)" placeholder="世界观、力量体系、势力、地理等">'+esc(b.world||'')+'</textarea></div>'
       +'</div>';
-  } else {
+  } else if(bookTab==='chars'){
     b.chars=b.chars||[];
     h+='<div class="list-card">';
     b.chars.forEach(function(c,i){
@@ -359,8 +365,95 @@ function renderBook(){
         +'<div class="row-actions" style="margin-top:6px"><button class="btn ghost sm" onclick="delBookChar('+i+')">删除</button></div></div>';
     });
     h+='<div class="row-actions"><button class="btn" onclick="addBookChar()">＋添加角色</button></div></div>';
+  } else if(bookTab==='advisor'){
+    b.advisor=b.advisor||[];
+    h+='<div class="list-card">';
+    if(!b.advisor.length) h+='<div class="empty">和责编聊聊这本书的设定、人物、大纲<span class="sub">讨论完点「📥 提取设定」一键写入作品</span></div>';
+    h+=b.advisor.map(function(m,i){
+      return '<div class="msg '+(m.role==='user'?'me':'ai')+'">'+esc(m.content||'')+'</div>'
+        +(m.role==='assistant'?'<div style="margin:4px 0 10px"><button class="btn ghost sm" onclick="advisorAdopt('+i+')">📥 提取设定</button></div>':'');
+    }).join('');
+    h+='</div>';
+    h+='<div class="list-card"><div class="field"><textarea id="advisorInput" style="min-height:70px" placeholder="和责编说：比如「帮我定一个赛博朋克修仙的世界观，主角是个高中生」"></textarea></div><div class="row-actions"><button class="btn" onclick="advisorSend()">发送</button></div></div>';
   }
   box.innerHTML=h;
+  if(bookTab==='advisor') scrollBook();
+}
+function scrollBook(){ const c=document.getElementById('bookContent'); if(c) c.scrollTop=c.scrollHeight; }
+function hdr(api){ const h={'Content-Type':'application/json'}; if(api.key) h['Authorization']='Bearer '+api.key; return h; }
+async function streamChat(api, messages, onDelta){
+  const res=await fetch(api.url+'/chat/completions',{method:'POST',headers:hdr(api),body:JSON.stringify({model:api.model,messages:messages,stream:true})});
+  if(!res.ok){ let t=''; try{ t=await res.text(); }catch(e){} throw new Error('HTTP '+res.status+' '+t.slice(0,200)); }
+  const reader=res.body.getReader(); const dec=new TextDecoder(); let buf='', out='';
+  while(true){
+    const rd=await reader.read(); if(rd.done) break;
+    buf+=dec.decode(rd.value,{stream:true});
+    let idx;
+    while((idx=buf.indexOf('\n'))>=0){
+      const line=buf.slice(0,idx).trim(); buf=buf.slice(idx+1);
+      if(line.indexOf('data:')!==0) continue;
+      const data=line.slice(5).trim();
+      if(data==='[DONE]') continue;
+      try{
+        const j=JSON.parse(data);
+        const d=j.choices&&j.choices[0]&&j.choices[0].delta&&j.choices[0].delta.content;
+        if(d){ out+=d; onDelta(d); }
+      }catch(e){}
+    }
+  }
+  return out;
+}
+async function advisorSend(){
+  const b=bookById(currentBookId); if(!b) return;
+  const el=document.getElementById('advisorInput'); const text=(el.value||'').trim(); if(!text) return;
+  const api=getDefaultApi(); if(!api){ toast('请先在设置里配置 API'); return; }
+  b.advisor=b.advisor||[];
+  b.advisor.push({role:'user',content:text});
+  b.advisor.push({role:'assistant',content:''});
+  el.value='';
+  renderBook();
+  const idx=b.advisor.length-1;
+  const sys='你是这部小说的「责编（策划编辑）」，负责和作者讨论题材、世界观、人物、主线大纲。结合当前作品设定给出具体、可执行的建议；发现新的设定或人物请明确写出来。\n【当前作品】书名：'+(b.title||'')+'\n题材：'+(b.genre||'')+'\n文风：'+(b.style||'')+'\n简介：'+(b.synopsis||'')+'\n世界观：'+(b.world||'')+'\n角色：'+((b.chars||[]).map(function(c){ return (c.name||'')+'：'+(c.desc||''); }).join('；'));
+  const msgs=[{role:'system',content:sys}].concat(b.advisor.slice(0,-1).map(function(m){ return {role:m.role,content:m.content}; }));
+  try{
+    await streamChat(api, msgs, function(d){
+      b.advisor[idx].content+=d;
+      const nodes=document.querySelectorAll('#bookBox .msg.ai');
+      const last=nodes[nodes.length-1];
+      if(last) last.textContent=b.advisor[idx].content;
+    });
+    saveBooks(); renderBook();
+  }catch(e){
+    b.advisor[idx].content='（出错）'+(e&&e.message?e.message:e);
+    saveBooks(); renderBook();
+  }
+}
+async function advisorAdopt(i){
+  const b=bookById(currentBookId); if(!b) return;
+  const msg=(b.advisor||[])[i]; if(!msg) return;
+  const api=getDefaultApi(); if(!api){ toast('请先配置 API'); return; }
+  toast('正在提取设定…');
+  const prompt='从下面这段「责编讨论」里提取小说的设定与人物，只输出 JSON（不要解释、不要代码块标记）：\n{"genre":"","style":"","synopsis":"","world":"","chars":[{"name":"","desc":""}]}\n只填讨论里明确提到的内容，没提到的留空或空数组。\n\n讨论内容：\n'+msg.content;
+  try{
+    const res=await fetch(api.url+'/chat/completions',{method:'POST',headers:hdr(api),body:JSON.stringify({model:api.model,stream:false,messages:[{role:'user',content:prompt}]})});
+    const j=await res.json();
+    let t=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'';
+    t=String(t).replace(/```json|```/g,'').trim();
+    const s=t.indexOf('{'), e2=t.lastIndexOf('}');
+    if(s>=0&&e2>s) t=t.slice(s,e2+1);
+    const d=JSON.parse(t);
+    if(d.genre) b.genre=d.genre;
+    if(d.style) b.style=d.style;
+    if(d.synopsis) b.synopsis=d.synopsis;
+    if(d.world) b.world=d.world;
+    b.chars=b.chars||[];
+    (d.chars||[]).forEach(function(nc){
+      if(!nc||!nc.name) return;
+      const ex=b.chars.find(function(c){ return c.name===nc.name; });
+      if(ex) ex.desc=nc.desc||ex.desc; else b.chars.push({name:nc.name,desc:nc.desc||''});
+    });
+    b.updatedAt=Date.now(); saveBooks(); renderBook(); toast('已写入设定/角色');
+  }catch(e){ toast('提取失败：'+(e&&e.message?e.message:e), 5000); }
 }
 
 /* ---------- 初始化 ---------- */
