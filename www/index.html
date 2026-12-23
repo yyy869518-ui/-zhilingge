@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="0.22.0">
+<meta name="app-version" content="0.23.0">
 <title>智灵阁</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c6cf0'/%3E%3Cpath d='M18 22h28a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H30l-7 6v-6h-5a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4z' fill='white'/%3E%3Ccircle cx='26' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='34' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='42' cy='32' r='3' fill='%237c6cf0'/%3E%3C/svg%3E">
 <style>
@@ -196,6 +196,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
         <button class="settings-item" onclick="openSettingsSub('voice')"><span class="si-icon">🔊</span><span class="si-text">语音与发音</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSettingsSub('about')"><span class="si-icon">ℹ️</span><span class="si-text">关于</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSettingsSub('search')"><span class="si-icon">🌐</span><span class="si-text">联网搜索</span><span class="si-chev">›</span></button>
+        <button class="settings-item" onclick="openSettingsSub('image')"><span class="si-icon">🎨</span><span class="si-text">图像生成</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSettingsSub('knowledge')"><span class="si-icon">📚</span><span class="si-text">知识库</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSettingsSub('memory')"><span class="si-icon">🧠</span><span class="si-text">记忆</span><span class="si-chev">›</span></button>
         <button class="settings-item phone-hide" onclick="openSettingsSub('agents')"><span class="si-icon">🤖</span><span class="si-text">子智能体模板</span><span class="si-chev">›</span></button>
@@ -237,7 +238,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
       <h2 class="sub-title">关于</h2>
       <div class="list-card">
-        <div class="row" style="cursor:pointer" onclick="openSettingsSub('changelog')"><span>版本 <span class="sub">（点击看更新日志）</span></span><span class="tag" id="appVersionTag">v0.22.0</span></div>
+        <div class="row" style="cursor:pointer" onclick="openSettingsSub('changelog')"><span>版本 <span class="sub">（点击看更新日志）</span></span><span class="tag" id="appVersionTag">v0.23.0</span></div>
         <div class="row" style="margin-top:8px"><span>数据版本</span><span class="sub" id="schemaTag">v1</span></div>
         <div class="row" style="margin-top:8px"><span>云同步</span><span class="sub" id="syncStatusTag">未登录</span></div>
         <div class="sub" style="margin-top:8px">智灵阁 · 私人 AI 对话工具</div>
@@ -276,6 +277,25 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
         </div>
         <div class="sub" id="searchTestResult" style="margin-top:8px;white-space:pre-wrap"></div>
         <div class="sub" style="margin-top:8px">用法：聊天页点亮「🌐 智能搜索」后发消息，会自动联网查资料，回答下方列出来源。</div>
+      </div>
+    </div>
+
+    <div class="settings-sub" id="sub-image" hidden>
+      <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
+      <h2 class="sub-title">图像生成</h2>
+      <div class="list-card">
+        <div class="field"><label>生图模型</label><input id="imgModel" placeholder="nano-banana-2 / gpt-image-2 / flux-2-pro" oninput="saveSettings()"></div>
+        <div class="field"><label>尺寸</label>
+          <select id="imgSize" onchange="saveSettings()">
+            <option value="1024x1024">1024x1024（方形）</option>
+            <option value="1536x1024">1536x1024（横向）</option>
+            <option value="1024x1536">1024x1536（竖向）</option>
+            <option value="2048x2048">2048x2048（高清）</option>
+          </select>
+        </div>
+        <div class="sub">用「默认 API」的地址和 Key（同一个中转站即可），调 OpenAI 兼容的 <code>/images/generations</code>。</div>
+        <div class="row-actions" style="margin-top:10px"><button class="btn" onclick="testImageGen()">🧪 测试生成一张</button></div>
+        <div class="sub" id="imgTestOut" style="margin-top:8px;white-space:pre-wrap"></div>
       </div>
     </div>
 
@@ -378,6 +398,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       <button class="pill" id="webSearchBtn" onclick="toggleWebSearch()">🌐 智能搜索</button>
       <button class="pill" id="toolsBtn" onclick="toggleTools()">🧰 工具</button>
       <button class="pill" id="kbBtn" onclick="toggleKnowledge()">📚 知识</button>
+      <button class="pill" id="imgBtn" onclick="toggleImageGen()">🎨 生图</button>
       <button class="pill" id="agentsBtn" onclick="toggleAgents()">🤖 子智能体</button>
     </div>
     <div id="pendingBar" class="pending-bar" hidden></div>
@@ -601,7 +622,7 @@ let editingApiId = null;
 let pendingImages = [];   // 待发送图片（最多 9 张）
 
 // ================= v0.8 数据版本 / 迁移 / 同步预留 =================
-const APP_VERSION='0.22.0';
+const APP_VERSION='0.23.0';
 const SCHEMA_VERSION=1;
 let schemaVersion=LS.get('schemaVersion',0);
 function normalizeConversation(c){
@@ -1196,6 +1217,12 @@ function stripLive(text){
 
 // ================= 更新日志 =================
 const CHANGELOG=[
+  {v:'0.23.0', date:'2026-12-23', items:[
+    '新增「🎨 生图」模式：聊天页点亮后输入描述即可生成图片',
+    '设置 → 图像生成：模型（nano-banana-2 等）、尺寸、测试生成',
+    '兼容中转站 OpenAI 风格 /images/generations 接口',
+    '生成的图片直接显示在对话里'
+  ]},
   {v:'0.22.0', date:'2026-12-23', items:[
     '本地模型：API 可不填 Key，新增「＋本地模型」预设（Ollama；需 OLLAMA_ORIGINS=*）',
     'API 列表新增「测试」按钮，可先测连接',
@@ -1488,6 +1515,8 @@ function saveSettings(){
   settings.ttsVoiceDefault=document.getElementById('ttsVoiceDefault').value;
   settings.globalRate=parseFloat(document.getElementById('globalRate').value);
   const bk=document.getElementById('bochaKey'); if(bk) settings.bochaKey=bk.value.trim();
+  const im=document.getElementById('imgModel'); if(im) settings.imgModel=im.value.trim();
+  const isz=document.getElementById('imgSize'); if(isz) settings.imgSize=isz.value;
   LS.set('settings',settings);
 }
 function toggleVoice(btn){ btn.classList.toggle('on'); settings.voiceOn=btn.classList.contains('on'); LS.set('settings',settings); if(!settings.voiceOn) stopSpeak(); toast(settings.voiceOn?'语音已开启':'语音已关闭') }
@@ -1500,6 +1529,8 @@ function applySettings(){
   renderTtsVoiceSelect(document.getElementById('ttsVoiceDefault'), settings.ttsVoiceDefault);
   document.getElementById('globalRate').value=settings.globalRate;
   const bk=document.getElementById('bochaKey'); if(bk) bk.value=settings.bochaKey||'';
+  const im=document.getElementById('imgModel'); if(im) im.value=settings.imgModel||'nano-banana-2';
+  const isz=document.getElementById('imgSize'); if(isz) isz.value=settings.imgSize||'1024x1024';
   const mt=document.getElementById('memoryToggle'); if(mt) mt.classList.toggle('on', settings.memoryOn!==false);
   refreshSearchStatus();
 }
@@ -1909,6 +1940,8 @@ function toggleWebSearch(){ webSearch=!webSearch; refreshPill('webSearchBtn',web
 function toggleTools(){ toolsOn=!toolsOn; refreshPill('toolsBtn',toolsOn); toast(toolsOn?'工具调用已开启':'工具调用已关闭'); }
 let knowledgeOn=false;
 function toggleKnowledge(){ knowledgeOn=!knowledgeOn; refreshPill('kbBtn',knowledgeOn); toast(knowledgeOn?'知识库已开启':'知识库已关闭'); }
+let imageGenOn=false;
+function toggleImageGen(){ imageGenOn=!imageGenOn; refreshPill('imgBtn',imageGenOn); toast(imageGenOn?'🎨 生图模式：开（发文字即生成图片）':'生图模式：关'); }
 function toggleAttachMenu(){
   const menu=document.getElementById('attachMenu');
   if(menu.hidden){
@@ -1976,6 +2009,7 @@ async function sendMsg(){
   conv.messages.push(userMsg);
   updateConversationTitle(conv, text);
   renderChat(); persist();
+  if(imageGenOn){ await replyImage(conv, text); persist(); return; }
   let searchResults=null, kbResults=null;
   const _ctx=await gatherContext(text);
   searchResults=_ctx.searchResults; kbResults=_ctx.kbResults;
@@ -1983,10 +2017,49 @@ async function sendMsg(){
   persist();
 }
 
+// ================= v0.23 图像生成 =================
+async function generateImage(prompt){
+  const api=getDefaultApi();
+  if(!api) throw new Error('请先配置默认 API');
+  const model=(settings.imgModel||'nano-banana-2').trim();
+  const size=(settings.imgSize||'1024x1024');
+  const headers={'Content-Type':'application/json'};
+  if(api.key) headers['Authorization']='Bearer '+api.key;
+  const res=await fetch(api.url+'/images/generations',{method:'POST',headers:headers,body:JSON.stringify({model:model,prompt:prompt,size:size,n:1})});
+  let j={}; try{ j=await res.json(); }catch(e){}
+  if(!res.ok) throw new Error((j.error&&j.error.message)||j.message||('HTTP '+res.status));
+  const d=(j.data&&j.data[0])||{};
+  const url=d.url || (d.b64_json?('data:image/png;base64,'+d.b64_json):'');
+  if(!url) throw new Error('没有返回图片');
+  return url;
+}
+async function replyImage(conv, prompt){
+  const group=document.createElement('div'); group.className='msg-group ai';
+  const msg=document.createElement('div'); msg.className='msg ai'; msg.innerHTML='<span class="loading"></span> 🎨 正在生成图片…';
+  group.appendChild(msg); document.getElementById('chatBody').appendChild(group); scrollToBottom();
+  try{
+    const url=await generateImage(prompt);
+    group.remove();
+    conv.messages.push({role:'assistant', content:'🎨 '+prompt, images:[url]});
+    renderChat(); persist();
+  }catch(e){
+    group.remove();
+    conv.messages.push({role:'assistant', content:'生成图片失败：'+(e&&e.message?e.message:e)});
+    renderChat(); persist();
+  }
+}
+async function testImageGen(){
+  const out=document.getElementById('imgTestOut'); if(out) out.textContent='正在生成…';
+  try{
+    const url=await generateImage('A cute orange cat sitting on a windowsill, soft morning light');
+    if(out) out.innerHTML='✅ 成功：<br><img src="'+url+'" style="max-width:100%;border-radius:10px;margin-top:6px">';
+  }catch(e){ if(out) out.textContent='❌ 失败：'+(e&&e.message?e.message:e); }
+}
+
 // ================= API 调用 =================
 function toApiMessage(m){
   const role=m.role==='user'?'user':'assistant';
-  if(m.images && m.images.length){
+  if(role==='user' && m.images && m.images.length){
     const parts=[];
     if(m.content) parts.push({type:'text',text:m.content});
     m.images.forEach(img=>parts.push({type:'image_url',image_url:{url:img}}));
