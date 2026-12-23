@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="0.19.2">
+<meta name="app-version" content="0.22.0">
 <title>智灵阁</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c6cf0'/%3E%3Cpath d='M18 22h28a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H30l-7 6v-6h-5a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4z' fill='white'/%3E%3Ccircle cx='26' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='34' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='42' cy='32' r='3' fill='%237c6cf0'/%3E%3C/svg%3E">
 <style>
@@ -209,9 +209,10 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
       <h2 class="sub-title">API 配置</h2>
       <div class="list-card">
-        <div class="row-actions"><button class="btn ghost" onclick="openApiModal()">＋添加 API</button></div>
+        <div class="row-actions"><button class="btn ghost" onclick="openApiModal()">＋添加 API</button><button class="btn ghost" onclick="fillLocalApi()">＋本地模型</button></div>
         <div id="apiList" style="margin-top:12px;display:flex;flex-direction:column;gap:10px"></div>
         <div class="sub" style="margin-top:10px">默认 API 用于所有对话；BaseURL 结尾带 /v1。</div>
+        <div class="sub" style="margin-top:6px">本地模型（Ollama）：地址 <code>http://localhost:11434/v1</code>，Key 可留空；需设置环境变量 <code>OLLAMA_ORIGINS=*</code> 后重启 Ollama，否则跨域会被拦。</div>
       </div>
     </div>
 
@@ -236,10 +237,11 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
       <h2 class="sub-title">关于</h2>
       <div class="list-card">
-        <div class="row" style="cursor:pointer" onclick="openSettingsSub('changelog')"><span>版本 <span class="sub">（点击看更新日志）</span></span><span class="tag" id="appVersionTag">v0.19.2</span></div>
+        <div class="row" style="cursor:pointer" onclick="openSettingsSub('changelog')"><span>版本 <span class="sub">（点击看更新日志）</span></span><span class="tag" id="appVersionTag">v0.22.0</span></div>
         <div class="row" style="margin-top:8px"><span>数据版本</span><span class="sub" id="schemaTag">v1</span></div>
         <div class="row" style="margin-top:8px"><span>云同步</span><span class="sub" id="syncStatusTag">未登录</span></div>
         <div class="sub" style="margin-top:8px">智灵阁 · 私人 AI 对话工具</div>
+        <div class="row-actions" style="margin-top:10px"><button class="btn sm" onclick="checkUpdate()">检查更新</button></div>
       </div>
       <div class="section-title">外观</div>
       <div class="list-card">
@@ -381,6 +383,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
     <div id="pendingBar" class="pending-bar" hidden></div>
     <div class="chat-input">
       <button class="icon-btn" onclick="toggleAttachMenu()">＋</button>
+      <button class="icon-btn" id="micBtn" onclick="toggleVoiceInput()" title="语音输入">🎤</button>
       <textarea id="chatInput" rows="1" placeholder="输入消息（Enter 发送，Shift+Enter 换行）" oninput="autoGrowInput()" onkeydown="onChatKeydown(event)"></textarea>
       <button class="send" id="stopBtn" onclick="stopGeneration()" style="display:none;background:#e56060">■</button>
       <button class="send" onclick="sendMsg()">➤</button>
@@ -552,6 +555,18 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
   </div>
 </div>
 
+<!-- 更新提示 -->
+<div class="modal" id="updateModal" onclick="if(event.target===this)closeModal('updateModal')">
+  <div class="sheet">
+    <h2>发现新版本</h2>
+    <div class="sub" id="updateText"></div>
+    <div class="row-actions" style="justify-content:flex-end;margin-top:12px">
+      <button class="btn ghost" onclick="closeModal('updateModal')">暂不</button>
+      <button class="btn" id="updateBtn" onclick="doUpdate()">下载并安装</button>
+    </div>
+  </div>
+</div>
+
 <!-- 命令面板 -->
 <div class="palette" id="paletteOverlay" hidden onclick="if(event.target===this)closePalette()">
   <div class="palette-box">
@@ -586,7 +601,7 @@ let editingApiId = null;
 let pendingImages = [];   // 待发送图片（最多 9 张）
 
 // ================= v0.8 数据版本 / 迁移 / 同步预留 =================
-const APP_VERSION='0.19.2';
+const APP_VERSION='0.22.0';
 const SCHEMA_VERSION=1;
 let schemaVersion=LS.get('schemaVersion',0);
 function normalizeConversation(c){
@@ -1077,7 +1092,7 @@ function delAgentTemplate(id){
 }
 async function spawnAgent(templateName, task, context, conv){
   if(stopRequested) return '（已停止）';
-  const api=getConvApi(conv);
+  const api=cheapModelApi(conv);
   if(!api) return '当前对话没有可用 API';
   const list=allAgents();
   const tpl=list.find(function(a){ return a.name===templateName || a.id===templateName; });
@@ -1181,6 +1196,19 @@ function stripLive(text){
 
 // ================= 更新日志 =================
 const CHANGELOG=[
+  {v:'0.22.0', date:'2026-12-23', items:[
+    '本地模型：API 可不填 Key，新增「＋本地模型」预设（Ollama；需 OLLAMA_ORIGINS=*）',
+    'API 列表新增「测试」按钮，可先测连接',
+    '子智能体自动改用便宜模型（名字含 flash/mini/lite/turbo 的 API）',
+    '语音输入：输入框新增麦克风（浏览器语音识别）',
+    '支持 Ctrl+V 直接粘贴图片'
+  ]},
+  {v:'0.21.0', date:'2026-12-23', items:[
+    '自动更新：关于页「检查更新」，启动时也会静默检查',
+    '电脑端：下载新安装包 → 自动静默安装并退出',
+    '手机端：提示新版本 + 下载 APK 链接',
+    '更新清单 latest.json 放在服务器的 pb_public 目录'
+  ]},
   {v:'0.19.2', date:'2026-12-23', items:[
     '手机端精简：窄屏自动隐藏 工具 / 子智能体 / 工作目录 / 插件 / 自动化任务',
     '手机端保留：聊天、记忆、知识库、联网搜索、账号与同步（竖屏单列 + 底部标签）'
@@ -1485,6 +1513,7 @@ function renderApis(){
     return `<div class="list-card" style="margin-bottom:0">
       <div class="row"><div><div class="title">${esc(a.name)} ${isDef?'<span class="tag">默认</span>':''}</div><div class="sub">${esc(a.model)}</div><div class="sub">${esc(a.url)}</div></div></div>
       <div class="row-actions" style="margin-top:10px">
+        <button class="btn ghost sm" onclick="testApi('${a.id}')">测试</button>
         <button class="btn ghost sm" onclick="openApiModal('${a.id}')">编辑</button>
         ${isDef?'':`<button class="btn ghost sm" onclick="setDefaultApi('${a.id}')">设为默认</button>`}
         <button class="btn ghost sm" onclick="delApi('${a.id}')">删除</button>
@@ -1492,6 +1521,26 @@ function renderApis(){
   }).join('');
 }
 function setDefaultApi(id){ settings.defaultApiId=id; persist(); renderApis(); toast('已设为默认') }
+function fillLocalApi(){
+  editingApiId=null;
+  document.getElementById('apiModalTitle').textContent='添加本地模型';
+  document.getElementById('apName').value='本地 Ollama';
+  document.getElementById('apUrl').value='http://localhost:11434/v1';
+  document.getElementById('apKey').value='';
+  document.getElementById('apModel').value='qwen2.5:7b';
+  openModal('apiModal');
+}
+async function testApi(id){
+  const a=apiById(id); if(!a) return;
+  toast('测试中…');
+  try{
+    const headers={'Content-Type':'application/json'};
+    if(a.key) headers['Authorization']='Bearer '+a.key;
+    const res=await fetch(a.url+'/chat/completions',{method:'POST',headers:headers,body:JSON.stringify({model:a.model,stream:false,max_tokens:5,messages:[{role:'user',content:'hi'}]})});
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    toast('✅ 连接成功：'+a.name);
+  }catch(e){ toast('❌ 连接失败：'+(e&&e.message?e.message:e), 6000); }
+}
 function openApiModal(id){
   editingApiId=id||null;
   const a=id?apiById(id):null;
@@ -1507,7 +1556,7 @@ function saveApi(){
   const url=document.getElementById('apUrl').value.trim().replace(/\/+$/,'');
   const key=document.getElementById('apKey').value.trim();
   const model=document.getElementById('apModel').value.trim();
-  if(!name||!url||!key||!model){ toast('四项都要填'); return }
+  if(!name||!url||!model){ toast('名称、地址、模型要填（Key 本地模型可空）'); return }
   if(editingApiId){ Object.assign(apiById(editingApiId),{name,url,key,model}) }
   else{ apis.push({id:uid(),name,url,key,model}); if(!settings.defaultApiId) settings.defaultApiId=apis[apis.length-1].id; }
   persist(); closeModal('apiModal'); renderApis(); toast('已保存');
@@ -2682,6 +2731,99 @@ function toggleConvSync(){
   if(c.sync) syncNow();
 }
 
+// ================= v0.20 语音输入 / 多模型 =================
+let _sr=null, _srOn=false, _srBase='';
+function updateMicBtn(){ const b=document.getElementById('micBtn'); if(b) b.classList.toggle('on', _srOn); }
+function toggleVoiceInput(){
+  if(_srOn){ try{ _sr && _sr.stop(); }catch(e){} _srOn=false; updateMicBtn(); return; }
+  const SR=window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ toast('当前环境不支持语音识别（可选：用手机版）', 4000); return; }
+  try{
+    _sr=new SR();
+    _sr.lang='zh-CN'; _sr.interimResults=true; _sr.continuous=false;
+    _srBase=document.getElementById('chatInput').value||'';
+    _sr.onresult=function(e){
+      let t='';
+      for(let i=e.resultIndex;i<e.results.length;i++){ t+=e.results[i][0].transcript; }
+      const el=document.getElementById('chatInput'); el.value=_srBase+t; autoGrowInput();
+    };
+    _sr.onerror=function(e){ toast('语音识别失败：'+((e&&e.error)||''), 4000); _srOn=false; updateMicBtn(); };
+    _sr.onend=function(){ _srOn=false; updateMicBtn(); };
+    _sr.start(); _srOn=true; updateMicBtn(); toast('🎤 正在听…');
+  }catch(e){ toast('无法启动语音识别：'+(e&&e.message?e.message:e), 4000); _srOn=false; updateMicBtn(); }
+}
+// 子智能体自动选便宜模型（名字里带 flash/mini/lite/turbo）
+function cheapModelApi(conv){
+  const def=getConvApi(conv);
+  const pool=apis.filter(a=>a.id!==(def&&def.id) && /flash|mini|lite|turbo/i.test((a.name||'')+' '+(a.model||'')));
+  return pool[0] || def;
+}
+document.addEventListener('paste', function(e){
+  const chat=document.getElementById('chat'); if(!chat || !chat.classList.contains('open')) return;
+  const items=(e.clipboardData&&e.clipboardData.items)||[];
+  const files=[];
+  for(let i=0;i<items.length;i++){
+    const it=items[i];
+    if(it.kind==='file' && it.type && it.type.indexOf('image/')===0){ const f=it.getAsFile(); if(f) files.push(f); }
+  }
+  if(files.length){ e.preventDefault(); addPendingImages(files); }
+});
+
+// ================= v0.21 自动更新 =================
+let updateInfo=null;
+function compareVersion(a,b){
+  const pa=String(a||'').replace(/^v/,'').split('.').map(function(x){ return parseInt(x,10)||0; });
+  const pb=String(b||'').replace(/^v/,'').split('.').map(function(x){ return parseInt(x,10)||0; });
+  const n=Math.max(pa.length,pb.length);
+  for(let i=0;i<n;i++){ const x=pa[i]||0, y=pb[i]||0; if(x!==y) return x>y?1:-1; }
+  return 0;
+}
+async function checkUpdate(silent){
+  try{
+    const url=pbBase()+'/latest.json';
+    let raw;
+    if(getHost()) raw=await hostCall('HttpRequest','GET', url, '', '');
+    else { const r=await fetch(url); raw=await r.text(); }
+    if(raw==null) throw new Error('无法访问更新服务器');
+    if(typeof raw==='string' && raw.indexOf('ERR:')===0) throw new Error(raw.slice(4).trim());
+    const j=JSON.parse(raw);
+    updateInfo=j;
+    const plat=isPhone()?'android':'desktop';
+    const info=j[plat];
+    if(info && info.version && compareVersion(info.version, APP_VERSION)>0){
+      showUpdateModal(info);
+    } else if(!silent){
+      toast('已是最新版本 v'+APP_VERSION);
+    }
+  }catch(e){
+    if(!silent) toast('检查更新失败：'+(e&&e.message?e.message:e), 6000);
+  }
+}
+function showUpdateModal(info){
+  document.getElementById('updateText').innerHTML='新版本 <b>v'+esc(info.version)+'</b>（当前 v'+esc(APP_VERSION)+'）'
+    + (info.notes?('<div class="sub" style="margin-top:8px;white-space:pre-wrap">'+esc(info.notes)+'</div>'):'')
+    + (isPhone()?('<div class="sub" style="margin-top:8px">下载地址：<br>'+esc(info.url)+'</div>'):'');
+  const b=document.getElementById('updateBtn');
+  if(b) b.textContent=isPhone()?'去下载':'下载并安装';
+  openModal('updateModal');
+}
+async function doUpdate(){
+  if(!updateInfo) return;
+  const plat=isPhone()?'android':'desktop';
+  const info=updateInfo[plat]; if(!info) return;
+  if(isPhone()){
+    try{ window.open(info.url, '_blank'); }catch(e){}
+    return;
+  }
+  if(!getHost()){ toast('当前环境不支持自动安装'); return; }
+  closeModal('updateModal');
+  toast('⬇️ 正在下载更新…');
+  const path=await hostCall('DownloadFile', info.url, 'ZhilingGe-Setup-'+info.version+'.exe');
+  if(!path || (typeof path==='string' && path.indexOf('ERR:')===0)){ toast('下载失败：'+(path||'本地桥不可用'), 6000); return; }
+  toast('✅ 下载完成，即将自动安装…');
+  await hostCall('RunInstaller', path);
+}
+
 // ================= 初始化 =================
 // ================= v0.15.3 命令面板 / 快捷键 =================
 let paletteSel=0, paletteData=[];
@@ -2774,6 +2916,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const av=document.getElementById('appVersionTag'); if(av) av.textContent='v'+APP_VERSION;
   const sv=document.getElementById('schemaTag'); if(sv) sv.textContent='v'+schemaVersion;
   renderAbout();
+  setTimeout(function(){ checkUpdate(true); }, 5000);
   if(window.speechSynthesis){ speechSynthesis.onvoiceschanged=()=>{}; }
   // 点外部收起各下拉菜单
   document.addEventListener('click',e=>{
