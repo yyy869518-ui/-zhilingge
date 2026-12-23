@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="0.24.1">
+<meta name="app-version" content="0.25.0">
 <title>智灵阁</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c6cf0'/%3E%3Cpath d='M18 22h28a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H30l-7 6v-6h-5a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4z' fill='white'/%3E%3Ccircle cx='26' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='34' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='42' cy='32' r='3' fill='%237c6cf0'/%3E%3C/svg%3E">
 <style>
@@ -247,7 +247,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
       <h2 class="sub-title">关于</h2>
       <div class="list-card">
-        <div class="row" style="cursor:pointer" onclick="openSettingsSub('changelog')"><span>版本 <span class="sub">（点击看更新日志）</span></span><span class="tag" id="appVersionTag">v0.24.1</span></div>
+        <div class="row" style="cursor:pointer" onclick="openSettingsSub('changelog')"><span>版本 <span class="sub">（点击看更新日志）</span></span><span class="tag" id="appVersionTag">v0.25.0</span></div>
         <div class="row" style="margin-top:8px"><span>数据版本</span><span class="sub" id="schemaTag">v1</span></div>
         <div class="row" style="margin-top:8px"><span>云同步</span><span class="sub" id="syncStatusTag">未登录</span></div>
         <div class="sub" style="margin-top:8px">智灵阁 · 私人 AI 对话工具</div>
@@ -645,6 +645,7 @@ let settings = LS.get('settings', {
   globalRate:1, defaultApiId:null, bochaKey:'', memoryOn:true
 });
 let apis = LS.get('apis', []);
+let apisSyncTs = LS.get('apisSyncTs', 0);
 let conversations = LS.get('conversations', []);
 let plugins = LS.get('plugins', []);
 let memory = LS.get('memory', []);
@@ -653,7 +654,7 @@ let editingApiId = null;
 let pendingImages = [];   // 待发送图片（最多 9 张）
 
 // ================= v0.8 数据版本 / 迁移 / 同步预留 =================
-const APP_VERSION='0.24.1';
+const APP_VERSION='0.25.0';
 const SCHEMA_VERSION=1;
 let schemaVersion=LS.get('schemaVersion',0);
 function normalizeConversation(c){
@@ -1248,6 +1249,10 @@ function stripLive(text){
 
 // ================= 更新日志 =================
 const CHANGELOG=[
+  {v:'0.25.0', date:'2026-12-24', items:[
+    '账号同步新增「API 配置」：一台设备增删改 API，其他设备同步时自动更新',
+    'API 变更立即上传云端（API Key 也会同步到你的云端账号，请知悉）'
+  ]},
   {v:'0.24.1', date:'2026-12-24', items:[
     '新增「🎬 视频」模式：聊天页点亮后输入描述即可生成视频（异步任务，1~5 分钟）',
     '设置 → 视频生成：模型（veo-3.1-fast / kling-3.0-pro / seedance-2 等）、分辨率、画幅',
@@ -1652,13 +1657,13 @@ function saveApi(){
   if(!name||!url||!model){ toast('名称、地址、模型要填（Key 本地模型可空）'); return }
   if(editingApiId){ Object.assign(apiById(editingApiId),{name,url,key,model}) }
   else{ apis.push({id:uid(),name,url,key,model}); if(!settings.defaultApiId) settings.defaultApiId=apis[apis.length-1].id; }
-  persist(); closeModal('apiModal'); renderApis(); toast('已保存');
+  persist(); closeModal('apiModal'); renderApis(); toast('已保存'); markApisChanged();
 }
 function delApi(id){
   if(!confirm('确定删除这条 API？')) return;
   apis=apis.filter(a=>a.id!==id);
   if(settings.defaultApiId===id) settings.defaultApiId=apis.length?apis[0].id:null;
-  persist(); renderApis(); toast('已删除');
+  persist(); renderApis(); toast('已删除'); markApisChanged();
 }
 
 // ================= 对话列表 =================
@@ -2185,6 +2190,36 @@ async function testImageGen(){
     const url=await generateImage('A cute orange cat sitting on a windowsill, soft morning light');
     if(out) out.innerHTML='✅ 成功：<br><img src="'+url+'" style="max-width:100%;border-radius:10px;margin-top:6px">';
   }catch(e){ if(out) out.textContent='❌ 失败：'+(e&&e.message?e.message:e); }
+}
+
+// ================= v0.25 API 配置云端同步 =================
+async function syncApisOnly(remoteAll){
+  if(!account||!account.token) return;
+  try{
+    let rec=null;
+    if(remoteAll){
+      rec=remoteAll.find(function(r){ return r.uuid==='__apis__'; })||null;
+    } else {
+      const list=await pbCall('GET','/api/collections/conversations/records?perPage=1&filter='+encodeURIComponent("uuid='__apis__'"));
+      rec=(list.items&&list.items[0])||null;
+    }
+    const remoteApis=(rec && Array.isArray(rec.messages) && rec.messages.length) ? rec.messages : null;
+    const remoteTs=rec?(rec.updatedAt||0):0;
+    if(remoteApis && remoteTs > (apisSyncTs||0)){
+      apis=remoteApis; apisSyncTs=remoteTs; LS.set('apisSyncTs', apisSyncTs);
+      persist(); renderApis(); toast('☁️ API 配置已从云端更新');
+      return;
+    }
+    if(apis.length && (apisSyncTs||0) > remoteTs){
+      const payload={ uuid:'__apis__', title:'__apis__', messages: apis, updatedAt: apisSyncTs||Date.now(), owner: account.userId };
+      if(rec) await pbCall('PATCH','/api/collections/conversations/records/'+rec.id, payload);
+      else await pbCall('POST','/api/collections/conversations/records', payload);
+    }
+  }catch(e){ /* 忽略：不影响对话同步 */ }
+}
+function markApisChanged(){
+  apisSyncTs=Date.now(); LS.set('apisSyncTs', apisSyncTs);
+  if(account && account.token) syncApisOnly().catch(function(){});
 }
 
 // ================= v0.24 视频生成 =================
@@ -2955,7 +2990,7 @@ async function syncNow(silent){
   if(!silent) toast('☁️ 同步中…');
   try{
     const list=await pbCall('GET','/api/collections/conversations/records?perPage=200&sort=-updatedAt');
-    const remote=list.items||[];
+    const remote=(list.items||[]).filter(function(r){ return r.uuid!=='__apis__'; });
     for(const r of remote){
       let c=conversations.find(x=>x.uuid===r.uuid);
       if(!c){
@@ -2979,7 +3014,7 @@ async function syncNow(silent){
         if(created && created.id) byUuid[c.uuid]=created;
       }
     }
-    persist(); renderConversations();
+    persist(); renderConversations(); await syncApisOnly();
     if(!silent) toast('☁️ 同步完成');
   }catch(e){ toast('同步失败：'+(e&&e.message?e.message:e), 6000); }
 }
