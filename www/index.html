@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="0.3.0">
+<meta name="app-version" content="0.4.0">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -64,6 +64,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
       <button class="btn sm" id="btabSetting" onclick="bookTabSet('setting')">设定</button>
       <button class="btn sm ghost" id="btabChars" onclick="bookTabSet('chars')">角色</button>
       <button class="btn sm ghost" id="btabAdvisor" onclick="bookTabSet('advisor')">责编</button>
+      <button class="btn sm ghost" id="btabMem" onclick="bookTabSet('mem')">记忆</button>
     </div>
     <div id="bookBox"></div>
   </div>
@@ -138,6 +139,23 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
   </div>
 </div>
 
+<div class="modal" id="memModal" onclick="if(event.target===this)closeMemModal()">
+  <div class="sheet">
+    <h2 id="memModalTitle">添加记忆</h2>
+    <div class="field"><label>类型</label>
+      <select id="memType">
+        <option>人物</option><option>地点</option><option>物品</option><option>势力</option><option>事件</option><option>规则</option><option>其他</option>
+      </select>
+    </div>
+    <div class="field"><label>名称</label><input id="memName" placeholder="如：主角林尘 / 青云宗 / 灵石"></div>
+    <div class="field"><label>内容/描述</label><textarea id="memDesc" style="min-height:90px" placeholder="这个条目的事实/状态"></textarea></div>
+    <div class="row-actions" style="justify-content:flex-end">
+      <button class="btn ghost" onclick="closeMemModal()">取消</button>
+      <button class="btn" onclick="saveMemory()">保存</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -150,7 +168,9 @@ let apisSyncTs=LS.get('apisSyncTs',0);
 let editingApiId=null;
 let books=LS.get('books',[]);
 let currentBookId=null, bookTab='setting';
-const APP_VERSION='0.3.0';
+const APP_VERSION='0.4.0';
+let editingMemId=null, memFilterType='', memQuery='';
+const MEM_TYPES=['人物','地点','物品','势力','事件','规则','其他'];
 
 function toast(t,ms){ const el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>el.style.display='none', ms||1800); }
 function esc(t){ const d=document.createElement('div'); d.textContent=t==null?'':String(t); return d.innerHTML; }
@@ -332,6 +352,7 @@ function openBook(id){
   document.getElementById('btabSetting').classList.remove('ghost');
   document.getElementById('btabChars').classList.add('ghost');
   document.getElementById('btabAdvisor').classList.add('ghost');
+  document.getElementById('btabMem').classList.add('ghost');
   go('pageBook'); renderBook();
 }
 function bookTabSet(t){
@@ -339,6 +360,7 @@ function bookTabSet(t){
   document.getElementById('btabSetting').classList.toggle('ghost', t!=='setting');
   document.getElementById('btabChars').classList.toggle('ghost', t!=='chars');
   document.getElementById('btabAdvisor').classList.toggle('ghost', t!=='advisor');
+  document.getElementById('btabMem').classList.toggle('ghost', t!=='mem');
   renderBook();
 }
 function bookField(k,v){ const b=bookById(currentBookId); if(!b) return; b[k]=v; b.updatedAt=Date.now(); saveBooks(); }
@@ -375,6 +397,21 @@ function renderBook(){
     }).join('');
     h+='</div>';
     h+='<div class="list-card"><div class="field"><textarea id="advisorInput" style="min-height:70px" placeholder="和责编说：比如「帮我定一个赛博朋克修仙的世界观，主角是个高中生」"></textarea></div><div class="row-actions"><button class="btn" onclick="advisorSend()">发送</button></div></div>';
+  } else if(bookTab==='mem'){
+    b.memory=b.memory||[];
+    let arr=b.memory.slice();
+    if(memFilterType) arr=arr.filter(function(m){ return m.type===memFilterType; });
+    if(memQuery){ const q=memQuery.toLowerCase(); arr=arr.filter(function(m){ return (((m.name||'')+' '+(m.desc||'')+' '+(m.type||'')).toLowerCase().indexOf(q)>=0); }); }
+    h+='<div class="list-card"><div class="row-actions"><button class="btn" onclick="openMemModal()">＋添加记忆</button><button class="btn ghost" onclick="importCharsToMem()">📥 从角色卡导入</button></div>'
+      +'<div class="field" style="margin-top:10px"><input id="memSearch" value="'+esc(memQuery)+'" placeholder="搜索（回车过滤）" onchange="memQuery=this.value;renderBook()"></div>'
+      +'<div class="row-actions">'+[''].concat(MEM_TYPES).map(function(t){ const on=memFilterType===t; return '<button class="btn sm '+(on?'':'ghost')+'" onclick="memFilterType=\''+t+'\';renderBook()">'+(t||'全部')+'</button>'; }).join('')+'</div>'
+      +'</div>';
+    if(!arr.length){ h+='<div class="empty">还没有记忆条目<span class="sub">记忆池是防漂移的关键：人物 / 地点 / 事件 / 物品 / 规则</span></div>'; }
+    h+=arr.map(function(m){
+      return '<div class="list-card"><div class="row"><div><div class="title">'+esc(m.name||'')+' <span class="tag">'+esc(m.type||'')+'</span></div>'
+        +'<div class="sub">'+esc(m.desc||'')+'</div></div>'
+        +'<div class="row-actions"><button class="btn ghost sm" onclick="openMemModal(\''+m.id+'\')">编辑</button><button class="btn ghost sm" onclick="delMemory(\''+m.id+'\')">删除</button></div></div></div>';
+    }).join('');
   }
   box.innerHTML=h;
   if(bookTab==='advisor') scrollBook();
@@ -454,6 +491,60 @@ async function advisorAdopt(i){
     });
     b.updatedAt=Date.now(); saveBooks(); renderBook(); toast('已写入设定/角色');
   }catch(e){ toast('提取失败：'+(e&&e.message?e.message:e), 5000); }
+}
+
+/* ---------- 记忆池 ---------- */
+function openMemModal(id){
+  editingMemId=id||null;
+  const b=bookById(currentBookId); if(!b) return;
+  const m=id?((b.memory||[]).find(function(x){ return x.id===id; })):null;
+  document.getElementById('memModalTitle').textContent=m?'编辑记忆':'添加记忆';
+  document.getElementById('memType').value=(m&&m.type)||'人物';
+  document.getElementById('memName').value=(m&&m.name)||'';
+  document.getElementById('memDesc').value=(m&&m.desc)||'';
+  document.getElementById('memModal').classList.add('open');
+}
+function closeMemModal(){ document.getElementById('memModal').classList.remove('open'); }
+function saveMemory(){
+  const b=bookById(currentBookId); if(!b) return;
+  const name=document.getElementById('memName').value.trim();
+  const desc=document.getElementById('memDesc').value.trim();
+  const type=document.getElementById('memType').value;
+  if(!name){ toast('名称要填'); return; }
+  b.memory=b.memory||[];
+  if(editingMemId){ const m=b.memory.find(function(x){ return x.id===editingMemId; }); if(m){ m.type=type; m.name=name; m.desc=desc; m.updatedAt=Date.now(); } }
+  else { b.memory.push({ id:uid(), type:type, name:name, desc:desc, updatedAt:Date.now() }); }
+  b.updatedAt=Date.now(); saveBooks(); closeMemModal(); renderBook(); toast('已保存');
+}
+function delMemory(id){
+  if(!confirm('删除这条记忆？')) return;
+  const b=bookById(currentBookId); if(!b) return;
+  b.memory=(b.memory||[]).filter(function(m){ return m.id!==id; });
+  saveBooks(); renderBook(); toast('已删除');
+}
+function importCharsToMem(){
+  const b=bookById(currentBookId); if(!b) return;
+  b.memory=b.memory||[];
+  let n=0;
+  (b.chars||[]).forEach(function(c){
+    if(!c.name) return;
+    const ex=b.memory.find(function(m){ return m.type==='人物' && m.name===c.name; });
+    if(ex){ ex.desc=c.desc||ex.desc; } else { b.memory.push({ id:uid(), type:'人物', name:c.name, desc:c.desc||'', updatedAt:Date.now() }); }
+    n++;
+  });
+  saveBooks(); renderBook(); toast(n?('已导入 '+n+' 个角色'):'没有角色卡');
+}
+// 记忆检索（0.5 作者会用）
+function memoryRetrieve(book, query, topK){
+  const list=(book&&book.memory)||[];
+  const q=String(query||'').toLowerCase().trim();
+  if(!q) return list.slice(0, topK||8);
+  const toks=q.split(/[\s,，。.!?！？；;：:、]+/).filter(function(t){ return t.length; });
+  return list.map(function(m){
+    const hay=((m.name||'')+' '+(m.desc||'')+' '+(m.type||'')).toLowerCase();
+    let s=0; toks.forEach(function(t){ if(hay.indexOf(t)>=0) s+=t.length; });
+    return { m:m, s:s };
+  }).filter(function(x){ return x.s>0; }).sort(function(a,b){ return b.s-a.s; }).slice(0, topK||8).map(function(x){ return x.m; });
 }
 
 /* ---------- 初始化 ---------- */
