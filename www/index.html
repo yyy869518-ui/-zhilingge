@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="0.6.0">
+<meta name="app-version" content="0.7.0">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -46,6 +46,8 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .msg{padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word;margin-bottom:6px}
 .msg.ai{background:var(--bg);border:1px solid var(--border)}
 .msg.me{background:var(--accent);color:#fff;margin-left:auto;max-width:85%}
+.reader{line-height:1.9;white-space:normal;word-break:break-word}
+.reader p{margin:0 0 12px}
 </style>
 </head>
 <body>
@@ -67,6 +69,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
       <button class="btn sm ghost" id="btabMem" onclick="bookTabSet('mem')">记忆</button>
       <button class="btn sm ghost" id="btabAuthor" onclick="bookTabSet('author')">作者</button>
       <button class="btn sm ghost" id="btabReview" onclick="bookTabSet('review')">主编</button>
+      <button class="btn sm ghost" id="btabRead" onclick="bookTabSet('read')">阅读</button>
     </div>
     <div id="bookBox"></div>
   </div>
@@ -107,6 +110,17 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
         <div class="row" style="margin-top:8px"><span>云同步</span><span class="sub" id="syncTag">未登录</span></div>
         <div class="sub" style="margin-top:8px">笔灵 · 小说写作平台（手机版）</div>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="page" id="pageRead">
+  <div class="topbar"><button class="btn ghost sm" onclick="go('pageBook');bookTabSet('read')">‹ 目录</button><h1 id="readTitle">阅读</h1><div style="display:flex;gap:6px"><button class="btn ghost sm" onclick="readerFont(-1)">A-</button><button class="btn ghost sm" onclick="readerFont(1)">A+</button></div></div>
+  <div class="content" id="readContent">
+    <div class="reader" id="readBox"></div>
+    <div class="row-actions" style="margin-top:16px;justify-content:space-between">
+      <button class="btn ghost" onclick="readerNav(-1)">‹ 上一章</button>
+      <button class="btn ghost" onclick="readerNav(1)">下一章 ›</button>
     </div>
   </div>
 </div>
@@ -170,7 +184,8 @@ let apisSyncTs=LS.get('apisSyncTs',0);
 let editingApiId=null;
 let books=LS.get('books',[]);
 let currentBookId=null, bookTab='setting';
-const APP_VERSION='0.6.0';
+const APP_VERSION='0.7.0';
+let readerBookId=null, readerChapterId=null, READ_FONT=LS.get('readFont', 16);
 let currentDraftId=null;
 let editingMemId=null, memFilterType='', memQuery='';
 const MEM_TYPES=['人物','地点','物品','势力','事件','规则','其他'];
@@ -182,7 +197,7 @@ function go(page){
   document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
   document.getElementById(page).classList.add('active');
   document.querySelectorAll('.tabbar button').forEach(function(b){ b.classList.toggle('active', b.dataset.tab===page); });
-  const tb=document.querySelector('.tabbar'); if(tb) tb.style.display=(page==='pageBook')?'none':'';
+  const tb=document.querySelector('.tabbar'); if(tb) tb.style.display=(page==='pageBook'||page==='pageRead')?'none':'';
   closeSub();
 }
 function openSub(name){
@@ -358,6 +373,7 @@ function openBook(id){
   document.getElementById('btabMem').classList.add('ghost');
   document.getElementById('btabAuthor').classList.add('ghost');
   document.getElementById('btabReview').classList.add('ghost');
+  document.getElementById('btabRead').classList.add('ghost');
   go('pageBook'); renderBook();
 }
 function bookTabSet(t){
@@ -368,6 +384,7 @@ function bookTabSet(t){
   document.getElementById('btabMem').classList.toggle('ghost', t!=='mem');
   document.getElementById('btabAuthor').classList.toggle('ghost', t!=='author');
   document.getElementById('btabReview').classList.toggle('ghost', t!=='review');
+  document.getElementById('btabRead').classList.toggle('ghost', t!=='read');
   renderBook();
 }
 function bookField(k,v){ const b=bookById(currentBookId); if(!b) return; b[k]=v; b.updatedAt=Date.now(); saveBooks(); }
@@ -455,6 +472,16 @@ function renderBook(){
       h+='<div class="sub" style="margin-top:6px">第'+(c.no||'?')+'章 · '+esc(c.title||'')+'（'+String(c.content||'').length+' 字）</div>';
     });
     h+='</div>';
+  } else if(bookTab==='read'){
+    const offs=(b.chapters||[]).filter(function(c){ return c.status==='official'; }).sort(function(a,b){ return (a.no||0)-(b.no||0); });
+    h+='<div class="list-card"><div class="row-actions"><button class="btn" onclick="openReader(currentBookId)">📖 开始阅读</button></div></div>';
+    if(!offs.length){ h+='<div class="empty">还没有正式章节<span class="sub">先到「作者」写一章，再到「主编」收录</span></div>'; }
+    h+=offs.map(function(c,i){
+      const cur=(b.readProgress&&b.readProgress.chapterId===c.id);
+      return '<div class="list-card"><div class="row"><div><div class="title">第'+(c.no||i+1)+'章 '+esc(c.title||'')+(cur?' <span class="tag">上次读到</span>':'')+'</div>'
+        +'<div class="sub">'+String(c.content||'').length+' 字</div></div>'
+        +'<button class="btn ghost sm" onclick="openReader(currentBookId,\''+c.id+'\')">阅读</button></div></div>';
+    }).join('');
   }
   box.innerHTML=h;
   if(bookTab==='advisor') scrollBook();
@@ -638,6 +665,43 @@ async function acceptChapter(id){
     c.status='official'; c.no=offs.length+1; c.updatedAt=Date.now();
     saveBooks(); renderBook(); toast('已收录，但记忆池更新失败：'+(e&&e.message?e.message:e), 5000);
   }
+}
+
+/* ---------- 阅读端 ---------- */
+function readerChapters(){
+  const b=bookById(readerBookId); if(!b) return [];
+  return (b.chapters||[]).filter(function(c){ return c.status==='official'; }).sort(function(a,b){ return (a.no||0)-(b.no||0); });
+}
+function openReader(bookId, chapterId){
+  readerBookId=bookId||currentBookId; readerChapterId=chapterId||null;
+  const b=bookById(readerBookId);
+  if(b && b.readProgress && !readerChapterId) readerChapterId=b.readProgress.chapterId;
+  go('pageRead'); renderReader();
+}
+function renderReader(){
+  const box=document.getElementById('readBox'); if(!box) return;
+  const b=bookById(readerBookId); if(!b){ box.textContent='作品不存在'; return; }
+  const chs=readerChapters();
+  if(!chs.length){ box.textContent='还没有正式章节'; document.getElementById('readTitle').textContent='阅读'; return; }
+  if(!readerChapterId || !chs.some(function(c){ return c.id===readerChapterId; })) readerChapterId=chs[0].id;
+  const idx=chs.findIndex(function(c){ return c.id===readerChapterId; });
+  const c=chs[idx];
+  document.getElementById('readTitle').textContent=(c.title||('第'+(c.no||idx+1)+'章'));
+  box.style.fontSize=READ_FONT+'px';
+  box.innerHTML='<div class="sub" style="margin-bottom:10px">第'+(c.no||idx+1)+'章</div>'+esc(c.content||'（本章暂无正文）').split('\n').map(function(p){ return '<p>'+(p||'&nbsp;')+'</p>'; }).join('');
+  b.readProgress={ chapterId:c.id, updatedAt:Date.now() }; saveBooks();
+  const rc=document.getElementById('readContent'); if(rc) rc.scrollTop=0;
+}
+function readerNav(d){
+  const chs=readerChapters(); if(!chs.length) return;
+  const idx=chs.findIndex(function(c){ return c.id===readerChapterId; });
+  const ni=idx+d;
+  if(ni<0||ni>=chs.length){ toast(d<0?'已经是第一章':'已经是最后一章'); return; }
+  readerChapterId=chs[ni].id; renderReader();
+}
+function readerFont(d){
+  READ_FONT=Math.min(22, Math.max(12, (parseFloat(READ_FONT)||16)+d));
+  LS.set('readFont', READ_FONT); renderReader();
 }
 
 /* ---------- 记忆池 ---------- */
