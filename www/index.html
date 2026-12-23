@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="0.23.1">
+<meta name="app-version" content="0.23.5">
 <title>智灵阁</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c6cf0'/%3E%3Cpath d='M18 22h28a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H30l-7 6v-6h-5a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4z' fill='white'/%3E%3Ccircle cx='26' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='34' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='42' cy='32' r='3' fill='%237c6cf0'/%3E%3C/svg%3E">
 <style>
@@ -73,7 +73,15 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .msg.ai{background:var(--bubble-ai);border:1px solid var(--border);border-bottom-left-radius:4px}
 .msg.me{background:var(--bubble-me);color:#fff;border-bottom-right-radius:4px}
 .msg .imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
-.msg .imgs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+.msg .imgs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:zoom-in}
+.msg .imgs.single{grid-template-columns:1fr}
+.msg .imgs.single img{aspect-ratio:auto;max-height:60vh;object-fit:contain;background:#000}
+#imgViewer{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:500;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:16px}
+#imgViewer.open{display:flex}
+#imgViewer img{max-width:96vw;max-height:88vh;border-radius:8px;object-fit:contain;touch-action:none;cursor:grab;transition:transform .05s linear;will-change:transform}
+#imgViewer img.dragging{cursor:grabbing;transition:none}
+#imgViewer .iv-close{position:absolute;top:14px;right:18px;color:#fff;font-size:22px;cursor:pointer;background:rgba(0,0,0,.4);border:none;border-radius:50%;width:40px;height:40px}
+#imgViewer .iv-tip{color:#bbb;font-size:12px}
 .msg-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;align-items:center}
 .msg-actions button{background:var(--card);border:1px solid var(--border);color:var(--text2);border-radius:14px;font-size:11px;padding:4px 10px;cursor:pointer;display:flex;align-items:center;gap:4px}
 .msg-actions button:active{color:var(--accent)}
@@ -238,7 +246,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
       <h2 class="sub-title">关于</h2>
       <div class="list-card">
-        <div class="row" style="cursor:pointer" onclick="openSettingsSub('changelog')"><span>版本 <span class="sub">（点击看更新日志）</span></span><span class="tag" id="appVersionTag">v0.23.1</span></div>
+        <div class="row" style="cursor:pointer" onclick="openSettingsSub('changelog')"><span>版本 <span class="sub">（点击看更新日志）</span></span><span class="tag" id="appVersionTag">v0.23.5</span></div>
         <div class="row" style="margin-top:8px"><span>数据版本</span><span class="sub" id="schemaTag">v1</span></div>
         <div class="row" style="margin-top:8px"><span>云同步</span><span class="sub" id="syncStatusTag">未登录</span></div>
         <div class="sub" style="margin-top:8px">智灵阁 · 私人 AI 对话工具</div>
@@ -576,6 +584,12 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
   </div>
 </div>
 
+<div id="imgViewer" onclick="closeImgViewer()">
+  <button class="iv-close" onclick="closeImgViewer()">✕</button>
+  <img id="imgViewerImg" src="" alt="" onclick="event.stopPropagation()" onwheel="ivWheel(event)" ondblclick="ivDbl()" onpointerdown="ivDown(event)" onpointermove="ivMove(event)" onpointerup="ivUp(event)" onpointercancel="ivUp(event)" ontouchstart="ivTouchStart(event)" ontouchmove="ivTouchMove(event)">
+  <div class="iv-tip" onclick="event.stopPropagation()">滚轮 / 双指缩放 · 拖动平移 · 双击复位</div>
+</div>
+
 <!-- 更新提示 -->
 <div class="modal" id="updateModal" onclick="if(event.target===this)closeModal('updateModal')">
   <div class="sheet">
@@ -622,7 +636,7 @@ let editingApiId = null;
 let pendingImages = [];   // 待发送图片（最多 9 张）
 
 // ================= v0.8 数据版本 / 迁移 / 同步预留 =================
-const APP_VERSION='0.23.1';
+const APP_VERSION='0.23.5';
 const SCHEMA_VERSION=1;
 let schemaVersion=LS.get('schemaVersion',0);
 function normalizeConversation(c){
@@ -1217,6 +1231,22 @@ function stripLive(text){
 
 // ================= 更新日志 =================
 const CHANGELOG=[
+  {v:'0.23.5', date:'2026-12-24', items:[
+    '修复「保存图片」：优先存到 应用目录\\images\\（本机 Pictures 无写权限），失败再退到 图片/桌面 文件夹'
+  ]},
+  {v:'0.23.4', date:'2026-12-24', items:[
+    '修复「保存图片」失败：下载时带上 API 鉴权（图片 URL 可能需要 Key）',
+    '图片查看器支持缩放：鼠标滚轮 / 双指捏合缩放，拖动平移，双击复位',
+    '保存失败时自动在浏览器打开图片兜底'
+  ]},
+  {v:'0.23.3', date:'2026-12-24', items:[
+    '生成的图片可点击放大（全屏查看，点空白关闭）',
+    '单张图片在对话里显示得更大',
+    '保存位置改为「图片\\智灵阁」；对话菜单新增「🖼 生成的图片」可直接打开该文件夹'
+  ]},
+  {v:'0.23.2', date:'2026-12-24', items:[
+    '生成的图片新增「💾 保存图片」按钮：电脑端存到 应用目录\\images\\；手机端在浏览器打开后长按保存'
+  ]},
   {v:'0.23.1', date:'2026-12-23', items:[
     '修复：生图改用「当前对话的 API」（与顶部模型一致），不再硬用默认 API',
     '生图失败时提示里带上接口地址，方便排查'
@@ -1743,6 +1773,7 @@ function openChatMenu(){
   document.getElementById('chatMenuItems').innerHTML=`
     <button onclick="closeChatMenu();openPromptModal()">⚙️ 系统设定</button>
     ${isPhone()?'':'<button onclick="closeChatMenu();openWorkspaceModal()">📁 工作目录</button>'}
+    ${isPhone()?'':'<button onclick="closeChatMenu();openImageDir()">🖼 生成的图片</button>'}
     <button onclick="closeChatMenu();extractMemory()">🧠 提炼记忆</button>
     <button onclick="closeChatMenu();exportConversation()">💬 导出对话文本</button>
     <button onclick="closeChatMenu();clearCurrentChat()">🧹 清空对话</button>
@@ -1818,7 +1849,7 @@ function msgNode(m, idx){
   const msg=document.createElement('div');
   msg.className='msg '+(m.role==='user'?'me':'ai');
   if(m.images && m.images.length){
-    msg.innerHTML='<div>'+(m.content?esc(m.content):'')+'</div><div class="imgs">'+m.images.map(img=>`<img src="${img}" alt="">`).join('')+'</div>';
+    msg.innerHTML='<div>'+(m.content?esc(m.content):'')+'</div><div class="imgs'+(m.images.length===1?' single':'')+'">'+m.images.map(img=>`<img src="${img}" alt="" onclick="viewImage(this.src)">`).join('')+'</div>';
   }else{
     msg.textContent=m.content||'';
   }
@@ -1867,6 +1898,7 @@ function msgNode(m, idx){
     primary.push(`<button onclick="copyMsg(this)">📋 复制</button>`);
     primary.push(`<button class="speak-btn" onclick="toggleSpeak(this)" data-idx="${idx}">🔊 播放</button>`);
     more.push(`<button onclick="regenerateMsg(this)">🔄 重新回复</button>`,`<button onclick="quoteMsg(this)">↩️ 引用</button>`,`<button onclick="deleteMsg(this)">🗑 删除</button>`);
+    if(m.images && m.images.length) primary.push(`<button onclick="saveMsgImages(this)">💾 保存图片</button>`);
   }
   if(primary.length || more.length){
     const act=document.createElement('div'); act.className='msg-actions';
@@ -1924,6 +1956,31 @@ async function regenerateMsg(btn){
 function copyMsg(btn){
   const text=btn.closest('.msg-group').querySelector('.msg').textContent;
   navigator.clipboard?.writeText(text).then(()=>toast('已复制')).catch(()=>toast('复制失败'));
+}
+async function saveMsgImages(btn){
+  const conv=getCurrentConv(); if(!conv) return;
+  const idx=msgIndex(btn.closest('.msg-group'), conv.messages);
+  if(idx<0) return;
+  const imgs=(conv.messages[idx]&&conv.messages[idx].images)||[];
+  if(!imgs.length){ toast('没有图片'); return; }
+  if(getHost()){
+    let saved=0, lastPath='', err='';
+    const cApi=getConvApi(conv);
+    const auth=(cApi&&cApi.key)?('Bearer '+cApi.key):'';
+    for(let i=0;i<imgs.length;i++){
+      const p=await hostCall('SaveImage', imgs[i], 'zl-'+Date.now()+'-'+i+'.png', auth);
+      if(p && typeof p==='string' && p.indexOf('ERR:')!==0){ saved++; lastPath=p; }
+      else { err=(p&&typeof p==='string')?p.replace(/^ERR:\s*/,''):'本地桥不可用'; }
+    }
+    if(saved) toast('已保存 '+saved+' 张到：'+lastPath, 4000);
+    else {
+      toast('保存失败：'+(err||'本地桥不可用')+'（已打开图片，可右键保存）', 6000);
+      try{ window.open(imgs[0], '_blank'); }catch(e){}
+    }
+  } else {
+    try{ window.open(imgs[0], '_blank'); }catch(e){}
+    toast('已在浏览器打开，长按图片保存', 3500);
+  }
 }
 
 // ================= 发送 / 输入 =================
@@ -2020,6 +2077,43 @@ async function sendMsg(){
   await replyAssistant(conv, searchResults, kbResults);
   persist();
 }
+
+let ivScale=1, ivX=0, ivY=0, ivDrag=false, ivLast=null, ivPinch=null;
+function ivApply(){ const im=document.getElementById('imgViewerImg'); if(im) im.style.transform='translate('+ivX+'px,'+ivY+'px) scale('+ivScale+')'; }
+function ivReset(){ ivScale=1; ivX=0; ivY=0; ivApply(); }
+function closeImgViewer(){ const v=document.getElementById('imgViewer'); if(v) v.classList.remove('open'); const im=document.getElementById('imgViewerImg'); if(im) im.classList.remove('dragging'); ivDrag=false; ivLast=null; ivPinch=null; }
+function viewImage(url){ if(!url) return; const v=document.getElementById('imgViewer'); const im=document.getElementById('imgViewerImg'); if(!v||!im) return; im.src=url; ivReset(); v.classList.add('open'); }
+function ivWheel(e){
+  e.preventDefault();
+  const f=e.deltaY<0?1.15:0.87;
+  ivScale=Math.min(6, Math.max(1, ivScale*f));
+  if(ivScale<=1.01){ ivScale=1; ivX=0; ivY=0; }
+  ivApply();
+}
+function ivDbl(){ if(ivScale>1.01) ivReset(); else { ivScale=2.5; ivX=0; ivY=0; ivApply(); } }
+function ivDown(e){
+  if(ivScale<=1) return;
+  ivDrag=true; ivLast={x:e.clientX,y:e.clientY};
+  try{ e.target.classList.add('dragging'); e.target.setPointerCapture(e.pointerId); }catch(_){}
+}
+function ivMove(e){
+  if(!ivDrag||!ivLast) return;
+  ivX+=e.clientX-ivLast.x; ivY+=e.clientY-ivLast.y;
+  ivLast={x:e.clientX,y:e.clientY};
+  ivApply();
+}
+function ivUp(e){ ivDrag=false; ivLast=null; try{ if(e&&e.target) e.target.classList.remove('dragging'); }catch(_){} }
+function ivDist(t){ const dx=t[0].clientX-t[1].clientX, dy=t[0].clientY-t[1].clientY; return Math.sqrt(dx*dx+dy*dy)||1; }
+function ivTouchStart(e){ if(e.touches.length===2){ ivPinch={d:ivDist(e.touches), s:ivScale}; e.preventDefault(); } }
+function ivTouchMove(e){
+  if(e.touches.length===2 && ivPinch){
+    const d=ivDist(e.touches);
+    ivScale=Math.min(6, Math.max(1, ivPinch.s*(d/ivPinch.d)));
+    if(ivScale<=1.01){ ivScale=1; ivX=0; ivY=0; }
+    ivApply(); e.preventDefault();
+  }
+}
+function openImageDir(){ if(getHost()) hostCall('OpenImageDir'); else toast('请到相册里查看', 3000); }
 
 // ================= v0.23 图像生成 =================
 async function generateImage(prompt, apiArg){
