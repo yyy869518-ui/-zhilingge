@@ -1,6 +1,6 @@
 {
-  "appId": "com.self.agentchat",
-  "appName": "智灵阁",
+  "appId": "com.self.biling",
+  "appName": "笔灵",
   "webDir": "www",
   "android": {
     "allowMixedContent": true
