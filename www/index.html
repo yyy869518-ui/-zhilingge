@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="0.5.0">
+<meta name="app-version" content="0.6.0">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -66,6 +66,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
       <button class="btn sm ghost" id="btabAdvisor" onclick="bookTabSet('advisor')">责编</button>
       <button class="btn sm ghost" id="btabMem" onclick="bookTabSet('mem')">记忆</button>
       <button class="btn sm ghost" id="btabAuthor" onclick="bookTabSet('author')">作者</button>
+      <button class="btn sm ghost" id="btabReview" onclick="bookTabSet('review')">主编</button>
     </div>
     <div id="bookBox"></div>
   </div>
@@ -169,7 +170,7 @@ let apisSyncTs=LS.get('apisSyncTs',0);
 let editingApiId=null;
 let books=LS.get('books',[]);
 let currentBookId=null, bookTab='setting';
-const APP_VERSION='0.5.0';
+const APP_VERSION='0.6.0';
 let currentDraftId=null;
 let editingMemId=null, memFilterType='', memQuery='';
 const MEM_TYPES=['人物','地点','物品','势力','事件','规则','其他'];
@@ -356,6 +357,7 @@ function openBook(id){
   document.getElementById('btabAdvisor').classList.add('ghost');
   document.getElementById('btabMem').classList.add('ghost');
   document.getElementById('btabAuthor').classList.add('ghost');
+  document.getElementById('btabReview').classList.add('ghost');
   go('pageBook'); renderBook();
 }
 function bookTabSet(t){
@@ -365,6 +367,7 @@ function bookTabSet(t){
   document.getElementById('btabAdvisor').classList.toggle('ghost', t!=='advisor');
   document.getElementById('btabMem').classList.toggle('ghost', t!=='mem');
   document.getElementById('btabAuthor').classList.toggle('ghost', t!=='author');
+  document.getElementById('btabReview').classList.toggle('ghost', t!=='review');
   renderBook();
 }
 function bookField(k,v){ const b=bookById(currentBookId); if(!b) return; b[k]=v; b.updatedAt=Date.now(); saveBooks(); }
@@ -434,6 +437,24 @@ function renderBook(){
         +'<div class="row-actions"><button class="btn" onclick="authorAI(\'write\')">✨ AI 写本章</button><button class="btn ghost" onclick="authorAI(\'continue\')">✨ AI 续写</button></div>'
         +'<div class="sub" id="authorOut" style="margin-top:8px;white-space:pre-wrap"></div></div>';
     }
+  } else if(bookTab==='review'){
+    b.chapters=b.chapters||[];
+    const drafts=b.chapters.filter(function(c){ return c.status!=='official'; });
+    const offs=b.chapters.filter(function(c){ return c.status==='official'; }).sort(function(a,b){ return (a.no||0)-(b.no||0); });
+    h+='<div class="list-card"><div class="title">待审草稿（'+drafts.length+'）</div>';
+    if(!drafts.length) h+='<div class="sub">没有待审草稿（先到「作者」写一章）</div>';
+    drafts.forEach(function(c){
+      h+='<div class="sub" style="margin-top:8px"><b>'+esc(c.title||'未命名')+'</b> · '+String(c.content||'').length+' 字</div>'
+        +'<div class="row-actions" style="margin-top:6px"><button class="btn sm" onclick="reviewChapter(\''+c.id+'\')">🔍 审核</button><button class="btn ghost sm" onclick="acceptChapter(\''+c.id+'\')">✅ 收录</button></div>';
+      if(c.review){ h+='<div class="sub" id="reviewBox-'+c.id+'" style="margin-top:8px;white-space:pre-wrap;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px">'+esc(c.review)+'</div>'; }
+    });
+    h+='</div>';
+    h+='<div class="list-card"><div class="title">已收录（'+offs.length+'）</div>';
+    if(!offs.length) h+='<div class="sub">还没有正式章节</div>';
+    offs.forEach(function(c){
+      h+='<div class="sub" style="margin-top:6px">第'+(c.no||'?')+'章 · '+esc(c.title||'')+'（'+String(c.content||'').length+' 字）</div>';
+    });
+    h+='</div>';
   }
   box.innerHTML=h;
   if(bookTab==='advisor') scrollBook();
@@ -565,6 +586,58 @@ async function authorAI(mode){
     if(out) out.textContent='✅ 已写入正文';
     toast('已写入正文');
   }catch(e){ if(out) out.textContent='失败：'+(e&&e.message?e.message:e); toast('生成失败：'+(e&&e.message?e.message:e), 5000); }
+}
+
+/* ---------- 主编（审核 + 收录 + 更新记忆池） ---------- */
+async function reviewChapter(id){
+  const b=bookById(currentBookId); if(!b) return;
+  const c=(b.chapters||[]).find(function(x){ return x.id===id; }); if(!c) return;
+  const api=getDefaultApi(); if(!api){ toast('请先配置 API'); return; }
+  c.review='审核中…'; renderBook();
+  const mem=(b.memory||[]).slice(0,60);
+  let user='【设定】书名：'+(b.title||'')+'\n题材：'+(b.genre||'')+'\n文风：'+(b.style||'')+'\n简介：'+(b.synopsis||'')+'\n世界观：'+(b.world||'')+'\n'
+    +'【角色】\n'+((b.chars||[]).map(function(x){ return '· '+(x.name||'')+'：'+(x.desc||''); }).join('\n')||'（无）')+'\n'
+    +'【记忆池】\n'+(mem.map(function(m){ return '· ['+m.type+'] '+(m.name||'')+'：'+(m.desc||''); }).join('\n')||'（无）')+'\n'
+    +'【待审章节】标题：'+(c.title||'')+'\n'+String(c.content||'').slice(0,6000)+'\n'
+    +'请按系统要求审核这一章。';
+  const sys='你是这部小说的「主编」。对照设定、角色和记忆池检查这一章：与设定/记忆池是否矛盾（人物性格、能力、地点、时间线、已发生事件）、逻辑漏洞、前后不一致；如果有问题给出具体修改建议；没问题就说“可以收录”。用简洁中文分「问题」「建议」输出。';
+  let text='';
+  try{
+    await streamChat(api, [{role:'system',content:sys},{role:'user',content:user}], function(d){
+      text+=d; const el=document.getElementById('reviewBox-'+id); if(el) el.textContent=text;
+    });
+    c.review=text||'（无内容）'; saveBooks(); renderBook();
+  }catch(e){ c.review='审核失败：'+(e&&e.message?e.message:e); saveBooks(); renderBook(); }
+}
+async function acceptChapter(id){
+  const b=bookById(currentBookId); if(!b) return;
+  const c=(b.chapters||[]).find(function(x){ return x.id===id; }); if(!c) return;
+  if(!confirm('收录这一章为正式章节，并更新记忆池？')) return;
+  const api=getDefaultApi(); if(!api){ toast('请先配置 API'); return; }
+  toast('主编正在更新记忆池…');
+  const existing=(b.memory||[]).map(function(m){ return '· ['+m.type+'] '+(m.name||'')+'：'+(m.desc||''); }).join('\n');
+  const prompt='从下面这章正式收录的小说内容里提取需要更新的记忆池条目（新出现的人物/地点/物品/势力/事件/规则，以及已有条目的状态变化）。只输出 JSON（不要解释、不要代码块）：\n{"memories":[{"type":"人物|地点|物品|势力|事件|规则|其他","name":"","desc":""}]}\n已有记忆池：\n'+(existing||'（无）')+'\n\n章节内容：\n'+String(c.content||'').slice(0,8000);
+  try{
+    const res=await fetch(api.url+'/chat/completions',{method:'POST',headers:hdr(api),body:JSON.stringify({model:api.model,stream:false,messages:[{role:'user',content:prompt}]})});
+    const j=await res.json();
+    let t=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'';
+    t=String(t).replace(/```json|```/g,'').trim();
+    const s=t.indexOf('{'), e2=t.lastIndexOf('}'); if(s>=0&&e2>s) t=t.slice(s,e2+1);
+    let d={}; try{ d=JSON.parse(t); }catch(e){ d={}; }
+    b.memory=b.memory||[];
+    (d.memories||d.memory||[]).forEach(function(nm){
+      if(!nm||!nm.name) return;
+      const ex=b.memory.find(function(m){ return m.type===(nm.type||'其他') && m.name===nm.name; });
+      if(ex) ex.desc=nm.desc||ex.desc; else b.memory.push({ id:uid(), type:nm.type||'其他', name:nm.name, desc:nm.desc||'', updatedAt:Date.now() });
+    });
+    const offs=(b.chapters||[]).filter(function(x){ return x.status==='official'; });
+    c.status='official'; c.no=offs.length+1; c.updatedAt=Date.now();
+    b.updatedAt=Date.now(); saveBooks(); renderBook(); toast('已收录为第'+c.no+'章，记忆池已更新');
+  }catch(e){
+    const offs=(b.chapters||[]).filter(function(x){ return x.status==='official'; });
+    c.status='official'; c.no=offs.length+1; c.updatedAt=Date.now();
+    saveBooks(); renderBook(); toast('已收录，但记忆池更新失败：'+(e&&e.message?e.message:e), 5000);
+  }
 }
 
 /* ---------- 记忆池 ---------- */
