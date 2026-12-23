@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="0.1.0">
+<meta name="app-version" content="0.2.0">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -48,10 +48,20 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 <body>
 
 <div class="page active" id="pageShelf">
-  <div class="topbar"><h1>书架</h1><button class="btn ghost sm" onclick="go('pageSettings')">⚙ 设置</button></div>
+  <div class="topbar"><h1>书架</h1><div style="display:flex;gap:6px"><button class="btn sm" onclick="openBookModal()">＋新建</button><button class="btn ghost sm" onclick="go('pageSettings')">⚙</button></div></div>
   <div class="content">
-    <div class="list-card"><div class="title">笔灵</div><div class="sub">小说写作 · 手机版</div></div>
-    <div id="shelfList"><div class="empty">书架还是空的<span class="sub">0.1 先搭底座：登录账号 + API 同步；下个版本开始建作品</span></div></div>
+    <div id="shelfList"></div>
+  </div>
+</div>
+
+<div class="page" id="pageBook">
+  <div class="topbar"><button class="btn ghost sm" onclick="go('pageShelf')">‹ 书架</button><h1 id="bookTitle">作品</h1><div></div></div>
+  <div class="content">
+    <div class="row-actions" style="margin-bottom:12px">
+      <button class="btn sm" id="btabSetting" onclick="bookTabSet('setting')">设定</button>
+      <button class="btn sm ghost" id="btabChars" onclick="bookTabSet('chars')">角色</button>
+    </div>
+    <div id="bookBox"></div>
   </div>
 </div>
 
@@ -113,6 +123,17 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
   </div>
 </div>
 
+<div class="modal" id="bookModal" onclick="if(event.target===this)closeBookModal()">
+  <div class="sheet">
+    <h2>新建作品</h2>
+    <div class="field"><label>书名</label><input id="bookName" placeholder="书名"></div>
+    <div class="row-actions" style="justify-content:flex-end">
+      <button class="btn ghost" onclick="closeBookModal()">取消</button>
+      <button class="btn" onclick="createBook()">创建</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -123,6 +144,9 @@ let apis=LS.get('apis',[]);
 let account=LS.get('account',null);
 let apisSyncTs=LS.get('apisSyncTs',0);
 let editingApiId=null;
+let books=LS.get('books',[]);
+let currentBookId=null, bookTab='setting';
+const APP_VERSION='0.2.0';
 
 function toast(t,ms){ const el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>el.style.display='none', ms||1800); }
 function esc(t){ const d=document.createElement('div'); d.textContent=t==null?'':String(t); return d.innerHTML; }
@@ -131,6 +155,7 @@ function go(page){
   document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
   document.getElementById(page).classList.add('active');
   document.querySelectorAll('.tabbar button').forEach(function(b){ b.classList.toggle('active', b.dataset.tab===page); });
+  const tb=document.querySelector('.tabbar'); if(tb) tb.style.display=(page==='pageBook')?'none':'';
   closeSub();
 }
 function openSub(name){
@@ -274,9 +299,74 @@ function renderAbout(){
   const el=document.getElementById('syncTag'); if(el) el.textContent=(account&&account.token)?('已登录：'+(account.email||'')):'未登录';
 }
 
+/* ---------- 作品 & 设定 ---------- */
+function bookById(id){ return books.find(function(b){ return b.id===id; }); }
+function saveBooks(){ LS.set('books',books); }
+function renderShelf(){
+  const el=document.getElementById('shelfList'); if(!el) return;
+  if(!books.length){ el.innerHTML='<div class="empty">书架还是空的<span class="sub">点右上角「＋新建」建第一部作品</span></div>'; return; }
+  el.innerHTML=books.map(function(b){
+    const chars=(b.chars||[]).length;
+    return '<div class="list-card" onclick="openBook(\''+b.id+'\')"><div class="row"><div><div class="title">'+esc(b.title||'未命名')+'</div>'
+      +'<div class="sub">'+esc(b.genre||'')+(b.genre?' · ':'')+chars+' 个角色</div>'
+      +'<div class="sub">'+esc(String(b.synopsis||'').slice(0,60))+'</div></div>'
+      +'<button class="btn ghost sm" onclick="event.stopPropagation();delBook(\''+b.id+'\')">删除</button></div></div>';
+  }).join('');
+}
+function openBookModal(){ document.getElementById('bookName').value=''; document.getElementById('bookModal').classList.add('open'); }
+function closeBookModal(){ document.getElementById('bookModal').classList.remove('open'); }
+function createBook(){
+  const t=document.getElementById('bookName').value.trim(); if(!t){ toast('书名要填'); return; }
+  const b={ id:uid(), title:t, genre:'', style:'', synopsis:'', world:'', chars:[], chapters:[], createdAt:Date.now(), updatedAt:Date.now() };
+  books.unshift(b); saveBooks(); closeBookModal(); renderShelf(); openBook(b.id);
+}
+function delBook(id){ if(!confirm('删除这部作品？')) return; books=books.filter(function(b){ return b.id!==id; }); saveBooks(); renderShelf(); }
+function openBook(id){
+  currentBookId=id; bookTab='setting';
+  const b=bookById(id);
+  document.getElementById('bookTitle').textContent=(b&&b.title)||'作品';
+  document.getElementById('btabSetting').classList.remove('ghost');
+  document.getElementById('btabChars').classList.add('ghost');
+  go('pageBook'); renderBook();
+}
+function bookTabSet(t){
+  bookTab=t;
+  document.getElementById('btabSetting').classList.toggle('ghost', t!=='setting');
+  document.getElementById('btabChars').classList.toggle('ghost', t!=='chars');
+  renderBook();
+}
+function bookField(k,v){ const b=bookById(currentBookId); if(!b) return; b[k]=v; b.updatedAt=Date.now(); saveBooks(); }
+function bookChar(i,k,v){ const b=bookById(currentBookId); if(!b) return; if(!b.chars[i]) return; b.chars[i][k]=v; b.updatedAt=Date.now(); saveBooks(); }
+function addBookChar(){ const b=bookById(currentBookId); if(!b) return; b.chars=b.chars||[]; b.chars.push({name:'',desc:''}); saveBooks(); renderBook(); }
+function delBookChar(i){ const b=bookById(currentBookId); if(!b) return; b.chars.splice(i,1); saveBooks(); renderBook(); }
+function renderBook(){
+  const box=document.getElementById('bookBox'); if(!box) return;
+  const b=bookById(currentBookId); if(!b){ box.innerHTML='<div class="empty">作品不存在</div>'; return; }
+  let h='';
+  if(bookTab==='setting'){
+    h+='<div class="list-card">'
+      +'<div class="field"><label>类型/题材</label><input value="'+esc(b.genre||'')+'" oninput="bookField(\'genre\',this.value)" placeholder="如：玄幻 / 都市 / 科幻 / 悬疑"></div>'
+      +'<div class="field"><label>文风</label><input value="'+esc(b.style||'')+'" oninput="bookField(\'style\',this.value)" placeholder="如：轻松幽默 / 冷峻写实 / 古风"></div>'
+      +'<div class="field"><label>简介</label><textarea style="min-height:80px" oninput="bookField(\'synopsis\',this.value)" placeholder="一句话或一段话">'+esc(b.synopsis||'')+'</textarea></div>'
+      +'<div class="field"><label>世界观/设定</label><textarea style="min-height:160px" oninput="bookField(\'world\',this.value)" placeholder="世界观、力量体系、势力、地理等">'+esc(b.world||'')+'</textarea></div>'
+      +'</div>';
+  } else {
+    b.chars=b.chars||[];
+    h+='<div class="list-card">';
+    b.chars.forEach(function(c,i){
+      h+='<div class="field"><label>角色 '+(i+1)+'</label><input value="'+esc(c.name||'')+'" oninput="bookChar('+i+',\'name\',this.value)" placeholder="名字">'
+        +'<textarea style="min-height:70px;margin-top:6px" oninput="bookChar('+i+',\'desc\',this.value)" placeholder="性格、背景、外貌、关系…">'+esc(c.desc||'')+'</textarea>'
+        +'<div class="row-actions" style="margin-top:6px"><button class="btn ghost sm" onclick="delBookChar('+i+')">删除</button></div></div>';
+    });
+    h+='<div class="row-actions"><button class="btn" onclick="addBookChar()">＋添加角色</button></div></div>';
+  }
+  box.innerHTML=h;
+}
+
 /* ---------- 初始化 ---------- */
 document.addEventListener('DOMContentLoaded', function(){
-  renderAccount(); renderApis(); renderAbout();
+  renderAccount(); renderApis(); renderAbout(); renderShelf();
+  const vt=document.getElementById('verTag'); if(vt) vt.textContent='v'+APP_VERSION;
   if(account && account.token) syncApis(true);
 });
 </script>
