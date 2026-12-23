@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="0.23.0">
+<meta name="app-version" content="0.23.1">
 <title>智灵阁</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c6cf0'/%3E%3Cpath d='M18 22h28a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H30l-7 6v-6h-5a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4z' fill='white'/%3E%3Ccircle cx='26' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='34' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='42' cy='32' r='3' fill='%237c6cf0'/%3E%3C/svg%3E">
 <style>
@@ -238,7 +238,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
       <h2 class="sub-title">关于</h2>
       <div class="list-card">
-        <div class="row" style="cursor:pointer" onclick="openSettingsSub('changelog')"><span>版本 <span class="sub">（点击看更新日志）</span></span><span class="tag" id="appVersionTag">v0.23.0</span></div>
+        <div class="row" style="cursor:pointer" onclick="openSettingsSub('changelog')"><span>版本 <span class="sub">（点击看更新日志）</span></span><span class="tag" id="appVersionTag">v0.23.1</span></div>
         <div class="row" style="margin-top:8px"><span>数据版本</span><span class="sub" id="schemaTag">v1</span></div>
         <div class="row" style="margin-top:8px"><span>云同步</span><span class="sub" id="syncStatusTag">未登录</span></div>
         <div class="sub" style="margin-top:8px">智灵阁 · 私人 AI 对话工具</div>
@@ -622,7 +622,7 @@ let editingApiId = null;
 let pendingImages = [];   // 待发送图片（最多 9 张）
 
 // ================= v0.8 数据版本 / 迁移 / 同步预留 =================
-const APP_VERSION='0.23.0';
+const APP_VERSION='0.23.1';
 const SCHEMA_VERSION=1;
 let schemaVersion=LS.get('schemaVersion',0);
 function normalizeConversation(c){
@@ -1217,6 +1217,10 @@ function stripLive(text){
 
 // ================= 更新日志 =================
 const CHANGELOG=[
+  {v:'0.23.1', date:'2026-12-23', items:[
+    '修复：生图改用「当前对话的 API」（与顶部模型一致），不再硬用默认 API',
+    '生图失败时提示里带上接口地址，方便排查'
+  ]},
   {v:'0.23.0', date:'2026-12-23', items:[
     '新增「🎨 生图」模式：聊天页点亮后输入描述即可生成图片',
     '设置 → 图像生成：模型（nano-banana-2 等）、尺寸、测试生成',
@@ -2018,8 +2022,8 @@ async function sendMsg(){
 }
 
 // ================= v0.23 图像生成 =================
-async function generateImage(prompt){
-  const api=getDefaultApi();
+async function generateImage(prompt, apiArg){
+  const api=apiArg || getDefaultApi();
   if(!api) throw new Error('请先配置默认 API');
   const model=(settings.imgModel||'nano-banana-2').trim();
   const size=(settings.imgSize||'1024x1024');
@@ -2027,7 +2031,7 @@ async function generateImage(prompt){
   if(api.key) headers['Authorization']='Bearer '+api.key;
   const res=await fetch(api.url+'/images/generations',{method:'POST',headers:headers,body:JSON.stringify({model:model,prompt:prompt,size:size,n:1})});
   let j={}; try{ j=await res.json(); }catch(e){}
-  if(!res.ok) throw new Error((j.error&&j.error.message)||j.message||('HTTP '+res.status));
+  if(!res.ok) throw new Error(((j.error&&j.error.message)||j.message||('HTTP '+res.status))+'（'+api.url+'）');
   const d=(j.data&&j.data[0])||{};
   const url=d.url || (d.b64_json?('data:image/png;base64,'+d.b64_json):'');
   if(!url) throw new Error('没有返回图片');
@@ -2038,7 +2042,7 @@ async function replyImage(conv, prompt){
   const msg=document.createElement('div'); msg.className='msg ai'; msg.innerHTML='<span class="loading"></span> 🎨 正在生成图片…';
   group.appendChild(msg); document.getElementById('chatBody').appendChild(group); scrollToBottom();
   try{
-    const url=await generateImage(prompt);
+    const url=await generateImage(prompt, getConvApi(conv));
     group.remove();
     conv.messages.push({role:'assistant', content:'🎨 '+prompt, images:[url]});
     renderChat(); persist();
