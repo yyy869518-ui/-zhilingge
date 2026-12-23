@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="0.8.0">
+<meta name="app-version" content="0.9.0">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -195,7 +195,7 @@ let apisSyncTs=LS.get('apisSyncTs',0);
 let editingApiId=null;
 let books=LS.get('books',[]);
 let currentBookId=null, bookTab='setting';
-const APP_VERSION='0.8.0';
+const APP_VERSION='0.9.0';
 let booksSyncTs=LS.get('booksSyncTs', 0), booksSyncTimer=null;
 let readerBookId=null, readerChapterId=null, READ_FONT=LS.get('readFont', 16);
 let currentDraftId=null;
@@ -411,8 +411,10 @@ function renderShelf(){
   if(!books.length){ el.innerHTML='<div class="empty">书架还是空的<span class="sub">点右上角「＋新建」建第一部作品</span></div>'; return; }
   el.innerHTML=books.map(function(b){
     const chars=(b.chars||[]).length;
+    const offs=(b.chapters||[]).filter(function(c){ return c.status==='official'; });
+    let words=0; offs.forEach(function(c){ words+=String(c.content||'').length; });
     return '<div class="list-card" onclick="openBook(\''+b.id+'\')"><div class="row"><div><div class="title">'+esc(b.title||'未命名')+'</div>'
-      +'<div class="sub">'+esc(b.genre||'')+(b.genre?' · ':'')+chars+' 个角色</div>'
+      +'<div class="sub">'+esc(b.genre||'')+(b.genre?' · ':'')+offs.length+' 章 · '+words+' 字 · '+chars+' 个角色</div>'
       +'<div class="sub">'+esc(String(b.synopsis||'').slice(0,60))+'</div></div>'
       +'<button class="btn ghost sm" onclick="event.stopPropagation();delBook(\''+b.id+'\')">删除</button></div></div>';
   }).join('');
@@ -524,7 +526,8 @@ function renderBook(){
     if(!drafts.length) h+='<div class="sub">没有待审草稿（先到「作者」写一章）</div>';
     drafts.forEach(function(c){
       h+='<div class="sub" style="margin-top:8px"><b>'+esc(c.title||'未命名')+'</b> · '+String(c.content||'').length+' 字</div>'
-        +'<div class="row-actions" style="margin-top:6px"><button class="btn sm" onclick="reviewChapter(\''+c.id+'\')">🔍 审核</button><button class="btn ghost sm" onclick="acceptChapter(\''+c.id+'\')">✅ 收录</button></div>';
+        +'<div class="row-actions" style="margin-top:6px"><button class="btn sm" onclick="reviewChapter(\''+c.id+'\')">🔍 审核</button><button class="btn ghost sm" onclick="acceptChapter(\''+c.id+'\')">✅ 收录</button>'
+        +(c.review?'<button class="btn ghost sm" onclick="rejectChapter(\''+c.id+'\')">↩ 退回</button>':'')+'</div>';
       if(c.review){ h+='<div class="sub" id="reviewBox-'+c.id+'" style="margin-top:8px;white-space:pre-wrap;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px">'+esc(c.review)+'</div>'; }
     });
     h+='</div>';
@@ -658,7 +661,12 @@ async function authorAI(mode){
   let user='【书名】'+(b.title||'')+'\n【题材】'+(b.genre||'')+'\n【文风】'+(b.style||'')+'\n【简介】'+(b.synopsis||'')+'\n【世界观】'+(b.world||'')+'\n';
   if((b.chars||[]).length) user+='【角色】\n'+b.chars.map(function(c){ return '· '+(c.name||'')+'：'+(c.desc||''); }).join('\n')+'\n';
   if(mem.length) user+='【记忆池（相关）】\n'+mem.map(function(m){ return '· ['+m.type+'] '+(m.name||'')+'：'+(m.desc||''); }).join('\n')+'\n';
-  if(prev) user+='【上一章】'+(prev.title||'')+'\n'+String(prev.content||'').slice(-1500)+'\n';
+  if(official.length){
+    const recent=official.slice(-3);
+    const sum=recent.map(function(c){ return '第'+(c.no||'')+'章 '+(c.title||'')+'：'+(c.summary||String(c.content||'').slice(0,200)); }).join('\n');
+    user+='【前情提要（最近 '+recent.length+' 章）】\n'+sum+'\n';
+  }
+  if(prev) user+='【上一章结尾】'+(prev.title||'')+'\n'+String(prev.content||'').slice(-1500)+'\n';
   user+='【本章标题】'+(ch.title||'')+'\n【本章大纲】'+(ch.outline||'')+'\n';
   const cur=String(ch.content||'');
   const base=(mode==='continue')?cur:'';
@@ -698,6 +706,11 @@ async function reviewChapter(id){
     c.review=text||'（无内容）'; saveBooks(); renderBook();
   }catch(e){ c.review='审核失败：'+(e&&e.message?e.message:e); saveBooks(); renderBook(); }
 }
+function rejectChapter(id){
+  const b=bookById(currentBookId); if(!b) return;
+  const c=(b.chapters||[]).find(function(x){ return x.id===id; }); if(!c) return;
+  c.review=''; saveBooks(); renderBook(); toast('已退回（作者可继续修改草稿）');
+}
 async function acceptChapter(id){
   const b=bookById(currentBookId); if(!b) return;
   const c=(b.chapters||[]).find(function(x){ return x.id===id; }); if(!c) return;
@@ -705,7 +718,7 @@ async function acceptChapter(id){
   const api=getDefaultApi(); if(!api){ toast('请先配置 API'); return; }
   toast('主编正在更新记忆池…');
   const existing=(b.memory||[]).map(function(m){ return '· ['+m.type+'] '+(m.name||'')+'：'+(m.desc||''); }).join('\n');
-  const prompt='从下面这章正式收录的小说内容里提取需要更新的记忆池条目（新出现的人物/地点/物品/势力/事件/规则，以及已有条目的状态变化）。只输出 JSON（不要解释、不要代码块）：\n{"memories":[{"type":"人物|地点|物品|势力|事件|规则|其他","name":"","desc":""}]}\n已有记忆池：\n'+(existing||'（无）')+'\n\n章节内容：\n'+String(c.content||'').slice(0,8000);
+  const prompt='从下面这章正式收录的小说内容里做两件事：\n1) 写一段 150 字以内的本章摘要（summary）；\n2) 提取需要更新的记忆池条目（新出现的人物/地点/物品/势力/事件/规则，以及已有条目的状态变化）。\n只输出 JSON（不要解释、不要代码块）：\n{"summary":"","memories":[{"type":"人物|地点|物品|势力|事件|规则|其他","name":"","desc":""}]}\n已有记忆池：\n'+(existing||'（无）')+'\n\n章节内容：\n'+String(c.content||'').slice(0,8000);
   try{
     const res=await fetch(api.url+'/chat/completions',{method:'POST',headers:hdr(api),body:JSON.stringify({model:api.model,stream:false,messages:[{role:'user',content:prompt}]})});
     const j=await res.json();
@@ -713,6 +726,7 @@ async function acceptChapter(id){
     t=String(t).replace(/```json|```/g,'').trim();
     const s=t.indexOf('{'), e2=t.lastIndexOf('}'); if(s>=0&&e2>s) t=t.slice(s,e2+1);
     let d={}; try{ d=JSON.parse(t); }catch(e){ d={}; }
+    if(d.summary) c.summary=String(d.summary).slice(0,400);
     b.memory=b.memory||[];
     (d.memories||d.memory||[]).forEach(function(nm){
       if(!nm||!nm.name) return;
@@ -750,7 +764,7 @@ function renderReader(){
   const c=chs[idx];
   document.getElementById('readTitle').textContent=(c.title||('第'+(c.no||idx+1)+'章'));
   box.style.fontSize=READ_FONT+'px';
-  box.innerHTML='<div class="sub" style="margin-bottom:10px">第'+(c.no||idx+1)+'章</div>'+esc(c.content||'（本章暂无正文）').split('\n').map(function(p){ return '<p>'+(p||'&nbsp;')+'</p>'; }).join('');
+  box.innerHTML='<div class="sub" style="margin-bottom:10px">第'+(c.no||idx+1)+'章 · '+(idx+1)+' / 共 '+chs.length+' 章</div>'+esc(c.content||'（本章暂无正文）').split('\n').map(function(p){ return '<p>'+(p||'&nbsp;')+'</p>'; }).join('');
   b.readProgress={ chapterId:c.id, updatedAt:Date.now() }; saveBooks();
   const rc=document.getElementById('readContent'); if(rc) rc.scrollTop=0;
 }
