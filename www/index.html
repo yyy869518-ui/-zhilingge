@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="2.5.0">
+<meta name="app-version" content="2.5.1">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -229,9 +229,9 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 
 <script>
 /* ================= 基础 ================= */
-const LS={get(k,d){try{const v=localStorage.getItem('bl_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bl_'+k,JSON.stringify(v))}catch(e){}}};
+const LS={get(k,d){try{const v=localStorage.getItem('bl_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bl_'+k,JSON.stringify(v));return true}catch(e){return false}}};
 const DEF_SERVER='http://101.201.152.187:8090';
-const APP_VERSION='2.5.0';
+const APP_VERSION='2.5.1';
 let settings=LS.get('settings',{server:DEF_SERVER,defaultApiId:null});
 let apis=LS.get('apis',[]);
 let account=LS.get('account',null);
@@ -343,7 +343,7 @@ async function syncApis(silent){
 function markApis(){apisSyncTs=Date.now();LS.set('apisSyncTs',apisSyncTs);syncApis(true)}
 
 /* ================= 书系数据 ================= */
-function saveSeries(){ seriesSyncTs=Date.now(); LS.set('seriesSyncTs',seriesSyncTs); LS.set('series',series); scheduleSync(); }
+function saveSeries(){ seriesSyncTs=Date.now(); LS.set('seriesSyncTs',seriesSyncTs); const ok=LS.set('series',series); if(!ok) toast('⚠️ 手机存储空间不足，这次修改可能没保存！请删掉多余的闲聊或导出后清理', 6000); scheduleSync(); }
 function scheduleSync(){ if(!account||!account.token) return; if(syncTimer) clearTimeout(syncTimer); syncTimer=setTimeout(function(){syncTimer=null;syncSeries(true)},2500); }
 async function syncSeries(silent){
   if(!account||!account.token) return;
@@ -690,7 +690,7 @@ function openAuthor(bookId){
   currentBookId=bookId;
   const b=curBook();
   if(b){
-    const arr=b.chapters||[];
+    const arr=(b.chapters||[]).filter(function(c){return c.status==='draft'});
     if(!arr.some(function(c){return c.id===currentDraftId})) currentDraftId=arr.length?arr[arr.length-1].id:null;
   }
   go('pageAuthor'); renderAuthor();
@@ -700,23 +700,22 @@ function renderAuthor(){
   document.getElementById('authorTitle').textContent='作者 · '+(b.title||bookDisplay(b,0));
   setRoleApiBtn('authorApiBtn', roleApi('author'));
   b.chapters=b.chapters||[];
-  const all=b.chapters;
+  const drafts=b.chapters.filter(function(c){return c.status==='draft'});
   let h='<div class="list-card"><div class="row-actions"><button class="btn" onclick="newDraft()">＋新建草稿</button></div></div>';
-  if(!all.length) h+='<div class="empty">还没有草稿<span class="sub">点「＋新建草稿」，填本章大纲，让作者写</span></div>';
-  h+=all.map(function(c){
-    const st=c.status==='submitted'?'<span class="tag">已提交主编</span>':(c.status==='official'?('<span class="tag">已收录 第'+(c.no||'')+'章</span>'):'<span class="tag">草稿</span>');
+  if(!drafts.length) h+='<div class="empty">还没有草稿<span class="sub">点「＋新建草稿」开始写；已提交的章节在「主编」里</span></div>';
+  h+=drafts.map(function(c){
     const sel=(c.id===currentDraftId);
-    return '<div class="list-card" style="'+(sel?'border-color:var(--accent)':'')+'"><div class="row"><div class="title">'+esc(c.title||'未命名')+' '+st+'</div>'
+    return '<div class="list-card" style="'+(sel?'border-color:var(--accent)':'')+'"><div class="row"><div class="title">'+esc(c.title||'未命名')+' <span class="tag">草稿</span></div>'
       +'<div class="row-actions"><button class="btn sm" onclick="openDraft(\''+c.id+'\')">打开</button><button class="btn ghost sm" onclick="delDraft(\''+c.id+'\')">删除</button></div></div></div>';
   }).join('');
-  const ch=b.chapters.find(function(c){return c.id===currentDraftId});
+  const ch=drafts.find(function(c){return c.id===currentDraftId});
   if(ch){
     h+='<div class="list-card">'
       +'<div class="field"><label>章节标题</label><input value="'+esc(ch.title||'')+'" oninput="draftField(\'title\',this.value)"></div>'
       +'<div class="field"><label>本章大纲/要求</label><textarea style="min-height:80px" oninput="draftField(\'outline\',this.value)" placeholder="这一章要写什么">'+esc(ch.outline||'')+'</textarea></div>'
       +'<div class="field"><label>正文</label><textarea id="draftContent" style="min-height:220px" oninput="draftField(\'content\',this.value)">'+esc(ch.content||'')+'</textarea></div>'
       +'<div class="row-actions"><button class="btn" onclick="authorAI(\'write\')">✨ AI 写本章</button><button class="btn ghost" onclick="authorAI(\'continue\')">✨ AI 续写</button>'
-      +(ch.status==='draft'?'<button class="btn ghost" onclick="submitChapter(\''+ch.id+'\')">📤 提交给主编</button>':(ch.status==='submitted'?'<button class="btn ghost" onclick="withdrawChapter(\''+ch.id+'\')">↩ 撤回</button>':'<span class="tag">已收录 第'+(ch.no||'')+'章</span>'))
+      +'<button class="btn ghost" onclick="submitChapter(\''+ch.id+'\')">📤 提交给主编</button>'
       +'<button class="btn ghost" id="authorStop" style="display:none" onclick="stopStream()">■ 停止</button>'
       +'</div>'
       +'<div class="sub" id="authorOut" style="margin-top:8px;white-space:pre-wrap"></div></div>';
@@ -744,8 +743,12 @@ function draftField(k,v){
 function submitChapter(id){
   const b=curBook(); if(!b) return;
   const c=b.chapters.find(function(x){return x.id===id}); if(!c) return;
-  if(!String(c.content||'').trim()){toast('正文是空的，先让作者写');return}
-  c.status='submitted'; c.updatedAt=Date.now(); saveSeries(); renderAuthor(); toast('已提交给主编');
+  if(authorBusy){ toast('作者还在写，先等它写完或点「■ 停止」'); return; }
+  if(!String(c.content||'').trim()){ toast('正文是空的，先让作者写'); return; }
+  c.status='submitted'; c.updatedAt=Date.now();
+  const next={ id:uid(), title:'第'+(b.chapters.length+1)+'章', outline:'', content:'', status:'draft', no:0, summary:'', review:'', updatedAt:Date.now() };
+  b.chapters.push(next); currentDraftId=next.id;
+  saveSeries(); renderAuthor(); toast('已提交给主编，已新建下一章草稿');
 }
 function withdrawChapter(id){
   const b=curBook(); if(!b) return;
@@ -774,11 +777,15 @@ async function authorAI(mode){
   const base=(mode==='continue')?cur:'';
   if(mode==='continue') user+='请从下面已有正文的结尾接着往下写（不要重复已有内容）。\n【已有正文结尾】\n'+cur.slice(-1500);
   let text='';
+  let lastSaveT=0;
   chatAbort=new AbortController();
   try{
     await streamChat(api,[{role:'system',content:sys},{role:'user',content:user}],function(d){
       text+=d; if(out) out.textContent=text;
       const ta=document.getElementById('draftContent'); if(ta) ta.value=base+text;
+      ch.content=base+text;
+      const now=Date.now();
+      if(now-lastSaveT>700){ lastSaveT=now; saveSeries(); }
     }, chatAbort.signal);
     ch.content=base+text; ch.updatedAt=Date.now(); saveSeries();
     const ta=document.getElementById('draftContent'); if(ta) ta.value=ch.content;
@@ -808,6 +815,7 @@ function renderReview(){
   pend.forEach(function(x){
     const b=x.b, c=x.c;
     h+='<div class="sub" style="margin-top:10px"><b>'+esc(b.title||'')+' · '+esc(c.title||'')+'</b> · '+String(c.content||'').length+' 字</div>'
+      +'<div class="sub" style="margin-top:2px">'+esc(String(c.content||'').slice(0,60))+((String(c.content||'').length>60)?'…':'')+'</div>'
       +'<div class="row-actions" style="margin-top:6px"><button class="btn sm" onclick="reviewChapter(\''+b.id+'\',\''+c.id+'\')">🔍 审核</button><button class="btn ghost sm" onclick="acceptChapter(\''+b.id+'\',\''+c.id+'\')">✅ 收录</button><button class="btn ghost sm" onclick="returnChapter(\''+b.id+'\',\''+c.id+'\')">↩ 退回</button></div>';
     if(c.review){
       if(c.review==='__BUSY__') h+='<div class="typing" id="rv-'+c.id+'" style="margin-top:8px"><span class="spinner"></span>主编正在审核…</div>';
