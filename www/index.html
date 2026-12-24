@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="2.8.0">
+<meta name="app-version" content="2.9.0">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -273,7 +273,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 /* ================= 基础 ================= */
 const LS={get(k,d){try{const v=localStorage.getItem('bl_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bl_'+k,JSON.stringify(v));return true}catch(e){return false}}};
 const DEF_SERVER='http://101.201.152.187:8090';
-const APP_VERSION='2.8.0';
+const APP_VERSION='2.9.0';
 let settings=LS.get('settings',{server:DEF_SERVER,defaultApiId:null});
 let apis=LS.get('apis',[]);
 let account=LS.get('account',null);
@@ -820,11 +820,14 @@ function newDraft(){
   b.chapters.push(c); currentDraftId=c.id; saveSeries(); renderAuthor();
 }
 function openDraft(id){ currentDraftId=id; renderAuthor(); }
+let authorGenId=null;
 function delDraft(id){
   if(!confirm('删除这份草稿？')) return;
   const b=curBook(); if(!b) return;
+  if(authorBusy && authorGenId===id){ try{ stopStream(); }catch(e){} }
   b.chapters=b.chapters.filter(function(c){return c.id!==id});
   if(currentDraftId===id) currentDraftId=null;
+  if(authorGenId===id) authorGenId=null;
   saveSeries(); renderAuthor();
 }
 function draftField(k,v){
@@ -853,7 +856,7 @@ async function authorAI(mode){
   if(!ch){toast('先选一份草稿');return}
   const api=roleApi('author'); if(!api){toast('请先配置 API');return}
   if(authorBusy){toast('作者正在写…');return}
-  authorBusy=true; showStop('authorStop',true); keepAliveOn('作者正在写…');
+  authorBusy=true; authorGenId=ch.id; showStop('authorStop',true); keepAliveOn('作者正在写…');
   const out=document.getElementById('authorOut'); if(out) out.innerHTML='<span class="spinner"></span>作者正在写…';
   const official=(b.chapters||[]).filter(function(c){return c.status==='official'}).sort(function(a,c){return (a.no||0)-(c.no||0)});
   const prev=official.length?official[official.length-1]:null;
@@ -892,7 +895,7 @@ async function authorAI(mode){
       toast('生成失败：'+(e&&e.message?e.message:e),5000);
     }
   }
-  chatAbort=null; authorBusy=false; showStop('authorStop',false); keepAliveOff();
+  chatAbort=null; authorBusy=false; authorGenId=null; showStop('authorStop',false); keepAliveOff();
 }
 
 /* ================= 主编 ================= */
@@ -1264,10 +1267,20 @@ function advisorToAuthor(i){
   const m=(b.advisor||[])[i]; if(!m||!String(m.content||'').trim()){ toast('这条回复是空的'); return; }
   if(authorBusy){ toast('作者正在写，先等它写完'); return; }
   b.chapters=b.chapters||[];
-  const c={ id:uid(), title:'第'+(b.chapters.length+1)+'章', outline:String(m.content||''), content:'', status:'draft', no:0, summary:'', review:'', updatedAt:Date.now() };
-  b.chapters.push(c); currentDraftId=c.id; saveSeries();
+  /* 优先复用已存在但空白的草稿（比如提交后自动建的那一章），没有才新建 */
+  let c=null;
+  for(let k=b.chapters.length-1;k>=0;k--){
+    const x=b.chapters[k];
+    if(x.status==='draft' && !String(x.outline||'').trim() && !String(x.content||'').trim()){ c=x; break; }
+  }
+  if(!c){
+    c={ id:uid(), title:'第'+(b.chapters.length+1)+'章', outline:'', content:'', status:'draft', no:0, summary:'', review:'', updatedAt:Date.now() };
+    b.chapters.push(c);
+  }
+  c.outline=String(m.content||''); c.updatedAt=Date.now();
+  currentDraftId=c.id; saveSeries();
   go('pageAuthor'); renderAuthor();
-  toast('大纲已交给作者，正在写…');
+  toast('大纲已交给「'+(c.title||'草稿')+'」，正在写…');
   setTimeout(function(){ authorAI('write'); }, 350);
 }
 
