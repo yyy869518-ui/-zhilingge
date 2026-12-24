@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="2.0.0">
+<meta name="app-version" content="2.2.0">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -60,7 +60,9 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .pair-sub{display:flex;gap:8px;margin:-6px 0 14px 2px}
 .link-btn{background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;padding:2px 0;font-family:inherit}
 .shelf-card{background:linear-gradient(160deg,#232838,#1a1e29);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:12px;cursor:pointer}
-.shelf-cover{width:100%;height:120px;border-radius:10px;background:linear-gradient(135deg,#3a3357,#22283a);display:flex;align-items:center;justify-content:center;font-size:34px;margin-bottom:10px}
+.shelf-cover{width:100%;height:120px;border-radius:10px;background:linear-gradient(135deg,#3a3357,#22283a);display:flex;align-items:center;justify-content:center;font-size:34px;margin-bottom:10px;overflow:hidden}
+.illus-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
+.illus-grid img{width:100%;border-radius:8px;display:block}
 </style>
 </head>
 <body>
@@ -85,6 +87,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
       <div class="settings-list">
         <button class="settings-item" onclick="openSub('account')"><span class="si-icon">👤</span><span class="si-text">账号与同步</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSub('api')"><span class="si-icon">🔑</span><span class="si-text">API 配置</span><span class="si-chev">›</span></button>
+        <button class="settings-item" onclick="openSub('image')"><span class="si-icon">🎨</span><span class="si-text">图像生成</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSub('about')"><span class="si-icon">ℹ️</span><span class="si-text">关于</span><span class="si-chev">›</span></button>
       </div>
     </div>
@@ -97,6 +100,22 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
         <div class="sub" style="margin-top:10px">与「智灵阁」共用同一份 API：登录同一账号后会自动同步。</div>
       </div>
     </div>
+    <div class="settings-sub" id="sub-image" hidden>
+      <button class="sub-back" onclick="closeSub()">‹ 返回</button><h2 class="sub-title">图像生成</h2>
+      <div class="list-card">
+        <div class="field"><label>生图模型</label><input id="imgModel" placeholder="nano-banana-2 / gpt-image-2 / flux-2-pro" oninput="imgField('imgModel',this.value)"></div>
+        <div class="field"><label>尺寸</label>
+          <select id="imgSize" onchange="imgField('imgSize',this.value)">
+            <option value="1024x1024">1024x1024（方形）</option>
+            <option value="1536x1024">1536x1024（横向）</option>
+            <option value="1024x1536">1024x1536（竖向）</option>
+            <option value="2048x2048">2048x2048（高清）</option>
+          </select>
+        </div>
+        <div class="sub">用「默认 API」的地址和 Key，调 OpenAI 兼容的 /images/generations。</div>
+      </div>
+    </div>
+
     <div class="settings-sub" id="sub-about" hidden>
       <button class="sub-back" onclick="closeSub()">‹ 返回</button><h2 class="sub-title">关于</h2>
       <div class="list-card">
@@ -142,6 +161,12 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 <div class="page" id="pageReview">
   <div class="topbar"><button class="btn ghost sm" onclick="openSeries(currentSeriesId)">‹ 书系</button><h1>主编</h1><div></div></div>
   <div class="content"><div id="reviewBody"></div></div>
+</div>
+
+<!-- 画师 -->
+<div class="page" id="pageArtist">
+  <div class="topbar"><button class="btn ghost sm" onclick="openSeries(currentSeriesId)">‹ 书系</button><h1>画师</h1><div></div></div>
+  <div class="content"><div id="artistBody"></div></div>
 </div>
 
 <!-- 阅读 -->
@@ -203,7 +228,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 /* ================= 基础 ================= */
 const LS={get(k,d){try{const v=localStorage.getItem('bl_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bl_'+k,JSON.stringify(v))}catch(e){}}};
 const DEF_SERVER='http://101.201.152.187:8090';
-const APP_VERSION='2.0.0';
+const APP_VERSION='2.2.0';
 let settings=LS.get('settings',{server:DEF_SERVER,defaultApiId:null});
 let apis=LS.get('apis',[]);
 let account=LS.get('account',null);
@@ -239,6 +264,7 @@ function openSub(name){
   if(name==='account') renderAccount();
   if(name==='api') renderApis();
   if(name==='about') renderAbout();
+  if(name==='image') fillImageSettings();
 }
 function closeSub(){ const home=document.getElementById('settingsHome'); if(home) home.hidden=false; document.querySelectorAll('.settings-sub').forEach(function(s){s.hidden=true}); }
 function goBackFromSettings(){ go('pageWrite'); }
@@ -391,7 +417,7 @@ function renderSeries(){
       +'</div>'
       +'<div class="pair-sub"><button class="link-btn" onclick="openBookInfo(\''+b.id+'\')">作品信息/简介 ›</button><button class="link-btn" onclick="openReader(\''+b.id+'\')">阅读 ›</button></div>';
   });
-  h+='<div class="list-card"><div class="title">🎨 画师</div><div class="sub">封面 / 插图（将在 2.2 开放）</div></div>';
+  h+='<button class="editor-bar" style="border-color:var(--border)" onclick="openArtist()"><div class="role">🎨 画师</div><div class="sub">小说封面 / 插图（点击进入）</div></button>';
   document.getElementById('seriesBody').innerHTML=h;
 }
 function newBook(){
@@ -699,6 +725,83 @@ async function acceptChapter(bookId,chapterId){
   }
 }
 
+/* ================= 画师（图像生成） ================= */
+let artistBookId=null;
+function imgField(k,v){ settings[k]=v; LS.set('settings',settings); }
+function fillImageSettings(){
+  const im=document.getElementById('imgModel'); if(im) im.value=settings.imgModel||'nano-banana-2';
+  const isz=document.getElementById('imgSize'); if(isz) isz.value=settings.imgSize||'1024x1024';
+}
+async function generateImage(prompt){
+  const api=getDefaultApi(); if(!api) throw new Error('请先配置默认 API');
+  const model=(settings.imgModel||'nano-banana-2').trim();
+  const size=(settings.imgSize||'1024x1024');
+  const res=await fetch(api.url+'/images/generations',{method:'POST',headers:hdr(api),body:JSON.stringify({model:model,prompt:prompt,size:size,n:1})});
+  let j={}; try{ j=await res.json(); }catch(e){}
+  if(!res.ok) throw new Error(((j.error&&j.error.message)||j.message||('HTTP '+res.status))+'（'+api.url+'）');
+  const d=(j.data&&j.data[0])||{};
+  const url=d.url||(d.b64_json?('data:image/png;base64,'+d.b64_json):'');
+  if(!url) throw new Error('没有返回图片');
+  return url;
+}
+function openArtist(){
+  const s=curSeries(); if(!s) return;
+  const books=s.books||[];
+  if(!artistBookId || !books.some(function(b){return b.id===artistBookId})) artistBookId=books[0]?books[0].id:null;
+  go('pageArtist'); renderArtist();
+}
+function renderArtist(){
+  const s=curSeries(); if(!s) return;
+  const books=s.books||[];
+  let h='<div class="list-card"><div class="title">书</div><div class="row-actions" style="margin-top:8px">'
+    +books.map(function(b,i){ const on=(b.id===artistBookId); return '<button class="btn sm '+(on?'':'ghost')+'" onclick="artistBookId=\''+b.id+'\';renderArtist()">'+esc(bookDisplay(b,i))+'</button>'; }).join('')
+    +'</div></div>';
+  const b=books.find(function(x){return x.id===artistBookId});
+  if(!b){ h+='<div class="empty">还没有作品</div>'; }
+  else{
+    h+='<div class="list-card"><div class="title">封面</div>';
+    h+= b.cover?('<img src="'+esc(b.cover)+'" style="width:100%;max-width:220px;border-radius:10px;margin-top:8px" alt="">'):'<div class="sub">还没有封面</div>';
+    h+='</div>';
+    h+='<div class="list-card"><div class="field"><label>画面描述（提示词）</label><textarea id="artistPrompt" style="min-height:80px" placeholder="如：一个赛博朋克风格的未来城市夜景，霓虹灯，电影海报"></textarea></div>'
+      +'<div class="row-actions"><button class="btn ghost sm" onclick="artistAutoPrompt()">✨ 自动带入作品信息</button></div>'
+      +'<div class="row-actions" style="margin-top:8px"><button class="btn" onclick="artistGen(\'cover\')">🎨 生成封面</button><button class="btn ghost" onclick="artistGen(\'illu\')">🖼 生成插图</button></div>'
+      +'<div class="sub" style="margin-top:8px">模型 / 尺寸在 设置 → 图像生成 里改；当前：'+esc(settings.imgModel||'nano-banana-2')+'。</div></div>';
+    const illus=b.illustrations||[];
+    if(illus.length){
+      h+='<div class="list-card"><div class="title">插图（'+illus.length+'）</div><div class="illus-grid">'
+        +illus.map(function(im,i){ return '<div><img src="'+esc(im.url)+'" alt=""><div class="row-actions" style="margin-top:4px"><button class="btn ghost sm" onclick="setCover('+i+')">设为封面</button><button class="btn ghost sm" onclick="delIllu('+i+')">删除</button></div></div>'; }).join('')
+        +'</div></div>';
+    }
+  }
+  document.getElementById('artistBody').innerHTML=h;
+}
+function artistAutoPrompt(){
+  const s=curSeries(); const b=(s&&s.books||[]).find(function(x){return x.id===artistBookId});
+  const el=document.getElementById('artistPrompt'); if(!el||!b) return;
+  const parts=[b.title, b.synopsis, (s.world&&s.world.origin)].filter(function(x){return x&&String(x).trim()});
+  el.value=parts.join('；')+' —— 小说封面';
+}
+async function artistGen(kind){
+  const s=curSeries(); const b=(s&&s.books||[]).find(function(x){return x.id===artistBookId}); if(!b) return;
+  const el=document.getElementById('artistPrompt'); const p=(el.value||'').trim(); if(!p){ toast('先写画面描述'); return; }
+  toast('正在生成图片…');
+  try{
+    const url=await generateImage(p);
+    if(kind==='cover'){ b.cover=url; }
+    else { b.illustrations=b.illustrations||[]; b.illustrations.push({id:uid(),prompt:p,url:url,createdAt:Date.now()}); }
+    s.updatedAt=Date.now(); saveSeries(); renderArtist(); toast('已生成');
+  }catch(e){ toast('生成失败：'+(e&&e.message?e.message:e),5000); }
+}
+function setCover(i){
+  const s=curSeries(); const b=(s&&s.books||[]).find(function(x){return x.id===artistBookId}); if(!b) return;
+  const im=(b.illustrations||[])[i]; if(!im) return;
+  b.cover=im.url; s.updatedAt=Date.now(); saveSeries(); renderArtist(); toast('已设为封面');
+}
+function delIllu(i){
+  const s=curSeries(); const b=(s&&s.books||[]).find(function(x){return x.id===artistBookId}); if(!b) return;
+  (b.illustrations||[]).splice(i,1); saveSeries(); renderArtist();
+}
+
 /* ================= 书架 / 阅读 ================= */
 function renderShelf(){
   const el=document.getElementById('shelfList'); if(!el) return;
@@ -712,7 +815,7 @@ function renderShelf(){
     const b=x.b;
     let words=0; (b.chapters||[]).filter(function(c){return c.status==='official'}).forEach(function(c){words+=String(c.content||'').length});
     return '<div class="shelf-card" onclick="openReaderFromShelf(\''+x.s.id+'\',\''+b.id+'\')">'
-      +'<div class="shelf-cover">📖</div>'
+      +'<div class="shelf-cover">'+(b.cover?('<img src="'+esc(b.cover)+'" style="width:100%;height:100%;object-fit:cover" alt="">'):'📖')+'</div>'
       +'<div class="title">'+esc(b.title||('第'+x.no+'部'))+'</div>'
       +'<div class="sub" style="font-size:12px;color:var(--text2);margin-top:4px">'+esc(x.s.name||'')+' · '+String(b.synopsis||'').slice(0,40)+'</div>'
       +'<div class="sub" style="font-size:11px;color:var(--text2);margin-top:4px">'+words+' 字</div></div>';
