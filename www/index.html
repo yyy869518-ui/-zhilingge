@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="2.4.0">
+<meta name="app-version" content="2.4.1">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -47,6 +47,8 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .msg{padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word;margin-bottom:6px}
 .msg.ai{background:var(--bg);border:1px solid var(--border)}
 .msg.me{background:var(--accent);color:#fff;margin-left:auto;max-width:85%}
+#advisorBody .msg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#selText{-webkit-user-select:text;user-select:text}
 .reader{line-height:1.9;white-space:normal;word-break:break-word}
 .reader p{margin:0 0 12px}
 /* 书系页方块 */
@@ -226,13 +228,24 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
   <div class="sheet"><h2 id="apiPickTitle">选择 API</h2><div id="apiPickList"></div></div>
 </div>
 
+<div class="modal" id="selModal" onclick="if(event.target===this)closeModal('selModal')">
+  <div class="sheet">
+    <h2>选段复制（只在这一条里选）</h2>
+    <div class="field"><textarea id="selText" style="min-height:220px"></textarea></div>
+    <div class="row-actions" style="justify-content:flex-end">
+      <button class="btn ghost" onclick="closeModal('selModal')">关闭</button>
+      <button class="btn" onclick="copySel()">复制全部</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
 /* ================= 基础 ================= */
 const LS={get(k,d){try{const v=localStorage.getItem('bl_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bl_'+k,JSON.stringify(v))}catch(e){}}};
 const DEF_SERVER='http://101.201.152.187:8090';
-const APP_VERSION='2.4.0';
+const APP_VERSION='2.4.1';
 let settings=LS.get('settings',{server:DEF_SERVER,defaultApiId:null});
 let apis=LS.get('apis',[]);
 let account=LS.get('account',null);
@@ -554,8 +567,8 @@ function renderAdvisor(){
   h+=b.advisor.map(function(m,i){
     const isUser=m.role==='user';
     const acts=isUser
-      ? '<div class="row-actions" style="margin:2px 0 10px;justify-content:flex-end"><button class="btn ghost sm" onclick="advisorEdit('+i+')">✏ 撤回重编</button><button class="btn ghost sm" onclick="advisorDel('+i+')">🗑 删除</button></div>'
-      : '<div class="row-actions" style="margin:4px 0 10px"><button class="btn ghost sm" onclick="advisorRegen('+i+')">🔄 重新生成</button><button class="btn ghost sm" onclick="advisorAdopt('+i+')">📥 写入世界观</button><button class="btn ghost sm" onclick="advisorDel('+i+')">🗑 删除</button></div>';
+      ? '<div class="row-actions" style="margin:2px 0 10px;justify-content:flex-end"><button class="btn ghost sm" onclick="advisorEdit('+i+')">✏ 撤回重编</button><button class="btn ghost sm" onclick="copyMsg('+i+')">📋 复制</button><button class="btn ghost sm" onclick="openSelMsg('+i+')">✂ 选段</button><button class="btn ghost sm" onclick="advisorDel('+i+')">🗑 删除</button></div>'
+      : '<div class="row-actions" style="margin:4px 0 10px"><button class="btn ghost sm" onclick="advisorRegen('+i+')">🔄 重新生成</button><button class="btn ghost sm" onclick="copyMsg('+i+')">📋 复制</button><button class="btn ghost sm" onclick="openSelMsg('+i+')">✂ 选段</button><button class="btn ghost sm" onclick="advisorAdopt('+i+')">📥 写入世界观</button><button class="btn ghost sm" onclick="advisorDel('+i+')">🗑 删除</button></div>';
     return '<div class="msg '+(isUser?'me':'ai')+'" id="msg'+i+'">'+esc(m.content||'')+'</div>'+acts;
   }).join('');
   h+='</div>';
@@ -618,6 +631,32 @@ function advisorEdit(i){
   const el=document.getElementById('advisorInput'); if(el){ el.value=text; el.focus(); }
   toast('已撤回，修改后可重新发送');
 }
+function copyText(t){
+  t=String(t==null?'':t);
+  const done=function(){ toast('已复制这一条'); };
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t).then(done).catch(function(){ copyTextFallback(t, done); });
+      return;
+    }
+  }catch(e){}
+  copyTextFallback(t, done);
+}
+function copyTextFallback(t, done){
+  const ta=document.createElement('textarea');
+  ta.value=t; ta.style.position='fixed'; ta.style.left='-9999px'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  try{ document.execCommand('copy'); done(); }catch(e){ toast('复制失败，请长按手动选择'); }
+  setTimeout(function(){ ta.remove(); }, 100);
+}
+function copyMsg(i){ const b=curBook(); const m=(b&&b.advisor||[])[i]; if(m) copyText(m.content||''); }
+function openSelMsg(i){
+  const b=curBook(); const m=(b&&b.advisor||[])[i]; if(!m) return;
+  const el=document.getElementById('selText'); el.value=m.content||'';
+  openModal('selModal');
+}
+function copySel(){ const el=document.getElementById('selText'); if(el) copyText(el.value); }
+
 function advisorDel(i){
   const b=curBook(); if(!b) return;
   if(!confirm('删除这条消息？')) return;
@@ -766,7 +805,7 @@ function renderReview(){
     const b=x.b, c=x.c;
     h+='<div class="sub" style="margin-top:10px"><b>'+esc(b.title||'')+' · '+esc(c.title||'')+'</b> · '+String(c.content||'').length+' 字</div>'
       +'<div class="row-actions" style="margin-top:6px"><button class="btn sm" onclick="reviewChapter(\''+b.id+'\',\''+c.id+'\')">🔍 审核</button><button class="btn ghost sm" onclick="acceptChapter(\''+b.id+'\',\''+c.id+'\')">✅ 收录</button><button class="btn ghost sm" onclick="returnChapter(\''+b.id+'\',\''+c.id+'\')">↩ 退回</button></div>';
-    if(c.review) h+='<div class="sub" id="rv-'+c.id+'" style="margin-top:8px;white-space:pre-wrap;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px">'+esc(c.review)+'</div>';
+    if(c.review) h+='<div class="sub" id="rv-'+c.id+'" style="margin-top:8px;white-space:pre-wrap;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px">'+esc(c.review)+'</div><button class="btn ghost sm" style="margin-top:6px" onclick="copyReview(\''+b.id+'\',\''+c.id+'\')">📋 复制审核结果</button>';
   });
   h+='</div>';
   h+='<div class="list-card"><div class="title">已收录</div>';
@@ -793,6 +832,10 @@ async function reviewChapter(bookId,chapterId){
     await streamChat(api,[{role:'system',content:sys},{role:'user',content:user}],function(d){ text+=d; const el=document.getElementById('rv-'+chapterId); if(el) el.textContent=text; });
     c.review=text||'（无内容）'; saveSeries(); renderReview();
   }catch(e){ c.review='审核失败：'+(e&&e.message?e.message:e); saveSeries(); renderReview(); }
+}
+function copyReview(bookId,chapterId){
+  const b=findBook(bookId); if(!b) return;
+  const c=(b.chapters||[]).find(function(x){return x.id===chapterId}); if(c&&c.review) copyText(c.review);
 }
 function returnChapter(bookId,chapterId){
   const b=findBook(bookId); if(!b) return;
