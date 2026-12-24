@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="2.3.0">
+<meta name="app-version" content="2.4.0">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -232,7 +232,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 /* ================= 基础 ================= */
 const LS={get(k,d){try{const v=localStorage.getItem('bl_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bl_'+k,JSON.stringify(v))}catch(e){}}};
 const DEF_SERVER='http://101.201.152.187:8090';
-const APP_VERSION='2.3.0';
+const APP_VERSION='2.4.0';
 let settings=LS.get('settings',{server:DEF_SERVER,defaultApiId:null});
 let apis=LS.get('apis',[]);
 let account=LS.get('account',null);
@@ -242,7 +242,10 @@ let seriesSyncTs=LS.get('seriesSyncTs',0), syncTimer=null;
 let currentSeriesId=null, currentBookId=null, currentDraftId=null;
 let editingApiId=null, editingCharId=null;
 let readerSeriesId=null, readerBookId=null, readerChapterId=null, READ_FONT=LS.get('readFont',16);
-let advisorBusy=false, authorBusy=false, reviewBusy=false;
+let advisorBusy=false, authorBusy=false, reviewBusy=false, chatAbort=null;
+function isAbort(e){ return !!(e && (e.name==='AbortError' || /abort/i.test(String(e.message||'')))); }
+function showStop(id,on){ const el=document.getElementById(id); if(el) el.style.display=on?'':'none'; }
+function stopStream(){ if(chatAbort){ try{ chatAbort.abort(); }catch(e){} toast('已停止生成'); } }
 
 function toast(t,ms){const el=document.getElementById('toast');el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>el.style.display='none',ms||1800)}
 function esc(t){const d=document.createElement('div');d.textContent=t==null?'':String(t);return d.innerHTML}
@@ -549,13 +552,20 @@ function renderAdvisor(){
   let h='<div class="list-card">';
   if(!b.advisor.length) h+='<div class="empty">和责编讨论世界观、人物、大纲<span class="sub">讨论完点「📥 写入世界观」</span></div>';
   h+=b.advisor.map(function(m,i){
-    return '<div class="msg '+(m.role==='user'?'me':'ai')+'">'+esc(m.content||'')+'</div>'
-      +(m.role==='assistant'?'<div style="margin:4px 0 10px"><button class="btn ghost sm" onclick="advisorAdopt('+i+')">📥 写入世界观</button></div>':'');
+    const isUser=m.role==='user';
+    const acts=isUser
+      ? '<div class="row-actions" style="margin:2px 0 10px;justify-content:flex-end"><button class="btn ghost sm" onclick="advisorEdit('+i+')">✏ 撤回重编</button><button class="btn ghost sm" onclick="advisorDel('+i+')">🗑 删除</button></div>'
+      : '<div class="row-actions" style="margin:4px 0 10px"><button class="btn ghost sm" onclick="advisorRegen('+i+')">🔄 重新生成</button><button class="btn ghost sm" onclick="advisorAdopt('+i+')">📥 写入世界观</button><button class="btn ghost sm" onclick="advisorDel('+i+')">🗑 删除</button></div>';
+    return '<div class="msg '+(isUser?'me':'ai')+'" id="msg'+i+'">'+esc(m.content||'')+'</div>'+acts;
   }).join('');
   h+='</div>';
-  h+='<div class="list-card"><div class="field"><textarea id="advisorInput" style="min-height:70px" placeholder="和责编说（可引用世界观）"></textarea></div><div class="row-actions"><button class="btn" onclick="advisorSend()">发送</button></div></div>';
+  h+='<div class="list-card"><div class="field"><textarea id="advisorInput" style="min-height:70px" placeholder="和责编说（可引用世界观）"></textarea></div><div class="row-actions"><button class="btn" onclick="advisorSend()">发送</button><button class="btn ghost" id="advisorStop" style="display:none" onclick="stopStream()">■ 停止</button></div></div>';
   document.getElementById('advisorBody').innerHTML=h;
   const c=document.getElementById('pageAdvisor').querySelector('.content'); if(c) c.scrollTop=c.scrollHeight;
+}
+function advisorSys(){
+  const s=curSeries(); const b=curBook(); if(!s||!b) return '';
+  return '你是这部小说（书系：'+(s.name||'')+'）的「责编（策划编辑）」，负责和作者讨论世界观、起源、规则/力量体系、人物、大纲。结合下面已有设定给出具体建议；发现新的设定或人物请明确写出来。\n'+worldContext()+'\n【本书】书名：'+(b.title||'')+'\n简介：'+(b.synopsis||'')+'\n主角：'+(b.protagonist||'')+'\n起点时间：'+(b.startTime||'');
 }
 async function advisorSend(){
   const b=curBook(); const s=curSeries(); if(!b||!s) return;
@@ -564,19 +574,54 @@ async function advisorSend(){
   if(advisorBusy){toast('责编正在回复…');return}
   advisorBusy=true;
   b.advisor=b.advisor||[]; b.advisor.push({role:'user',content:text}); b.advisor.push({role:'assistant',content:''});
-  el.value=''; renderAdvisor();
+  el.value=''; renderAdvisor(); showStop('advisorStop',true);
   const idx=b.advisor.length-1;
-  const sys='你是这部小说（书系：'+(s.name||'')+'）的「责编（策划编辑）」，负责和作者讨论世界观、起源、规则/力量体系、人物、大纲。结合下面已有设定给出具体建议；发现新的设定或人物请明确写出来。\n'+worldContext()+'\n【本书】书名：'+(b.title||'')+'\n简介：'+(b.synopsis||'')+'\n主角：'+(b.protagonist||'')+'\n起点时间：'+(b.startTime||'');
-  const msgs=[{role:'system',content:sys}].concat(b.advisor.slice(0,-1).map(function(m){return {role:m.role,content:m.content}}));
+  const msgs=[{role:'system',content:advisorSys()}].concat(b.advisor.slice(0,-1).map(function(m){return {role:m.role,content:m.content}}));
+  chatAbort=new AbortController();
   try{
     await streamChat(api,msgs,function(d){
       b.advisor[idx].content+=d;
-      const nodes=document.querySelectorAll('#advisorBody .msg.ai');
-      const last=nodes[nodes.length-1]; if(last) last.textContent=b.advisor[idx].content;
-    });
-    saveSeries(); renderAdvisor();
-  }catch(e){ b.advisor[idx].content='（出错）'+(e&&e.message?e.message:e); saveSeries(); renderAdvisor(); }
-  advisorBusy=false;
+      const node=document.getElementById('msg'+idx); if(node) node.textContent=b.advisor[idx].content;
+    }, chatAbort.signal);
+  }catch(e){
+    if(isAbort(e)){ if(!b.advisor[idx].content) b.advisor[idx].content='（已停止）'; }
+    else b.advisor[idx].content='（出错）'+(e&&e.message?e.message:e)+'\n（点「🔄 重新生成」可重试）';
+  }
+  chatAbort=null; advisorBusy=false; showStop('advisorStop',false); saveSeries(); renderAdvisor();
+}
+async function advisorRegen(i){
+  const b=curBook(); const s=curSeries(); if(!b||!s) return;
+  const m=(b.advisor||[])[i]; if(!m||m.role!=='assistant') return;
+  const api=roleApi('advisor'); if(!api){toast('请先配置 API');return}
+  if(advisorBusy){toast('责编正在回复…');return}
+  advisorBusy=true;
+  m.content=''; renderAdvisor(); showStop('advisorStop',true);
+  const msgs=[{role:'system',content:advisorSys()}].concat(b.advisor.slice(0,i).map(function(x){return {role:x.role,content:x.content}}));
+  chatAbort=new AbortController();
+  try{
+    await streamChat(api,msgs,function(d){
+      m.content+=d;
+      const node=document.getElementById('msg'+i); if(node) node.textContent=m.content;
+    }, chatAbort.signal);
+  }catch(e){
+    if(isAbort(e)){ if(!m.content) m.content='（已停止）'; }
+    else m.content='（出错）'+(e&&e.message?e.message:e)+'\n（点「🔄 重新生成」可重试）';
+  }
+  chatAbort=null; advisorBusy=false; showStop('advisorStop',false); saveSeries(); renderAdvisor();
+}
+function advisorEdit(i){
+  const b=curBook(); if(!b) return;
+  const arr=b.advisor||[]; const m=arr[i]; if(!m||m.role!=='user') return;
+  const text=m.content||'';
+  const n=(arr[i+1] && arr[i+1].role==='assistant')?2:1;
+  arr.splice(i,n); saveSeries(); renderAdvisor();
+  const el=document.getElementById('advisorInput'); if(el){ el.value=text; el.focus(); }
+  toast('已撤回，修改后可重新发送');
+}
+function advisorDel(i){
+  const b=curBook(); if(!b) return;
+  if(!confirm('删除这条消息？')) return;
+  (b.advisor||[]).splice(i,1); saveSeries(); renderAdvisor();
 }
 async function advisorAdopt(i){
   const b=curBook(); const s=curSeries(); if(!b||!s) return;
@@ -629,6 +674,7 @@ function renderAuthor(){
       +'<div class="field"><label>正文</label><textarea id="draftContent" style="min-height:220px" oninput="draftField(\'content\',this.value)">'+esc(ch.content||'')+'</textarea></div>'
       +'<div class="row-actions"><button class="btn" onclick="authorAI(\'write\')">✨ AI 写本章</button><button class="btn ghost" onclick="authorAI(\'continue\')">✨ AI 续写</button>'
       +(ch.status!=='submitted'?'<button class="btn ghost" onclick="submitChapter(\''+ch.id+'\')">📤 提交给主编</button>':'<button class="btn ghost" onclick="withdrawChapter(\''+ch.id+'\')">↩ 撤回</button>')
+      +'<button class="btn ghost" id="authorStop" style="display:none" onclick="stopStream()">■ 停止</button>'
       +'</div>'
       +'<div class="sub" id="authorOut" style="margin-top:8px;white-space:pre-wrap"></div></div>';
   }
@@ -669,7 +715,7 @@ async function authorAI(mode){
   if(!ch){toast('先选一份草稿');return}
   const api=roleApi('author'); if(!api){toast('请先配置 API');return}
   if(authorBusy){toast('作者正在写…');return}
-  authorBusy=true;
+  authorBusy=true; showStop('authorStop',true);
   const out=document.getElementById('authorOut'); if(out) out.textContent='作者正在写…';
   const official=(b.chapters||[]).filter(function(c){return c.status==='official'}).sort(function(a,c){return (a.no||0)-(c.no||0)});
   const prev=official.length?official[official.length-1]:null;
@@ -685,17 +731,26 @@ async function authorAI(mode){
   const base=(mode==='continue')?cur:'';
   if(mode==='continue') user+='请从下面已有正文的结尾接着往下写（不要重复已有内容）。\n【已有正文结尾】\n'+cur.slice(-1500);
   let text='';
+  chatAbort=new AbortController();
   try{
     await streamChat(api,[{role:'system',content:sys},{role:'user',content:user}],function(d){
       text+=d; if(out) out.textContent=text;
       const ta=document.getElementById('draftContent'); if(ta) ta.value=base+text;
-    });
+    }, chatAbort.signal);
     ch.content=base+text; ch.updatedAt=Date.now(); saveSeries();
     const ta=document.getElementById('draftContent'); if(ta) ta.value=ch.content;
     if(out) out.textContent='✅ 已写入正文';
     toast('已写入正文');
-  }catch(e){ if(out) out.textContent='失败：'+(e&&e.message?e.message:e); toast('生成失败：'+(e&&e.message?e.message:e),5000) }
-  authorBusy=false;
+  }catch(e){
+    if(isAbort(e)){
+      if(text){ ch.content=base+text; ch.updatedAt=Date.now(); saveSeries(); const ta=document.getElementById('draftContent'); if(ta) ta.value=ch.content; }
+      if(out) out.textContent='已停止';
+    } else {
+      if(out) out.textContent='失败：'+(e&&e.message?e.message:e);
+      toast('生成失败：'+(e&&e.message?e.message:e),5000);
+    }
+  }
+  chatAbort=null; authorBusy=false; showStop('authorStop',false);
 }
 
 /* ================= 主编 ================= */
@@ -981,8 +1036,8 @@ async function testApi(id){
 function renderAbout(){ const el=document.getElementById('syncTag'); if(el) el.textContent=(account&&account.token)?('已登录：'+(account.email||'')):'未登录'; }
 
 /* ================= 流式对话 ================= */
-async function streamChat(api, messages, onDelta){
-  const res=await fetch(api.url+'/chat/completions',{method:'POST',headers:hdr(api),body:JSON.stringify({model:api.model,messages:messages,stream:true})});
+async function streamChat(api, messages, onDelta, signal){
+  const res=await fetch(api.url+'/chat/completions',{method:'POST',headers:hdr(api),body:JSON.stringify({model:api.model,messages:messages,stream:true}),signal:signal});
   if(!res.ok){ let t=''; try{t=await res.text()}catch(e){} throw new Error('HTTP '+res.status+' '+t.slice(0,200)); }
   const reader=res.body.getReader(); const dec=new TextDecoder(); let buf='', out='';
   while(true){
