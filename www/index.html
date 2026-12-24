@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="2.4.1">
+<meta name="app-version" content="2.4.2">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -89,7 +89,6 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
       <div class="settings-list">
         <button class="settings-item" onclick="openSub('account')"><span class="si-icon">👤</span><span class="si-text">账号与同步</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSub('api')"><span class="si-icon">🔑</span><span class="si-text">API 配置</span><span class="si-chev">›</span></button>
-        <button class="settings-item" onclick="openSub('image')"><span class="si-icon">🎨</span><span class="si-text">图像生成</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSub('about')"><span class="si-icon">ℹ️</span><span class="si-text">关于</span><span class="si-chev">›</span></button>
       </div>
     </div>
@@ -102,22 +101,6 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
         <div class="sub" style="margin-top:10px">与「智灵阁」共用同一份 API：登录同一账号后会自动同步。</div>
       </div>
     </div>
-    <div class="settings-sub" id="sub-image" hidden>
-      <button class="sub-back" onclick="closeSub()">‹ 返回</button><h2 class="sub-title">图像生成</h2>
-      <div class="list-card">
-        <div class="field"><label>生图模型</label><input id="imgModel" placeholder="nano-banana-2 / gpt-image-2 / flux-2-pro" oninput="imgField('imgModel',this.value)"></div>
-        <div class="field"><label>尺寸</label>
-          <select id="imgSize" onchange="imgField('imgSize',this.value)">
-            <option value="1024x1024">1024x1024（方形）</option>
-            <option value="1536x1024">1536x1024（横向）</option>
-            <option value="1024x1536">1024x1536（竖向）</option>
-            <option value="2048x2048">2048x2048（高清）</option>
-          </select>
-        </div>
-        <div class="sub">用「默认 API」的地址和 Key，调 OpenAI 兼容的 /images/generations。</div>
-      </div>
-    </div>
-
     <div class="settings-sub" id="sub-about" hidden>
       <button class="sub-back" onclick="closeSub()">‹ 返回</button><h2 class="sub-title">关于</h2>
       <div class="list-card">
@@ -245,7 +228,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 /* ================= 基础 ================= */
 const LS={get(k,d){try{const v=localStorage.getItem('bl_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bl_'+k,JSON.stringify(v))}catch(e){}}};
 const DEF_SERVER='http://101.201.152.187:8090';
-const APP_VERSION='2.4.1';
+const APP_VERSION='2.4.2';
 let settings=LS.get('settings',{server:DEF_SERVER,defaultApiId:null});
 let apis=LS.get('apis',[]);
 let account=LS.get('account',null);
@@ -284,7 +267,6 @@ function openSub(name){
   if(name==='account') renderAccount();
   if(name==='api') renderApis();
   if(name==='about') renderAbout();
-  if(name==='image') fillImageSettings();
 }
 function closeSub(){ const home=document.getElementById('settingsHome'); if(home) home.hidden=false; document.querySelectorAll('.settings-sub').forEach(function(s){s.hidden=true}); }
 function goBackFromSettings(){ go('pageWrite'); }
@@ -386,16 +368,16 @@ function roleApi(kind){
   const b=curBook();
   if(kind==='advisor') return apiInUse(b&&b.advisorApiId);
   if(kind==='author') return apiInUse(b&&b.authorApiId);
-  if(kind==='artist') return apiInUse(b&&b.artistApiId);
+  if(kind==='artist'){ const ab=artistBook(); return apiInUse(ab&&ab.artistApiId); }
   return getDefaultApi();
 }
 function setRoleApiBtn(id, api){ const b=document.getElementById(id); if(b) b.textContent='API: '+((api&&api.name)||'未配置')+' ▾'; }
 let pickerKind='advisor', pickerBookId=null;
 function openApiPicker(kind){
-  pickerKind=kind; pickerBookId=currentBookId;
+  pickerKind=kind; pickerBookId=(kind==='artist')?artistBookId:currentBookId;
   const titles={editor:'主编 API',advisor:'责编 API',author:'作者 API',artist:'画师 API'};
   document.getElementById('apiPickTitle').textContent=titles[kind]||'选择 API';
-  const def=getDefaultApi(); const s=curSeries(); const b=curBook();
+  const def=getDefaultApi(); const s=curSeries(); const b=(kind==='artist')?artistBook():curBook();
   let curId=null;
   if(kind==='editor') curId=s&&s.editorApiId;
   else if(b) curId=(kind==='advisor'?b.advisorApiId:kind==='author'?b.authorApiId:b.artistApiId);
@@ -879,14 +861,18 @@ async function acceptChapter(bookId,chapterId){
 
 /* ================= 画师（图像生成） ================= */
 let artistBookId=null;
-function imgField(k,v){ settings[k]=v; LS.set('settings',settings); }
-function fillImageSettings(){
-  const im=document.getElementById('imgModel'); if(im) im.value=settings.imgModel||'nano-banana-2';
-  const isz=document.getElementById('imgSize'); if(isz) isz.value=settings.imgSize||'1024x1024';
+function artistBook(){ const s=curSeries(); if(!s) return null; return (s.books||[]).find(function(b){return b.id===artistBookId})||null; }
+function artistApi(){ const b=artistBook(); return apiInUse(b&&b.artistApiId); }
+function artistModel(){
+  const api=artistApi(); const k=api?api.id:'default';
+  const map=settings.imgModels||{};
+  return map[k]||'nano-banana-2';
 }
-async function generateImage(prompt, apiArg){
+function artistSetModel(v){ const api=artistApi(); const k=api?api.id:'default'; settings.imgModels=settings.imgModels||{}; settings.imgModels[k]=v; LS.set('settings',settings); }
+function artistSetSize(v){ settings.imgSize=v; LS.set('settings',settings); }
+async function generateImage(prompt, apiArg, modelArg){
   const api=apiArg||getDefaultApi(); if(!api) throw new Error('请先配置 API');
-  const model=(settings.imgModel||'nano-banana-2').trim();
+  const model=(modelArg||'nano-banana-2').trim();
   const size=(settings.imgSize||'1024x1024');
   const res=await fetch(api.url+'/images/generations',{method:'POST',headers:hdr(api),body:JSON.stringify({model:model,prompt:prompt,size:size,n:1})});
   let j={}; try{ j=await res.json(); }catch(e){}
@@ -904,12 +890,19 @@ function openArtist(){
 }
 function renderArtist(){
   const s=curSeries(); if(!s) return;
-  setRoleApiBtn('artistApiBtn', roleApi('artist'));
+  const api=artistApi();
+  setRoleApiBtn('artistApiBtn', api);
   const books=s.books||[];
   let h='<div class="list-card"><div class="title">书</div><div class="row-actions" style="margin-top:8px">'
     +books.map(function(b,i){ const on=(b.id===artistBookId); return '<button class="btn sm '+(on?'':'ghost')+'" onclick="artistBookId=\''+b.id+'\';renderArtist()">'+esc(bookDisplay(b,i))+'</button>'; }).join('')
     +'</div></div>';
-  const b=books.find(function(x){return x.id===artistBookId});
+  h+='<div class="list-card"><div class="title">出图设置</div>'
+    +'<div class="sub" style="margin-top:6px">接口：'+esc(api?api.name:'未配置')+'（右上角「API ▾」切换）</div>'
+    +'<div class="field" style="margin-top:8px"><label>生图模型（按 API 分别记住）</label><input value="'+esc(artistModel())+'" placeholder="nano-banana-2 / gpt-image-2 / flux-2-pro" oninput="artistSetModel(this.value)"></div>'
+    +'<div class="field"><label>尺寸</label><select onchange="artistSetSize(this.value)">'
+    +['1024x1024','1536x1024','1024x1536','2048x2048'].map(function(v){ return '<option value="'+v+'"'+(settings.imgSize===v?' selected':'')+'>'+v+'</option>'; }).join('')
+    +'</select></div></div>';
+  const b=artistBook();
   if(!b){ h+='<div class="empty">还没有作品</div>'; }
   else{
     h+='<div class="list-card"><div class="title">封面</div>';
@@ -918,7 +911,7 @@ function renderArtist(){
     h+='<div class="list-card"><div class="field"><label>画面描述（提示词）</label><textarea id="artistPrompt" style="min-height:80px" placeholder="如：一个赛博朋克风格的未来城市夜景，霓虹灯，电影海报"></textarea></div>'
       +'<div class="row-actions"><button class="btn ghost sm" onclick="artistAutoPrompt()">✨ 自动带入作品信息</button></div>'
       +'<div class="row-actions" style="margin-top:8px"><button class="btn" onclick="artistGen(\'cover\')">🎨 生成封面</button><button class="btn ghost" onclick="artistGen(\'illu\')">🖼 生成插图</button></div>'
-      +'<div class="sub" style="margin-top:8px">模型 / 尺寸在 设置 → 图像生成 里改；当前：'+esc(settings.imgModel||'nano-banana-2')+'。</div></div>';
+      +'<div class="sub" style="margin-top:8px">当前：'+esc(api?api.name:'未配置')+' · '+esc(artistModel())+'</div></div>';
     const illus=b.illustrations||[];
     if(illus.length){
       h+='<div class="list-card"><div class="title">插图（'+illus.length+'）</div><div class="illus-grid">'
@@ -939,7 +932,7 @@ async function artistGen(kind){
   const el=document.getElementById('artistPrompt'); const p=(el.value||'').trim(); if(!p){ toast('先写画面描述'); return; }
   toast('正在生成图片…');
   try{
-    const url=await generateImage(p, roleApi('artist'));
+    const url=await generateImage(p, artistApi(), artistModel());
     if(kind==='cover'){ b.cover=url; }
     else { b.illustrations=b.illustrations||[]; b.illustrations.push({id:uid(),prompt:p,url:url,createdAt:Date.now()}); }
     s.updatedAt=Date.now(); saveSeries(); renderArtist(); toast('已生成');
