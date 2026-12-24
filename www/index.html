@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="2.5.1">
+<meta name="app-version" content="2.6.0">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -231,7 +231,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 /* ================= 基础 ================= */
 const LS={get(k,d){try{const v=localStorage.getItem('bl_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bl_'+k,JSON.stringify(v));return true}catch(e){return false}}};
 const DEF_SERVER='http://101.201.152.187:8090';
-const APP_VERSION='2.5.1';
+const APP_VERSION='2.6.0';
 let settings=LS.get('settings',{server:DEF_SERVER,defaultApiId:null});
 let apis=LS.get('apis',[]);
 let account=LS.get('account',null);
@@ -524,6 +524,24 @@ function worldContext(){
   if(w.evolution) t+='设定演变：\n'+String(w.evolution).slice(-1500)+'\n';
   return t;
 }
+/* 前作承接：上一部书的结局摘要、未回收伏笔、世界大事记 */
+function prevContext(s, book){
+  const ss=s||curSeries(); const bb=book||curBook(); if(!ss||!bb) return '';
+  const arr=ss.books||[]; const idx=arr.indexOf(bb); if(idx<=0) return '';
+  const prevs=arr.slice(0,idx).filter(function(x){ return (x.chapters||[]).some(function(c){return c.status==='official'}); });
+  if(!prevs.length) return '';
+  const last=prevs[prevs.length-1];
+  const offs=(last.chapters||[]).filter(function(c){return c.status==='official'}).sort(function(a,c){return (a.no||0)-(c.no||0)});
+  let t='【前作承接】\n';
+  if(offs.length){
+    const lc=offs[offs.length-1];
+    t+='上一部：'+(last.title||'')+'。结局（'+(cleanChapTitle(lc.title)||('第'+(lc.no||'')+'章'))+'）：'+(lc.summary||String(lc.content||'').slice(-600))+'\n';
+  }
+  let fs=[];
+  prevs.forEach(function(pb){ (pb.foreshadows||[]).forEach(function(f){ if(!f.resolved) fs.push('· ['+(pb.title||'')+'] '+(f.text||'')); }); });
+  if(fs.length) t+='未回收伏笔：\n'+fs.join('\n')+'\n';
+  return t;
+}
 
 /* ================= 作品信息 ================= */
 function openBookInfo(id){ currentBookId=id; const b=curBook(); if(!b){toast('作品不存在');return} go('pageBook'); renderBookInfo(); }
@@ -538,6 +556,17 @@ function renderBookInfo(){
     +'<div class="field"><label>主角</label><input value="'+esc(b.protagonist||'')+'" oninput="bField(\'protagonist\',this.value)"></div>'
     +'<div class="field"><label>起点时间（相对世界观时间线，如：第1部结束后 3 年）</label><input value="'+esc(b.startTime||'')+'" oninput="bField(\'startTime\',this.value)"></div>'
     +'</div>';
+  const pc=prevContext(curSeries(),b);
+  if(pc) h+='<div class="list-card"><div class="title">前作承接（写这一部时自动带入）</div><div class="sub" style="white-space:pre-wrap;margin-top:6px">'+esc(pc)+'</div></div>';
+  b.foreshadows=b.foreshadows||[];
+  h+='<div class="list-card"><div class="title">伏笔（未回收 '+b.foreshadows.filter(function(f){return !f.resolved}).length+'）</div>';
+  b.foreshadows.forEach(function(f,i){
+    h+='<div class="field" style="margin-top:8px"><label>伏笔 '+(i+1)+' '+(f.resolved?'<span class="tag">已回收</span>':'<span class="tag">未回收</span>')+'</label>'
+      +'<input value="'+esc(f.text||'')+'" oninput="fsField('+i+',\'text\',this.value)" placeholder="伏笔内容">'
+      +'<input style="margin-top:6px" value="'+esc(f.planted||'')+'" oninput="fsField('+i+',\'planted\',this.value)" placeholder="埋于（第几章 / 哪一部）">'
+      +'<div class="row-actions" style="margin-top:6px"><button class="btn ghost sm" onclick="fsToggle('+i+')">'+(f.resolved?'标为未回收':'标为已回收')+'</button><button class="btn ghost sm" onclick="fsDel('+i+')">删除</button></div></div>';
+  });
+  h+='<div class="row-actions"><button class="btn" onclick="fsAdd()">＋添加伏笔</button></div></div>';
   h+='<div class="list-card"><div class="row-actions"><button class="btn" onclick="openReader(\''+b.id+'\')">📖 阅读</button><button class="btn ghost" onclick="exportBook()">导出 txt</button></div></div>';
   h+='<div class="list-card"><div class="title">章节（正式 '+offs.length+'）</div>';
   if(!offs.length) h+='<div class="sub">还没有正式章节</div>';
@@ -545,6 +574,10 @@ function renderBookInfo(){
   h+='</div>';
   document.getElementById('bookBody').innerHTML=h;
 }
+function fsAdd(){ const b=curBook(); if(!b) return; b.foreshadows=b.foreshadows||[]; b.foreshadows.push({id:uid(),text:'',planted:'',resolved:false}); saveSeries(); renderBookInfo(); }
+function fsField(i,k,v){ const b=curBook(); if(!b) return; const f=(b.foreshadows||[])[i]; if(!f) return; f[k]=v; saveSeries(); }
+function fsToggle(i){ const b=curBook(); if(!b) return; const f=(b.foreshadows||[])[i]; if(!f) return; f.resolved=!f.resolved; saveSeries(); renderBookInfo(); }
+function fsDel(i){ const b=curBook(); if(!b) return; (b.foreshadows||[]).splice(i,1); saveSeries(); renderBookInfo(); }
 function cleanChapTitle(t){ return String(t||'').replace(/^第\d+章\s*/,'').trim(); }
 
 /* ================= 责编 ================= */
@@ -571,7 +604,7 @@ function renderAdvisor(){
 }
 function advisorSys(){
   const s=curSeries(); const b=curBook(); if(!s||!b) return '';
-  return '你是这部小说（书系：'+(s.name||'')+'）的「责编（策划编辑）」，负责和作者讨论世界观、起源、规则/力量体系、人物、大纲。结合下面已有设定给出具体建议；发现新的设定或人物请明确写出来。\n'+worldContext()+'\n【本书】书名：'+(b.title||'')+'\n简介：'+(b.synopsis||'')+'\n主角：'+(b.protagonist||'')+'\n起点时间：'+(b.startTime||'');
+  return '你是这部小说（书系：'+(s.name||'')+'）的「责编（策划编辑）」，负责和作者讨论世界观、起源、规则/力量体系、人物、大纲。结合下面已有设定给出具体建议；发现新的设定或人物请明确写出来。\n'+worldContext()+prevContext(s,b)+'\n【本书】书名：'+(b.title||'')+'\n简介：'+(b.synopsis||'')+'\n主角：'+(b.protagonist||'')+'\n起点时间：'+(b.startTime||'');
 }
 async function advisorSend(){
   const b=curBook(); const s=curSeries(); if(!b||!s) return;
@@ -766,7 +799,7 @@ async function authorAI(mode){
   const official=(b.chapters||[]).filter(function(c){return c.status==='official'}).sort(function(a,c){return (a.no||0)-(c.no||0)});
   const prev=official.length?official[official.length-1]:null;
   const sys='你是这部小说的作者。根据世界观、设定和本章大纲写正文；严格延续已有人物、设定、文风，不要编造与设定矛盾的内容。直接输出正文，不要解释，不要复述提示。';
-  let user=worldContext()+'\n【本书】书名：'+(b.title||'')+'\n简介：'+(b.synopsis||'')+'\n主角：'+(b.protagonist||'')+'\n起点时间：'+(b.startTime||'')+'\n';
+  let user=worldContext()+prevContext(s,b)+'\n【本书】书名：'+(b.title||'')+'\n简介：'+(b.synopsis||'')+'\n主角：'+(b.protagonist||'')+'\n起点时间：'+(b.startTime||'')+'\n';
   if(official.length){
     const recent=official.slice(-3);
     user+='【前情提要（最近 '+recent.length+' 章）】\n'+recent.map(function(c){return '第'+(c.no||'')+'章 '+(c.title||'')+'：'+(c.summary||String(c.content||'').slice(0,200))}).join('\n')+'\n';
@@ -841,7 +874,7 @@ async function reviewChapter(bookId,chapterId){
   c.review='__BUSY__'; saveSeries(); renderReview();
   const w=s.world;
   const sys='你是这部小说的「主编」。对照世界观（起源、规则、人物池、设定演变）检查这一章：与设定是否矛盾（人物性格、能力、地点、时间线、已发生事件）、逻辑漏洞、前后不一致；如果有问题给出具体修改建议；没问题就说“可以收录”。用简洁中文分「问题」「建议」输出。';
-  let user=worldContext()+'\n【书系】'+(s.name||'')+'\n【本书】'+(b.title||'')+'\n简介：'+(b.synopsis||'')+'\n【待审章节】'+(c.title||'')+'\n'+String(c.content||'').slice(0,6000);
+  let user=worldContext()+prevContext(s,b)+'\n【书系】'+(s.name||'')+'\n【本书】'+(b.title||'')+'\n简介：'+(b.synopsis||'')+'\n【待审章节】'+(c.title||'')+'\n'+String(c.content||'').slice(0,6000);
   let text='';
   try{
     await streamChat(api,[{role:'system',content:sys},{role:'user',content:user}],function(d){ text+=d; const el=document.getElementById('rv-'+chapterId); if(el) el.textContent=text; });
@@ -865,7 +898,9 @@ async function acceptChapter(bookId,chapterId){
   toast('📝 主编正在收录并更新世界观…',0);
   const w=s.world;
   const existing=(w.chars||[]).map(function(x){return '· '+(x.name||'')+'：'+(x.desc||'')+(x.status?('（状态：'+x.status+'）'):'')}).join('\n');
-  const prompt='从下面这章正式收录的小说内容里做两件事：\n1) 写一段 150 字以内的本章摘要（summary）；\n2) 提取需要更新的世界观条目：新出现的人物（chars）、世界设定的变化/大事（evolution，短段落）。\n只输出 JSON（不要解释、不要代码块）：\n{"summary":"","chars":[{"name":"","desc":"","status":""}],"evolution":""}\n已有世界观人物池：\n'+(existing||'（无）')+'\n已有设定演变：\n'+String(w.evolution||'').slice(-1500)+'\n\n章节内容：\n'+String(c.content||'').slice(0,8000);
+  const existingF=(b.foreshadows||[]).filter(function(f){return !f.resolved}).map(function(f){return '· '+(f.text||'')}).join('\n');
+  const pc=prevContext(s,b);
+  const prompt='从下面这章正式收录的小说内容里做四件事：\n1) 写一段 150 字以内的本章摘要（summary）；\n2) 提取需要更新的世界观条目：新出现的人物（chars）、世界设定的变化/大事（evolution，短段落）；\n3) 提取本章新埋下的伏笔（foreshadows，字符串数组，没有就空数组）；\n4) 列出本章回收的伏笔（resolved，从后面「已有未回收伏笔」里挑原文，没有就空数组）。\n只输出 JSON（不要解释、不要代码块）：\n{"summary":"","chars":[{"name":"","desc":"","status":""}],"evolution":"","foreshadows":[""],"resolved":[""]}\n'+(pc?('前作信息（请对齐，别吃书）：\n'+pc+'\n'):'')+'已有世界观人物池：\n'+(existing||'（无）')+'\n已有设定演变：\n'+String(w.evolution||'').slice(-1500)+'\n已有未回收伏笔：\n'+(existingF||'（无）')+'\n\n章节内容：\n'+String(c.content||'').slice(0,8000);
   try{
     const res=await fetch(api.url+'/chat/completions',{method:'POST',headers:hdr(api),body:JSON.stringify({model:api.model,stream:false,messages:[{role:'user',content:prompt}]})});
     const j=await res.json();
@@ -882,6 +917,23 @@ async function acceptChapter(bookId,chapterId){
       else w.chars.push({id:uid(),name:nc.name,desc:nc.desc||'',status:nc.status||''});
     });
     if(d.evolution){ w.evolution=(w.evolution?w.evolution+'\n':'')+'['+(b.title||'')+' · '+cleanChapTitle(c.title)+'] '+d.evolution; }
+    if(d.foreshadows && d.foreshadows.length){
+      b.foreshadows=b.foreshadows||[];
+      d.foreshadows.forEach(function(t){
+        const tx=String(t||'').trim(); if(!tx) return;
+        if(!b.foreshadows.some(function(f){return f.text===tx})) b.foreshadows.push({id:uid(),text:tx,planted:'第'+(c.no||'')+'章 '+cleanChapTitle(c.title),resolved:false});
+      });
+    }
+    if(d.resolved && d.resolved.length){
+      b.foreshadows=b.foreshadows||[];
+      d.resolved.forEach(function(t){
+        const tx=String(t||'').trim(); if(!tx) return;
+        b.foreshadows.forEach(function(f){
+          if(f.resolved) return; const ft=String(f.text||'').trim(); if(!ft) return;
+          if(ft.indexOf(tx)>=0 || tx.indexOf(ft)>=0) f.resolved=true;
+        });
+      });
+    }
     const offs=(b.chapters||[]).filter(function(x){return x.status==='official'});
     c.status='official'; c.no=offs.length+1; c.updatedAt=Date.now();
     s.updatedAt=Date.now(); saveSeries(); renderReview(); hideToast(); toast('已收录为第'+c.no+'章，世界观已更新');
