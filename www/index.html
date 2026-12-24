@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="1.0.0">
+<meta name="app-version" content="2.0.0">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -13,7 +13,8 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .page{display:none;height:100%;flex-direction:column}
 .page.active{display:flex}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;background:var(--bg2);border-bottom:1px solid var(--border);padding-top:calc(env(safe-area-inset-top) + 14px)}
-.topbar h1{font-size:17px;font-weight:600}
+.topbar h1{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar .tb-actions{display:flex;gap:6px;flex-shrink:0}
 .content{flex:1;overflow-y:auto;padding:16px;padding-bottom:90px}
 .btn{background:var(--accent);color:#fff;border:none;border-radius:10px;padding:10px 14px;font-size:13px;cursor:pointer;font-family:inherit}
 .btn.ghost{background:var(--card);border:1px solid var(--border);color:var(--text)}
@@ -48,35 +49,37 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .msg.me{background:var(--accent);color:#fff;margin-left:auto;max-width:85%}
 .reader{line-height:1.9;white-space:normal;word-break:break-word}
 .reader p{margin:0 0 12px}
+/* 书系页方块 */
+.editor-bar{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--accent);border-radius:14px;padding:16px;color:var(--text);font-family:inherit;font-size:15px;cursor:pointer;margin-bottom:12px}
+.editor-bar .role{font-size:16px;font-weight:600;color:var(--accent)}
+.pair{display:flex;gap:10px;margin-bottom:12px}
+.half{flex:1;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;color:var(--text);font-family:inherit;font-size:14px;cursor:pointer;text-align:left}
+.half .role{font-size:15px;font-weight:500}
+.half .sub{font-size:12px;color:var(--text2);margin-top:4px;word-break:break-all}
+.half.ghost{opacity:.65}
+.pair-sub{display:flex;gap:8px;margin:-6px 0 14px 2px}
+.link-btn{background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;padding:2px 0;font-family:inherit}
+.shelf-card{background:linear-gradient(160deg,#232838,#1a1e29);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:12px;cursor:pointer}
+.shelf-cover{width:100%;height:120px;border-radius:10px;background:linear-gradient(135deg,#3a3357,#22283a);display:flex;align-items:center;justify-content:center;font-size:34px;margin-bottom:10px}
 </style>
 </head>
 <body>
 
-<div class="page active" id="pageShelf">
-  <div class="topbar"><h1>书架</h1><div style="display:flex;gap:6px"><button class="btn sm" onclick="openBookModal()">＋新建</button><button class="btn ghost sm" onclick="go('pageSettings')">⚙</button></div></div>
-  <div class="content">
-    <div id="shelfList"></div>
-  </div>
+<!-- 写小说：书系列表 -->
+<div class="page active" id="pageWrite">
+  <div class="topbar"><h1>写小说</h1><div class="tb-actions"><button class="btn sm" onclick="openSeriesModal()">＋书系</button><button class="btn ghost sm" onclick="go('pageSettings')">⚙</button></div></div>
+  <div class="content"><div id="seriesList"></div></div>
 </div>
 
-<div class="page" id="pageBook">
-  <div class="topbar"><button class="btn ghost sm" onclick="go('pageShelf')">‹ 书架</button><h1 id="bookTitle">作品</h1><div></div></div>
-  <div class="content" id="bookContent">
-    <div class="row-actions" style="margin-bottom:12px">
-      <button class="btn sm" id="btabSetting" onclick="bookTabSet('setting')">设定</button>
-      <button class="btn sm ghost" id="btabChars" onclick="bookTabSet('chars')">角色</button>
-      <button class="btn sm ghost" id="btabAdvisor" onclick="bookTabSet('advisor')">责编</button>
-      <button class="btn sm ghost" id="btabMem" onclick="bookTabSet('mem')">记忆</button>
-      <button class="btn sm ghost" id="btabAuthor" onclick="bookTabSet('author')">作者</button>
-      <button class="btn sm ghost" id="btabReview" onclick="bookTabSet('review')">主编</button>
-      <button class="btn sm ghost" id="btabRead" onclick="bookTabSet('read')">阅读</button>
-    </div>
-    <div id="bookBox"></div>
-  </div>
+<!-- 书架：看小说 -->
+<div class="page" id="pageShelf">
+  <div class="topbar"><h1>书架</h1><div class="tb-actions"><button class="btn ghost sm" onclick="go('pageSettings')">⚙</button></div></div>
+  <div class="content"><div id="shelfList"></div></div>
 </div>
 
+<!-- 设置 -->
 <div class="page" id="pageSettings">
-  <div class="topbar"><button class="btn ghost sm" onclick="go('pageShelf')">‹ 返回</button><h1>设置</h1><div></div></div>
+  <div class="topbar"><button class="btn ghost sm" onclick="goBackFromSettings()">‹ 返回</button><h1>设置</h1><div></div></div>
   <div class="content">
     <div id="settingsHome">
       <div class="settings-list">
@@ -85,28 +88,19 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
         <button class="settings-item" onclick="openSub('about')"><span class="si-icon">ℹ️</span><span class="si-text">关于</span><span class="si-chev">›</span></button>
       </div>
     </div>
-
-    <div class="settings-sub" id="sub-account" hidden>
-      <button class="sub-back" onclick="closeSub()">‹ 返回</button>
-      <h2 class="sub-title">账号与同步</h2>
-      <div class="list-card" id="accountBox"></div>
-    </div>
-
+    <div class="settings-sub" id="sub-account" hidden><button class="sub-back" onclick="closeSub()">‹ 返回</button><h2 class="sub-title">账号与同步</h2><div class="list-card" id="accountBox"></div></div>
     <div class="settings-sub" id="sub-api" hidden>
-      <button class="sub-back" onclick="closeSub()">‹ 返回</button>
-      <h2 class="sub-title">API 配置</h2>
+      <button class="sub-back" onclick="closeSub()">‹ 返回</button><h2 class="sub-title">API 配置</h2>
       <div class="list-card">
         <div class="row-actions"><button class="btn ghost" onclick="openApiModal()">＋添加 API</button></div>
         <div id="apiList" style="margin-top:12px;display:flex;flex-direction:column;gap:10px"></div>
         <div class="sub" style="margin-top:10px">与「智灵阁」共用同一份 API：登录同一账号后会自动同步。</div>
       </div>
     </div>
-
     <div class="settings-sub" id="sub-about" hidden>
-      <button class="sub-back" onclick="closeSub()">‹ 返回</button>
-      <h2 class="sub-title">关于</h2>
+      <button class="sub-back" onclick="closeSub()">‹ 返回</button><h2 class="sub-title">关于</h2>
       <div class="list-card">
-        <div class="row"><span>版本</span><span class="tag" id="verTag">v0.1.0</span></div>
+        <div class="row"><span>版本</span><span class="tag" id="verTag">v2.0.0</span></div>
         <div class="row" style="margin-top:8px"><span>云同步</span><span class="sub" id="syncTag">未登录</span></div>
         <div class="sub" style="margin-top:8px">笔灵 · 小说写作平台（手机版）</div>
       </div>
@@ -114,8 +108,45 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
   </div>
 </div>
 
+<!-- 书系 -->
+<div class="page" id="pageSeries">
+  <div class="topbar"><button class="btn ghost sm" onclick="go('pageWrite')">‹ 写小说</button><h1 id="seriesTitle"></h1><div class="tb-actions"><button class="btn ghost sm" onclick="openWorld()">🌍 世界观</button><button class="btn sm" onclick="newBook()">＋新建</button></div></div>
+  <div class="content"><div id="seriesBody"></div></div>
+</div>
+
+<!-- 世界观 -->
+<div class="page" id="pageWorld">
+  <div class="topbar"><button class="btn ghost sm" onclick="openSeries(currentSeriesId)">‹ 书系</button><h1>世界观</h1><div></div></div>
+  <div class="content"><div id="worldBody"></div></div>
+</div>
+
+<!-- 作品信息 -->
+<div class="page" id="pageBook">
+  <div class="topbar"><button class="btn ghost sm" onclick="openSeries(currentSeriesId)">‹ 书系</button><h1 id="bookTitle2">作品</h1><div></div></div>
+  <div class="content"><div id="bookBody"></div></div>
+</div>
+
+<!-- 责编 -->
+<div class="page" id="pageAdvisor">
+  <div class="topbar"><button class="btn ghost sm" onclick="openSeries(currentSeriesId)">‹ 书系</button><h1 id="advisorTitle">责编</h1><div></div></div>
+  <div class="content"><div id="advisorBody"></div></div>
+</div>
+
+<!-- 作者 -->
+<div class="page" id="pageAuthor">
+  <div class="topbar"><button class="btn ghost sm" onclick="openSeries(currentSeriesId)">‹ 书系</button><h1 id="authorTitle">作者</h1><div></div></div>
+  <div class="content"><div id="authorBody"></div></div>
+</div>
+
+<!-- 主编 -->
+<div class="page" id="pageReview">
+  <div class="topbar"><button class="btn ghost sm" onclick="openSeries(currentSeriesId)">‹ 书系</button><h1>主编</h1><div></div></div>
+  <div class="content"><div id="reviewBody"></div></div>
+</div>
+
+<!-- 阅读 -->
 <div class="page" id="pageRead">
-  <div class="topbar"><button class="btn ghost sm" onclick="go('pageBook');bookTabSet('read')">‹ 目录</button><h1 id="readTitle">阅读</h1><div style="display:flex;gap:6px"><button class="btn ghost sm" onclick="readerFont(-1)">A-</button><button class="btn ghost sm" onclick="readerFont(1)">A+</button></div></div>
+  <div class="topbar"><button class="btn ghost sm" onclick="go('pageShelf')">‹ 书架</button><h1 id="readTitle">阅读</h1><div class="tb-actions"><button class="btn ghost sm" onclick="readerFont(-1)">A-</button><button class="btn ghost sm" onclick="readerFont(1)">A+</button><button class="btn ghost sm" onclick="openToc()">目录</button></div></div>
   <div class="content" id="readContent">
     <div class="reader" id="readBox"></div>
     <div class="row-actions" style="margin-top:16px;justify-content:space-between">
@@ -126,128 +157,112 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 </div>
 
 <div class="tabbar">
-  <button class="active" data-tab="pageShelf" onclick="go('pageShelf')"><span class="icon">📚</span>书架</button>
-  <button data-tab="pageSettings" onclick="go('pageSettings')"><span class="icon">⚙</span>设置</button>
+  <button class="active" data-tab="pageWrite" onclick="go('pageWrite')"><span class="icon">✍</span>写小说</button>
+  <button data-tab="pageShelf" onclick="go('pageShelf')"><span class="icon">📚</span>书架</button>
 </div>
 
-<div class="modal" id="apiModal" onclick="if(event.target===this)closeApiModal()">
+<!-- 弹窗 -->
+<div class="modal" id="seriesModal" onclick="if(event.target===this)closeModal('seriesModal')">
+  <div class="sheet">
+    <h2>新建书系</h2>
+    <div class="field"><label>书系名（比如：第一部 / 赛博修仙系列）</label><input id="seriesName" placeholder="书系名"></div>
+    <div class="row-actions" style="justify-content:flex-end"><button class="btn ghost" onclick="closeModal('seriesModal')">取消</button><button class="btn" onclick="createSeries()">创建</button></div>
+  </div>
+</div>
+<div class="modal" id="bookModal" onclick="if(event.target===this)closeModal('bookModal')">
+  <div class="sheet">
+    <h2>新建一组（责编 + 作者）</h2>
+    <div class="field"><label>书名（比如：第1部）</label><input id="bookName" placeholder="书名"></div>
+    <div class="row-actions" style="justify-content:flex-end"><button class="btn ghost" onclick="closeModal('bookModal')">取消</button><button class="btn" onclick="createBook()">创建</button></div>
+  </div>
+</div>
+<div class="modal" id="apiModal" onclick="if(event.target===this)closeModal('apiModal')">
   <div class="sheet">
     <h2 id="apiModalTitle">添加 API</h2>
     <div class="field"><label>配置名称</label><input id="apName" placeholder="比如：中转站"></div>
     <div class="field"><label>接口地址（BaseURL，结尾带 /v1）</label><input id="apUrl" placeholder="https://api.uplinkswitch.com/v1"></div>
     <div class="field"><label>API Key</label><input id="apKey" type="password" placeholder="sk-..."></div>
     <div class="field"><label>模型</label><input id="apModel" placeholder="模型名"></div>
-    <div class="row-actions" style="justify-content:flex-end">
-      <button class="btn ghost" onclick="closeApiModal()">取消</button>
-      <button class="btn" onclick="saveApi()">保存</button>
-    </div>
+    <div class="row-actions" style="justify-content:flex-end"><button class="btn ghost" onclick="closeModal('apiModal')">取消</button><button class="btn" onclick="saveApi()">保存</button></div>
   </div>
 </div>
-
-<div class="modal" id="bookModal" onclick="if(event.target===this)closeBookModal()">
-  <div class="sheet">
-    <h2>新建作品</h2>
-    <div class="field"><label>书名</label><input id="bookName" placeholder="书名"></div>
-    <div class="row-actions" style="justify-content:flex-end">
-      <button class="btn ghost" onclick="closeBookModal()">取消</button>
-      <button class="btn" onclick="createBook()">创建</button>
-    </div>
-  </div>
+<div class="modal" id="tocModal" onclick="if(event.target===this)closeModal('tocModal')">
+  <div class="sheet"><h2>目录</h2><div id="tocList"></div></div>
 </div>
-
-<div class="modal" id="memModal" onclick="if(event.target===this)closeMemModal()">
-  <div class="sheet">
-    <h2 id="memModalTitle">添加记忆</h2>
-    <div class="field"><label>类型</label>
-      <select id="memType">
-        <option>人物</option><option>地点</option><option>物品</option><option>势力</option><option>事件</option><option>规则</option><option>其他</option>
-      </select>
-    </div>
-    <div class="field"><label>名称</label><input id="memName" placeholder="如：主角林尘 / 青云宗 / 灵石"></div>
-    <div class="field"><label>内容/描述</label><textarea id="memDesc" style="min-height:90px" placeholder="这个条目的事实/状态"></textarea></div>
-    <div class="row-actions" style="justify-content:flex-end">
-      <button class="btn ghost" onclick="closeMemModal()">取消</button>
-      <button class="btn" onclick="saveMemory()">保存</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal" id="exportModal" onclick="if(event.target===this)closeExport()">
+<div class="modal" id="exportModal" onclick="if(event.target===this)closeModal('exportModal')">
   <div class="sheet">
     <h2>导出作品</h2>
     <div class="field"><textarea id="exportText" style="min-height:220px" readonly></textarea></div>
-    <div class="row-actions" style="justify-content:flex-end">
-      <button class="btn ghost" onclick="closeExport()">关闭</button>
-      <button class="btn" onclick="copyExport()">复制全文</button>
-    </div>
+    <div class="row-actions" style="justify-content:flex-end"><button class="btn ghost" onclick="closeModal('exportModal')">关闭</button><button class="btn" onclick="copyExport()">复制全文</button></div>
   </div>
 </div>
 
 <div class="toast" id="toast"></div>
 
 <script>
+/* ================= 基础 ================= */
 const LS={get(k,d){try{const v=localStorage.getItem('bl_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bl_'+k,JSON.stringify(v))}catch(e){}}};
 const DEF_SERVER='http://101.201.152.187:8090';
+const APP_VERSION='2.0.0';
 let settings=LS.get('settings',{server:DEF_SERVER,defaultApiId:null});
 let apis=LS.get('apis',[]);
 let account=LS.get('account',null);
 let apisSyncTs=LS.get('apisSyncTs',0);
-let editingApiId=null;
-let books=LS.get('books',[]);
-let currentBookId=null, bookTab='setting';
-const APP_VERSION='1.0.0';
-let advisorBusy=false, authorBusy=false;
-function cleanChapTitle(t){ return String(t||'').replace(/^第\d+章\s*/,'').trim(); }
-let booksSyncTs=LS.get('booksSyncTs', 0), booksSyncTimer=null;
-let readerBookId=null, readerChapterId=null, READ_FONT=LS.get('readFont', 16);
-let currentDraftId=null;
-let editingMemId=null, memFilterType='', memQuery='';
-const MEM_TYPES=['人物','地点','物品','势力','事件','规则','其他'];
+let series=LS.get('series',[]);
+let seriesSyncTs=LS.get('seriesSyncTs',0), syncTimer=null;
+let currentSeriesId=null, currentBookId=null, currentDraftId=null;
+let editingApiId=null, editingCharId=null;
+let readerSeriesId=null, readerBookId=null, readerChapterId=null, READ_FONT=LS.get('readFont',16);
+let advisorBusy=false, authorBusy=false, reviewBusy=false;
 
-function toast(t,ms){ const el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>el.style.display='none', ms||1800); }
-function esc(t){ const d=document.createElement('div'); d.textContent=t==null?'':String(t); return d.innerHTML; }
-function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function toast(t,ms){const el=document.getElementById('toast');el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>el.style.display='none',ms||1800)}
+function esc(t){const d=document.createElement('div');d.textContent=t==null?'':String(t);return d.innerHTML}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function hdr(api){const h={'Content-Type':'application/json'};if(api&&api.key)h['Authorization']='Bearer '+api.key;return h}
+
 function go(page){
-  document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
-  document.getElementById(page).classList.add('active');
-  document.querySelectorAll('.tabbar button').forEach(function(b){ b.classList.toggle('active', b.dataset.tab===page); });
-  const tb=document.querySelector('.tabbar'); if(tb) tb.style.display=(page==='pageBook'||page==='pageRead')?'none':'';
+  document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active')});
+  const el=document.getElementById(page); if(el) el.classList.add('active');
+  const tb=document.querySelector('.tabbar');
+  if(tb) tb.style.display=(page==='pageWrite'||page==='pageShelf')?'':'none';
+  document.querySelectorAll('.tabbar button').forEach(function(b){b.classList.toggle('active',b.dataset.tab===page)});
   closeSub();
+  if(page==='pageWrite') renderWrite();
+  if(page==='pageShelf') renderShelf();
 }
+function openModal(id){ const el=document.getElementById(id); if(el) el.classList.add('open'); }
+function closeModal(id){ const el=document.getElementById(id); if(el) el.classList.remove('open'); }
 function openSub(name){
   const home=document.getElementById('settingsHome'); if(home) home.hidden=true;
-  document.querySelectorAll('.settings-sub').forEach(function(s){ s.hidden=true; });
+  document.querySelectorAll('.settings-sub').forEach(function(s){s.hidden=true});
   const sub=document.getElementById('sub-'+name); if(sub) sub.hidden=false;
   if(name==='account') renderAccount();
   if(name==='api') renderApis();
   if(name==='about') renderAbout();
 }
-function closeSub(){
-  const home=document.getElementById('settingsHome'); if(home) home.hidden=false;
-  document.querySelectorAll('.settings-sub').forEach(function(s){ s.hidden=true; });
-}
-function apiById(id){ return apis.find(function(a){ return a.id===id; }); }
-function getDefaultApi(){ return apis.find(function(a){ return a.id===settings.defaultApiId; }) || apis[0] || null; }
-function base(){ return ((account&&account.url)||settings.server||DEF_SERVER).replace(/\/+$/,''); }
-async function pb(method, path, body){
+function closeSub(){ const home=document.getElementById('settingsHome'); if(home) home.hidden=false; document.querySelectorAll('.settings-sub').forEach(function(s){s.hidden=true}); }
+function goBackFromSettings(){ go('pageWrite'); }
+
+/* ================= 账号 / API 同步 ================= */
+function apiById(id){return apis.find(function(a){return a.id===id})}
+function getDefaultApi(){return apis.find(function(a){return a.id===settings.defaultApiId})||apis[0]||null}
+function base(){return ((account&&account.url)||settings.server||DEF_SERVER).replace(/\/+$/,'')}
+async function pb(method,path,body){
   const headers={'Content-Type':'application/json'};
   const tk=(account&&account.token)||'';
   if(tk) headers['Authorization']='Bearer '+tk;
-  const res=await fetch(base()+path,{ method:method, headers:headers, body:body?JSON.stringify(body):undefined });
-  let j={}; try{ j=await res.json(); }catch(e){}
+  const res=await fetch(base()+path,{method:method,headers:headers,body:body?JSON.stringify(body):undefined});
+  let j={}; try{j=await res.json()}catch(e){}
   if(!res.ok) throw new Error((j.error&&j.error.message)||j.message||('HTTP '+res.status));
   return j;
 }
-
-/* ---------- 账号 ---------- */
 function renderAccount(){
   const el=document.getElementById('accountBox'); if(!el) return;
-  if(account && account.token){
-    el.innerHTML='<div class="sub">已登录：<b>'+esc(account.email||'')+'</b></div>'
-      +'<div class="sub" style="margin-top:6px">服务器：'+esc(account.url||DEF_SERVER)+'</div>'
+  if(account&&account.token){
+    el.innerHTML='<div class="sub">已登录：<b>'+esc(account.email||'')+'</b></div><div class="sub" style="margin-top:6px">服务器：'+esc(account.url||DEF_SERVER)+'</div>'
       +'<div class="row-actions" style="margin-top:10px"><button class="btn" onclick="syncAll()">☁️ 立即同步</button><button class="btn ghost" onclick="logout()">退出登录</button></div>'
-      +'<div class="sub" style="margin-top:8px">登录后与「智灵阁」共用账号，API 配置会自动同步。</div>';
-  } else {
+      +'<div class="sub" style="margin-top:8px">登录后与「智灵阁」共用账号，API 与书系数据会同步。</div>';
+  }else{
     el.innerHTML='<div class="field"><label>服务器地址</label><input id="accUrl" value="'+esc(settings.server||DEF_SERVER)+'"></div>'
       +'<div class="field"><label>邮箱</label><input id="accEmail" placeholder="you@example.com"></div>'
       +'<div class="field"><label>密码（至少 8 位）</label><input id="accPass" type="password" placeholder="••••••••"></div>'
@@ -259,23 +274,19 @@ async function doAuth(register){
   const url=(document.getElementById('accUrl').value||'').trim().replace(/\/+$/,'')||DEF_SERVER;
   const email=(document.getElementById('accEmail').value||'').trim();
   const pass=document.getElementById('accPass').value||'';
-  if(!email||!pass){ toast('邮箱和密码都要填'); return; }
-  if(pass.length<8){ toast('密码至少 8 位'); return; }
-  const prev=account;
-  settings.server=url; LS.set('settings',settings);
+  if(!email||!pass){toast('邮箱和密码都要填');return}
+  if(pass.length<8){toast('密码至少 8 位');return}
+  const prev=account; settings.server=url; LS.set('settings',settings);
   account={url:url,token:'',email:email,userId:''};
   try{
     if(register) await pb('POST','/api/collections/users/records',{email:email,password:pass,passwordConfirm:pass});
     const j=await pb('POST','/api/collections/users/auth-with-password',{identity:email,password:pass});
     account={url:url,token:j.token,email:(j.record&&j.record.email)||email,userId:(j.record&&j.record.id)||''};
     LS.set('account',account); renderAccount(); toast(register?'注册并登录成功':'登录成功');
-    await syncApis(true);
-    await syncBooks(true);
-  }catch(e){ account=prev; LS.set('account',account); renderAccount(); toast('失败：'+(e&&e.message?e.message:e), 5000); }
+    await syncApis(true); await syncSeries(true);
+  }catch(e){account=prev;LS.set('account',account);renderAccount();toast('失败：'+(e&&e.message?e.message:e),5000)}
 }
-function logout(){ account=null; LS.set('account',null); renderAccount(); toast('已退出登录'); }
-
-/* ---------- API 同步（与智灵阁共用 __apis__ 记录） ---------- */
+function logout(){account=null;LS.set('account',null);renderAccount();toast('已退出登录')}
 async function syncApis(silent){
   if(!account||!account.token) return;
   try{
@@ -283,23 +294,491 @@ async function syncApis(silent){
     const rec=(list.items&&list.items[0])||null;
     const remote=(rec&&Array.isArray(rec.messages)&&rec.messages.length)?rec.messages:null;
     const rts=rec?(rec.updatedAt||0):0;
-    if(remote && rts>(apisSyncTs||0)){
-      apis=remote; apisSyncTs=rts; LS.set('apisSyncTs',apisSyncTs); LS.set('apis',apis); renderApis();
-      if(!silent) toast('☁️ API 已从云端更新'); return;
-    }
-    if(apis.length && (apisSyncTs||0)>rts){
+    if(remote&&rts>(apisSyncTs||0)){apis=remote;apisSyncTs=rts;LS.set('apisSyncTs',apisSyncTs);LS.set('apis',apis);renderApis();if(!silent)toast('☁️ API 已从云端更新');return}
+    if(apis.length&&(apisSyncTs||0)>rts){
       const payload={uuid:'__apis__',title:'__apis__',messages:apis,updatedAt:apisSyncTs||Date.now(),owner:account.userId};
       if(rec) await pb('PATCH','/api/collections/conversations/records/'+rec.id,payload);
       else await pb('POST','/api/collections/conversations/records',payload);
     }
-  }catch(e){ if(!silent) toast('同步失败：'+(e&&e.message?e.message:e), 4000); }
+  }catch(e){if(!silent)toast('API 同步失败：'+(e&&e.message?e.message:e),4000)}
 }
-function markApis(){
-  apisSyncTs=Date.now(); LS.set('apisSyncTs',apisSyncTs);
-  syncApis(true);
+function markApis(){apisSyncTs=Date.now();LS.set('apisSyncTs',apisSyncTs);syncApis(true)}
+
+/* ================= 书系数据 ================= */
+function saveSeries(){ seriesSyncTs=Date.now(); LS.set('seriesSyncTs',seriesSyncTs); LS.set('series',series); scheduleSync(); }
+function scheduleSync(){ if(!account||!account.token) return; if(syncTimer) clearTimeout(syncTimer); syncTimer=setTimeout(function(){syncTimer=null;syncSeries(true)},2500); }
+async function syncSeries(silent){
+  if(!account||!account.token) return;
+  try{
+    const list=await pb('GET','/api/collections/conversations/records?perPage=1&filter='+encodeURIComponent("uuid='__biling__'"));
+    const rec=(list.items&&list.items[0])||null;
+    const remote=(rec&&Array.isArray(rec.messages)&&rec.messages.length)?rec.messages:null;
+    const rts=rec?(rec.updatedAt||0):0;
+    if(remote&&rts>(seriesSyncTs||0)){
+      series=remote; seriesSyncTs=rts; LS.set('seriesSyncTs',seriesSyncTs); LS.set('series',series);
+      if(currentSeriesId) renderSeries(); if(document.getElementById('pageWrite').classList.contains('active')) renderWrite();
+      if(!silent) toast('☁️ 书系已从云端更新'); return;
+    }
+    if(series.length&&(seriesSyncTs||0)>rts){
+      const payload={uuid:'__biling__',title:'__biling__',messages:series,updatedAt:seriesSyncTs||Date.now(),owner:account.userId};
+      if(rec) await pb('PATCH','/api/collections/conversations/records/'+rec.id,payload);
+      else await pb('POST','/api/collections/conversations/records',payload);
+    }
+  }catch(e){if(!silent)toast('同步失败：'+(e&&e.message?e.message:e),4000)}
+}
+async function syncAll(){ await syncApis(true); await syncSeries(false); }
+
+function seriesById(id){return series.find(function(s){return s.id===id})}
+function curSeries(){return seriesById(currentSeriesId)}
+function curBook(){const s=curSeries();if(!s)return null;return (s.books||[]).find(function(b){return b.id===currentBookId})||null}
+function bookDisplay(b,idx){ const t=String((b&&b.title)||'').trim(); return t||('第'+(idx+1)+'部'); }
+
+/* 旧数据迁移（0.x 的 books） */
+(function(){
+  try{
+    if(series.length) return;
+    const old=LS.get('books',[]);
+    if(!old.length) return;
+    old.forEach(function(b){
+      series.push({ id:uid(), name:b.title||'书系', createdAt:b.createdAt||Date.now(), updatedAt:Date.now(),
+        world:{ origin:'', rules:'', evolution:'', chars:(b.memory||[]).map(function(m){return {id:uid(),name:m.name||'',desc:m.desc||'',status:''}}) },
+        books:[{ id:uid(), title:b.title||'第1部', synopsis:b.synopsis||'', protagonist:'', startTime:'',
+          advisor:b.advisor||[], chapters:(b.chapters||[]).map(function(c){return {id:c.id||uid(),title:c.title||'',outline:c.outline||'',content:c.content||'',status:c.status||'draft',no:c.no||0,summary:c.summary||'',review:c.review||'',updatedAt:c.updatedAt||Date.now()}}),
+          readProgress:b.readProgress||null }]
+      });
+    });
+    LS.set('series',series);
+  }catch(e){}
+})();
+
+/* ================= 写小说 / 书系列表 ================= */
+function renderWrite(){
+  if(!account){} // 首页也可无账号使用
+  const el=document.getElementById('seriesList'); if(!el) return;
+  if(!series.length){ el.innerHTML='<div class="empty">还没有书系<span class="sub">点右上角「＋书系」，建一个系列（可包含第1部、第2部…）</span></div>'; return; }
+  el.innerHTML=series.map(function(s){
+    const books=(s.books||[]).length;
+    const w=s.world||{};
+    return '<div class="list-card" onclick="openSeries(\''+s.id+'\')"><div class="row"><div><div class="title">'+esc(s.name||'未命名书系')+'</div>'
+      +'<div class="sub">'+books+' 部小说 · 世界观：'+esc(String(w.origin||'').slice(0,30)||'（未填）')+'</div></div>'
+      +'<button class="btn ghost sm" onclick="event.stopPropagation();delSeries(\''+s.id+'\')">删除</button></div></div>';
+  }).join('');
+}
+function openSeriesModal(){ document.getElementById('seriesName').value=''; openModal('seriesModal'); }
+function createSeries(){
+  const n=document.getElementById('seriesName').value.trim(); if(!n){toast('书系名要填');return}
+  const s={ id:uid(), name:n, createdAt:Date.now(), updatedAt:Date.now(),
+    world:{ origin:'', rules:'', evolution:'', chars:[] },
+    books:[ { id:uid(), title:'第1部', synopsis:'', protagonist:'', startTime:'', advisor:[], chapters:[], readProgress:null } ] };
+  series.unshift(s); saveSeries(); closeModal('seriesModal'); renderWrite(); openSeries(s.id);
+}
+function delSeries(id){ if(!confirm('删除这个书系（含里面的小说）？')) return; series=series.filter(function(s){return s.id!==id}); saveSeries(); renderWrite(); if(currentSeriesId===id) currentSeriesId=null; }
+
+function openSeries(id){ currentSeriesId=id; currentBookId=null; const s=seriesById(id); if(!s){toast('书系不存在');return} go('pageSeries'); renderSeries(); }
+function renderSeries(){
+  const s=curSeries(); if(!s) return;
+  document.getElementById('seriesTitle').textContent=s.name||'书系';
+  s.world=s.world||{origin:'',rules:'',evolution:'',chars:[]};
+  let pending=0;
+  (s.books||[]).forEach(function(b){ (b.chapters||[]).forEach(function(c){ if(c.status==='submitted') pending++; }) });
+  let h='';
+  h+='<button class="editor-bar" onclick="go(\'pageReview\')"><div class="role">📝 主编</div><div class="sub">审核 / 收录 / 更新世界观'+(pending?(' · 待审 '+pending):'')+'</div></button>';
+  (s.books||[]).forEach(function(b,i){
+    const title=bookDisplay(b,i);
+    h+='<div class="pair">'
+      +'<button class="half" onclick="openAdvisor(\''+b.id+'\')"><div class="role">✍ 责编</div><div class="sub">'+esc(title)+' · 讨论设定</div></button>'
+      +'<button class="half" onclick="openAuthor(\''+b.id+'\')"><div class="role">🖊 作者</div><div class="sub">'+esc(title)+' · 写章节</div></button>'
+      +'</div>'
+      +'<div class="pair-sub"><button class="link-btn" onclick="openBookInfo(\''+b.id+'\')">作品信息/简介 ›</button><button class="link-btn" onclick="openReader(\''+b.id+'\')">阅读 ›</button></div>';
+  });
+  h+='<div class="list-card"><div class="title">🎨 画师</div><div class="sub">封面 / 插图（将在 2.2 开放）</div></div>';
+  document.getElementById('seriesBody').innerHTML=h;
+}
+function newBook(){
+  const s=curSeries(); if(!s) return;
+  document.getElementById('bookName').value='第'+(s.books.length+1)+'部'; openModal('bookModal');
+}
+function createBook(){
+  const s=curSeries(); if(!s) return;
+  const t=document.getElementById('bookName').value.trim(); if(!t){toast('书名要填');return}
+  const b={ id:uid(), title:t, synopsis:'', protagonist:'', startTime:'', advisor:[], chapters:[], readProgress:null };
+  s.books.push(b); s.updatedAt=Date.now(); saveSeries(); closeModal('bookModal'); renderSeries();
 }
 
-/* ---------- API 管理 ---------- */
+/* ================= 世界观 ================= */
+function openWorld(){ go('pageWorld'); renderWorld(); }
+function wField(k,v){ const s=curSeries(); if(!s) return; s.world[k]=v; s.updatedAt=Date.now(); saveSeries(); }
+function wChar(i,k,v){ const s=curSeries(); if(!s) return; const c=(s.world.chars||[])[i]; if(!c) return; c[k]=v; s.updatedAt=Date.now(); saveSeries(); }
+function addWorldChar(){ const s=curSeries(); if(!s) return; s.world.chars=s.world.chars||[]; s.world.chars.push({id:uid(),name:'',desc:'',status:''}); saveSeries(); renderWorld(); }
+function delWorldChar(i){ const s=curSeries(); if(!s) return; s.world.chars.splice(i,1); saveSeries(); renderWorld(); }
+function renderWorld(){
+  const s=curSeries(); if(!s) return;
+  s.world=s.world||{origin:'',rules:'',evolution:'',chars:[]};
+  const w=s.world; let h='';
+  h+='<div class="list-card">'
+    +'<div class="field"><label>故事起源（这个世界是怎么开始的）</label><textarea style="min-height:110px" oninput="wField(\'origin\',this.value)" placeholder="一句话或一段话讲清起源">'+esc(w.origin||'')+'</textarea></div>'
+    +'<div class="field"><label>规则 / 力量体系 / 势力 / 地理</label><textarea style="min-height:140px" oninput="wField(\'rules\',this.value)" placeholder="跨篇幅共用的底层设定">'+esc(w.rules||'')+'</textarea></div>'
+    +'</div>';
+  h+='<div class="list-card"><div class="title">人物池</div>';
+  (w.chars||[]).forEach(function(c,i){
+    h+='<div class="field" style="margin-top:10px"><label>人物 '+(i+1)+'</label>'
+      +'<input value="'+esc(c.name||'')+'" oninput="wChar('+i+',\'name\',this.value)" placeholder="名字">'
+      +'<textarea style="min-height:64px;margin-top:6px" oninput="wChar('+i+',\'desc\',this.value)" placeholder="性格、背景、外貌、关系…">'+esc(c.desc||'')+'</textarea>'
+      +'<input style="margin-top:6px" value="'+esc(c.status||'')+'" oninput="wChar('+i+',\'status\',this.value)" placeholder="当前状态（主编会更新）">'
+      +'<div class="row-actions" style="margin-top:6px"><button class="btn ghost sm" onclick="delWorldChar('+i+')">删除</button></div></div>';
+  });
+  h+='<div class="row-actions"><button class="btn" onclick="addWorldChar()">＋添加人物</button></div></div>';
+  h+='<div class="list-card"><div class="field"><label>设定演变（主编每章后维护）</label><textarea style="min-height:160px" oninput="wField(\'evolution\',this.value)" placeholder="随章节更新的世界设定、大事记">'+esc(w.evolution||'')+'</textarea></div></div>';
+  document.getElementById('worldBody').innerHTML=h;
+}
+function worldContext(){
+  const s=curSeries(); if(!s) return '';
+  const w=s.world||{}; let t='【世界观（书系共用）】\n';
+  t+='起源：'+(w.origin||'')+'\n规则/体系：'+(w.rules||'')+'\n';
+  if((w.chars||[]).length) t+='人物池：\n'+w.chars.map(function(c){ return '· '+(c.name||'')+'：'+(c.desc||'')+(c.status?('（状态：'+c.status+'）'):''); }).join('\n')+'\n';
+  if(w.evolution) t+='设定演变：\n'+String(w.evolution).slice(-1500)+'\n';
+  return t;
+}
+
+/* ================= 作品信息 ================= */
+function openBookInfo(id){ currentBookId=id; const b=curBook(); if(!b){toast('作品不存在');return} go('pageBook'); renderBookInfo(); }
+function bField(k,v){ const b=curBook(); if(!b) return; b[k]=v; b.updatedAt=Date.now(); saveSeries(); }
+function renderBookInfo(){
+  const b=curBook(); if(!b) return;
+  document.getElementById('bookTitle2').textContent=b.title||'作品';
+  const offs=(b.chapters||[]).filter(function(c){return c.status==='official'}).sort(function(a,c){return (a.no||0)-(c.no||0)});
+  let h='<div class="list-card">'
+    +'<div class="field"><label>书名</label><input value="'+esc(b.title||'')+'" oninput="bField(\'title\',this.value)"></div>'
+    +'<div class="field"><label>简介（本书专属）</label><textarea style="min-height:80px" oninput="bField(\'synopsis\',this.value)" placeholder="一句话或一段话；第2部可以写承接第1部的信息">'+esc(b.synopsis||'')+'</textarea></div>'
+    +'<div class="field"><label>主角</label><input value="'+esc(b.protagonist||'')+'" oninput="bField(\'protagonist\',this.value)"></div>'
+    +'<div class="field"><label>起点时间（相对世界观时间线，如：第1部结束后 3 年）</label><input value="'+esc(b.startTime||'')+'" oninput="bField(\'startTime\',this.value)"></div>'
+    +'</div>';
+  h+='<div class="list-card"><div class="row-actions"><button class="btn" onclick="openReader(\''+b.id+'\')">📖 阅读</button><button class="btn ghost" onclick="exportBook()">导出 txt</button></div></div>';
+  h+='<div class="list-card"><div class="title">章节（正式 '+offs.length+'）</div>';
+  if(!offs.length) h+='<div class="sub">还没有正式章节</div>';
+  offs.forEach(function(c,i){ h+='<div class="sub" style="margin-top:6px">第'+(c.no||i+1)+'章 '+esc(cleanChapTitle(c.title))+'（'+String(c.content||'').length+' 字）</div>'; });
+  h+='</div>';
+  document.getElementById('bookBody').innerHTML=h;
+}
+function cleanChapTitle(t){ return String(t||'').replace(/^第\d+章\s*/,'').trim(); }
+
+/* ================= 责编 ================= */
+function openAdvisor(bookId){ currentBookId=bookId; go('pageAdvisor'); renderAdvisor(); }
+function renderAdvisor(){
+  const b=curBook(); const s=curSeries(); if(!b||!s) return;
+  document.getElementById('advisorTitle').textContent='责编 · '+(b.title||bookDisplay(b,0));
+  b.advisor=b.advisor||[];
+  let h='<div class="list-card">';
+  if(!b.advisor.length) h+='<div class="empty">和责编讨论世界观、人物、大纲<span class="sub">讨论完点「📥 写入世界观」</span></div>';
+  h+=b.advisor.map(function(m,i){
+    return '<div class="msg '+(m.role==='user'?'me':'ai')+'">'+esc(m.content||'')+'</div>'
+      +(m.role==='assistant'?'<div style="margin:4px 0 10px"><button class="btn ghost sm" onclick="advisorAdopt('+i+')">📥 写入世界观</button></div>':'');
+  }).join('');
+  h+='</div>';
+  h+='<div class="list-card"><div class="field"><textarea id="advisorInput" style="min-height:70px" placeholder="和责编说（可引用世界观）"></textarea></div><div class="row-actions"><button class="btn" onclick="advisorSend()">发送</button></div></div>';
+  document.getElementById('advisorBody').innerHTML=h;
+  const c=document.getElementById('pageAdvisor').querySelector('.content'); if(c) c.scrollTop=c.scrollHeight;
+}
+async function advisorSend(){
+  const b=curBook(); const s=curSeries(); if(!b||!s) return;
+  const el=document.getElementById('advisorInput'); const text=(el.value||'').trim(); if(!text) return;
+  const api=getDefaultApi(); if(!api){toast('请先在设置里配置 API');return}
+  if(advisorBusy){toast('责编正在回复…');return}
+  advisorBusy=true;
+  b.advisor=b.advisor||[]; b.advisor.push({role:'user',content:text}); b.advisor.push({role:'assistant',content:''});
+  el.value=''; renderAdvisor();
+  const idx=b.advisor.length-1;
+  const sys='你是这部小说（书系：'+(s.name||'')+'）的「责编（策划编辑）」，负责和作者讨论世界观、起源、规则/力量体系、人物、大纲。结合下面已有设定给出具体建议；发现新的设定或人物请明确写出来。\n'+worldContext()+'\n【本书】书名：'+(b.title||'')+'\n简介：'+(b.synopsis||'')+'\n主角：'+(b.protagonist||'')+'\n起点时间：'+(b.startTime||'');
+  const msgs=[{role:'system',content:sys}].concat(b.advisor.slice(0,-1).map(function(m){return {role:m.role,content:m.content}}));
+  try{
+    await streamChat(api,msgs,function(d){
+      b.advisor[idx].content+=d;
+      const nodes=document.querySelectorAll('#advisorBody .msg.ai');
+      const last=nodes[nodes.length-1]; if(last) last.textContent=b.advisor[idx].content;
+    });
+    saveSeries(); renderAdvisor();
+  }catch(e){ b.advisor[idx].content='（出错）'+(e&&e.message?e.message:e); saveSeries(); renderAdvisor(); }
+  advisorBusy=false;
+}
+async function advisorAdopt(i){
+  const b=curBook(); const s=curSeries(); if(!b||!s) return;
+  const msg=(b.advisor||[])[i]; if(!msg) return;
+  const api=getDefaultApi(); if(!api){toast('请先配置 API');return}
+  toast('正在提取设定…');
+  const prompt='从下面这段「责编讨论」里提取世界观设定与人物。只输出 JSON（不要解释、不要代码块）：\n{"origin":"","rules":"","evolution":"","chars":[{"name":"","desc":"","status":""}]}\n没提到的字段留空或空数组。\n\n讨论内容：\n'+msg.content;
+  try{
+    const res=await fetch(api.url+'/chat/completions',{method:'POST',headers:hdr(api),body:JSON.stringify({model:api.model,stream:false,messages:[{role:'user',content:prompt}]})});
+    const j=await res.json();
+    let t=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'';
+    t=String(t).replace(/```json|```/g,'').trim();
+    const a=t.indexOf('{'), z=t.lastIndexOf('}'); if(a>=0&&z>a) t=t.slice(a,z+1);
+    const d=JSON.parse(t);
+    const w=s.world;
+    if(d.origin) w.origin=d.origin;
+    if(d.rules) w.rules=d.rules;
+    if(d.evolution) w.evolution=(w.evolution?w.evolution+'\n':'')+d.evolution;
+    w.chars=w.chars||[];
+    (d.chars||[]).forEach(function(nc){
+      if(!nc||!nc.name) return;
+      const ex=w.chars.find(function(c){return c.name===nc.name});
+      if(ex){ ex.desc=nc.desc||ex.desc; if(nc.status) ex.status=nc.status; }
+      else w.chars.push({id:uid(),name:nc.name,desc:nc.desc||'',status:nc.status||''});
+    });
+    s.updatedAt=Date.now(); saveSeries(); renderAdvisor(); toast('已写入世界观');
+  }catch(e){ toast('提取失败：'+(e&&e.message?e.message:e),5000) }
+}
+
+/* ================= 作者 ================= */
+function openAuthor(bookId){ currentBookId=bookId; go('pageAuthor'); renderAuthor(); }
+function renderAuthor(){
+  const b=curBook(); const s=curSeries(); if(!b||!s) return;
+  document.getElementById('authorTitle').textContent='作者 · '+(b.title||bookDisplay(b,0));
+  b.chapters=b.chapters||[];
+  const drafts=b.chapters.filter(function(c){return c.status==='draft'||c.status==='submitted'});
+  let h='<div class="list-card"><div class="row-actions"><button class="btn" onclick="newDraft()">＋新建草稿</button></div></div>';
+  if(!drafts.length) h+='<div class="empty">还没有草稿<span class="sub">点「＋新建草稿」，填本章大纲，让作者写</span></div>';
+  h+=drafts.map(function(c){
+    const st=c.status==='submitted'?'<span class="tag">已提交主编</span>':'<span class="tag">草稿</span>';
+    return '<div class="list-card"><div class="row"><div class="title">'+esc(c.title||'未命名')+' '+st+'</div>'
+      +'<div class="row-actions"><button class="btn sm" onclick="openDraft(\''+c.id+'\')">编辑</button><button class="btn ghost sm" onclick="delDraft(\''+c.id+'\')">删除</button></div></div></div>';
+  }).join('');
+  const ch=b.chapters.find(function(c){return c.id===currentDraftId});
+  if(ch){
+    h+='<div class="list-card">'
+      +'<div class="field"><label>章节标题</label><input value="'+esc(ch.title||'')+'" oninput="draftField(\'title\',this.value)"></div>'
+      +'<div class="field"><label>本章大纲/要求</label><textarea style="min-height:80px" oninput="draftField(\'outline\',this.value)" placeholder="这一章要写什么">'+esc(ch.outline||'')+'</textarea></div>'
+      +'<div class="field"><label>正文</label><textarea id="draftContent" style="min-height:220px" oninput="draftField(\'content\',this.value)">'+esc(ch.content||'')+'</textarea></div>'
+      +'<div class="row-actions"><button class="btn" onclick="authorAI(\'write\')">✨ AI 写本章</button><button class="btn ghost" onclick="authorAI(\'continue\')">✨ AI 续写</button>'
+      +(ch.status!=='submitted'?'<button class="btn ghost" onclick="submitChapter(\''+ch.id+'\')">📤 提交给主编</button>':'<button class="btn ghost" onclick="withdrawChapter(\''+ch.id+'\')">↩ 撤回</button>')
+      +'</div>'
+      +'<div class="sub" id="authorOut" style="margin-top:8px;white-space:pre-wrap"></div></div>';
+  }
+  document.getElementById('authorBody').innerHTML=h;
+}
+function newDraft(){
+  const b=curBook(); if(!b) return; b.chapters=b.chapters||[];
+  const c={id:uid(),title:'第'+(b.chapters.length+1)+'章',outline:'',content:'',status:'draft',no:0,summary:'',review:'',updatedAt:Date.now()};
+  b.chapters.push(c); currentDraftId=c.id; saveSeries(); renderAuthor();
+}
+function openDraft(id){ currentDraftId=id; renderAuthor(); }
+function delDraft(id){
+  if(!confirm('删除这份草稿？')) return;
+  const b=curBook(); if(!b) return;
+  b.chapters=b.chapters.filter(function(c){return c.id!==id});
+  if(currentDraftId===id) currentDraftId=null;
+  saveSeries(); renderAuthor();
+}
+function draftField(k,v){
+  const b=curBook(); if(!b) return;
+  const c=b.chapters.find(function(x){return x.id===currentDraftId}); if(!c) return;
+  c[k]=v; c.updatedAt=Date.now(); saveSeries();
+}
+function submitChapter(id){
+  const b=curBook(); if(!b) return;
+  const c=b.chapters.find(function(x){return x.id===id}); if(!c) return;
+  if(!String(c.content||'').trim()){toast('正文是空的，先让作者写');return}
+  c.status='submitted'; c.updatedAt=Date.now(); saveSeries(); renderAuthor(); toast('已提交给主编');
+}
+function withdrawChapter(id){
+  const b=curBook(); if(!b) return;
+  const c=b.chapters.find(function(x){return x.id===id}); if(!c) return;
+  c.status='draft'; saveSeries(); renderAuthor(); toast('已撤回');
+}
+async function authorAI(mode){
+  const b=curBook(); const s=curSeries(); if(!b||!s) return;
+  const ch=(b.chapters||[]).find(function(c){return c.id===currentDraftId});
+  if(!ch){toast('先选一份草稿');return}
+  const api=getDefaultApi(); if(!api){toast('请先配置 API');return}
+  if(authorBusy){toast('作者正在写…');return}
+  authorBusy=true;
+  const out=document.getElementById('authorOut'); if(out) out.textContent='作者正在写…';
+  const official=(b.chapters||[]).filter(function(c){return c.status==='official'}).sort(function(a,c){return (a.no||0)-(c.no||0)});
+  const prev=official.length?official[official.length-1]:null;
+  const sys='你是这部小说的作者。根据世界观、设定和本章大纲写正文；严格延续已有人物、设定、文风，不要编造与设定矛盾的内容。直接输出正文，不要解释，不要复述提示。';
+  let user=worldContext()+'\n【本书】书名：'+(b.title||'')+'\n简介：'+(b.synopsis||'')+'\n主角：'+(b.protagonist||'')+'\n起点时间：'+(b.startTime||'')+'\n';
+  if(official.length){
+    const recent=official.slice(-3);
+    user+='【前情提要（最近 '+recent.length+' 章）】\n'+recent.map(function(c){return '第'+(c.no||'')+'章 '+(c.title||'')+'：'+(c.summary||String(c.content||'').slice(0,200))}).join('\n')+'\n';
+  }
+  if(prev) user+='【上一章结尾】'+(prev.title||'')+'\n'+String(prev.content||'').slice(-1500)+'\n';
+  user+='【本章标题】'+(ch.title||'')+'\n【本章大纲】'+(ch.outline||'')+'\n';
+  const cur=String(ch.content||'');
+  const base=(mode==='continue')?cur:'';
+  if(mode==='continue') user+='请从下面已有正文的结尾接着往下写（不要重复已有内容）。\n【已有正文结尾】\n'+cur.slice(-1500);
+  let text='';
+  try{
+    await streamChat(api,[{role:'system',content:sys},{role:'user',content:user}],function(d){
+      text+=d; if(out) out.textContent=text;
+      const ta=document.getElementById('draftContent'); if(ta) ta.value=base+text;
+    });
+    ch.content=base+text; ch.updatedAt=Date.now(); saveSeries();
+    const ta=document.getElementById('draftContent'); if(ta) ta.value=ch.content;
+    if(out) out.textContent='✅ 已写入正文';
+    toast('已写入正文');
+  }catch(e){ if(out) out.textContent='失败：'+(e&&e.message?e.message:e); toast('生成失败：'+(e&&e.message?e.message:e),5000) }
+  authorBusy=false;
+}
+
+/* ================= 主编 ================= */
+function openReview(){ go('pageReview'); renderReview(); }
+function renderReview(){
+  const s=curSeries(); if(!s) return;
+  let pend=[];
+  (s.books||[]).forEach(function(b){ (b.chapters||[]).forEach(function(c){ if(c.status==='submitted') pend.push({b:b,c:c}) }); });
+  let h='<div class="list-card"><div class="title">待审（'+pend.length+'）</div>';
+  if(!pend.length) h+='<div class="sub">没有待审章节（作者提交后会出现在这里）</div>';
+  pend.forEach(function(x){
+    const b=x.b, c=x.c;
+    h+='<div class="sub" style="margin-top:10px"><b>'+esc(b.title||'')+' · '+esc(c.title||'')+'</b> · '+String(c.content||'').length+' 字</div>'
+      +'<div class="row-actions" style="margin-top:6px"><button class="btn sm" onclick="reviewChapter(\''+b.id+'\',\''+c.id+'\')">🔍 审核</button><button class="btn ghost sm" onclick="acceptChapter(\''+b.id+'\',\''+c.id+'\')">✅ 收录</button><button class="btn ghost sm" onclick="returnChapter(\''+b.id+'\',\''+c.id+'\')">↩ 退回</button></div>';
+    if(c.review) h+='<div class="sub" id="rv-'+c.id+'" style="margin-top:8px;white-space:pre-wrap;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px">'+esc(c.review)+'</div>';
+  });
+  h+='</div>';
+  h+='<div class="list-card"><div class="title">已收录</div>';
+  let any=false;
+  (s.books||[]).forEach(function(b){
+    const offs=(b.chapters||[]).filter(function(c){return c.status==='official'}).sort(function(a,c){return (a.no||0)-(c.no||0)});
+    offs.forEach(function(c){ any=true; h+='<div class="sub" style="margin-top:6px">'+esc(b.title||'')+' · 第'+(c.no||'')+'章 '+esc(cleanChapTitle(c.title))+'（'+String(c.content||'').length+' 字）</div>'; });
+  });
+  if(!any) h+='<div class="sub">还没有正式章节</div>';
+  h+='</div>';
+  document.getElementById('reviewBody').innerHTML=h;
+}
+function findBook(id){ const s=curSeries(); if(!s) return null; return (s.books||[]).find(function(b){return b.id===id})||null; }
+async function reviewChapter(bookId,chapterId){
+  const s=curSeries(); const b=findBook(bookId); if(!s||!b) return;
+  const c=(b.chapters||[]).find(function(x){return x.id===chapterId}); if(!c) return;
+  const api=getDefaultApi(); if(!api){toast('请先配置 API');return}
+  c.review='审核中…'; saveSeries(); renderReview();
+  const w=s.world;
+  const sys='你是这部小说的「主编」。对照世界观（起源、规则、人物池、设定演变）检查这一章：与设定是否矛盾（人物性格、能力、地点、时间线、已发生事件）、逻辑漏洞、前后不一致；如果有问题给出具体修改建议；没问题就说“可以收录”。用简洁中文分「问题」「建议」输出。';
+  let user=worldContext()+'\n【书系】'+(s.name||'')+'\n【本书】'+(b.title||'')+'\n简介：'+(b.synopsis||'')+'\n【待审章节】'+(c.title||'')+'\n'+String(c.content||'').slice(0,6000);
+  let text='';
+  try{
+    await streamChat(api,[{role:'system',content:sys},{role:'user',content:user}],function(d){ text+=d; const el=document.getElementById('rv-'+chapterId); if(el) el.textContent=text; });
+    c.review=text||'（无内容）'; saveSeries(); renderReview();
+  }catch(e){ c.review='审核失败：'+(e&&e.message?e.message:e); saveSeries(); renderReview(); }
+}
+function returnChapter(bookId,chapterId){
+  const b=findBook(bookId); if(!b) return;
+  const c=(b.chapters||[]).find(function(x){return x.id===chapterId}); if(!c) return;
+  c.status='draft'; c.review=''; saveSeries(); renderReview(); toast('已退回作者');
+}
+async function acceptChapter(bookId,chapterId){
+  const s=curSeries(); const b=findBook(bookId); if(!s||!b) return;
+  const c=(b.chapters||[]).find(function(x){return x.id===chapterId}); if(!c) return;
+  if(!confirm('收录这一章为正式章节，并更新世界观？')) return;
+  const api=getDefaultApi(); if(!api){toast('请先配置 API');return}
+  toast('主编正在更新世界观…');
+  const w=s.world;
+  const existing=(w.chars||[]).map(function(x){return '· '+(x.name||'')+'：'+(x.desc||'')+(x.status?('（状态：'+x.status+'）'):'')}).join('\n');
+  const prompt='从下面这章正式收录的小说内容里做两件事：\n1) 写一段 150 字以内的本章摘要（summary）；\n2) 提取需要更新的世界观条目：新出现的人物（chars）、世界设定的变化/大事（evolution，短段落）。\n只输出 JSON（不要解释、不要代码块）：\n{"summary":"","chars":[{"name":"","desc":"","status":""}],"evolution":""}\n已有世界观人物池：\n'+(existing||'（无）')+'\n已有设定演变：\n'+String(w.evolution||'').slice(-1500)+'\n\n章节内容：\n'+String(c.content||'').slice(0,8000);
+  try{
+    const res=await fetch(api.url+'/chat/completions',{method:'POST',headers:hdr(api),body:JSON.stringify({model:api.model,stream:false,messages:[{role:'user',content:prompt}]})});
+    const j=await res.json();
+    let t=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'';
+    t=String(t).replace(/```json|```/g,'').trim();
+    const a=t.indexOf('{'), z=t.lastIndexOf('}'); if(a>=0&&z>a) t=t.slice(a,z+1);
+    let d={}; try{ d=JSON.parse(t) }catch(e){ d={} }
+    if(d.summary) c.summary=String(d.summary).slice(0,400);
+    w.chars=w.chars||[];
+    (d.chars||[]).forEach(function(nc){
+      if(!nc||!nc.name) return;
+      const ex=w.chars.find(function(x){return x.name===nc.name});
+      if(ex){ ex.desc=nc.desc||ex.desc; if(nc.status) ex.status=nc.status; }
+      else w.chars.push({id:uid(),name:nc.name,desc:nc.desc||'',status:nc.status||''});
+    });
+    if(d.evolution){ w.evolution=(w.evolution?w.evolution+'\n':'')+'['+(b.title||'')+' · '+cleanChapTitle(c.title)+'] '+d.evolution; }
+    const offs=(b.chapters||[]).filter(function(x){return x.status==='official'});
+    c.status='official'; c.no=offs.length+1; c.updatedAt=Date.now();
+    s.updatedAt=Date.now(); saveSeries(); renderReview(); toast('已收录为第'+c.no+'章，世界观已更新');
+  }catch(e){
+    const offs=(b.chapters||[]).filter(function(x){return x.status==='official'});
+    c.status='official'; c.no=offs.length+1; c.updatedAt=Date.now(); saveSeries(); renderReview();
+    toast('已收录，但世界观更新失败：'+(e&&e.message?e.message:e),5000);
+  }
+}
+
+/* ================= 书架 / 阅读 ================= */
+function renderShelf(){
+  const el=document.getElementById('shelfList'); if(!el) return;
+  const list=[];
+  series.forEach(function(s){ (s.books||[]).forEach(function(b,i){
+    const offs=(b.chapters||[]).filter(function(c){return c.status==='official'});
+    if(offs.length) list.push({s:s,b:b,no:i+1});
+  }); });
+  if(!list.length){ el.innerHTML='<div class="empty">书架还空着<span class="sub">写完并让主编收录章节后，小说会出现在这里</span></div>'; return; }
+  el.innerHTML=list.map(function(x){
+    const b=x.b;
+    let words=0; (b.chapters||[]).filter(function(c){return c.status==='official'}).forEach(function(c){words+=String(c.content||'').length});
+    return '<div class="shelf-card" onclick="openReaderFromShelf(\''+x.s.id+'\',\''+b.id+'\')">'
+      +'<div class="shelf-cover">📖</div>'
+      +'<div class="title">'+esc(b.title||('第'+x.no+'部'))+'</div>'
+      +'<div class="sub" style="font-size:12px;color:var(--text2);margin-top:4px">'+esc(x.s.name||'')+' · '+String(b.synopsis||'').slice(0,40)+'</div>'
+      +'<div class="sub" style="font-size:11px;color:var(--text2);margin-top:4px">'+words+' 字</div></div>';
+  }).join('');
+}
+function openReaderFromShelf(sid,bid){
+  readerSeriesId=sid; readerBookId=bid; readerChapterId=null; go('pageRead'); renderReader();
+}
+function openReader(bookId){
+  readerSeriesId=currentSeriesId; readerBookId=bookId; readerChapterId=null; go('pageRead'); renderReader();
+}
+function readerBook(){ const s=seriesById(readerSeriesId); if(!s) return null; return (s.books||[]).find(function(b){return b.id===readerBookId})||null; }
+function readerChapters(){ const b=readerBook(); if(!b) return []; return (b.chapters||[]).filter(function(c){return c.status==='official'}).sort(function(a,c){return (a.no||0)-(c.no||0)}); }
+function renderReader(){
+  const box=document.getElementById('readBox'); if(!box) return;
+  const b=readerBook(); if(!b){ box.textContent='作品不存在'; return; }
+  const chs=readerChapters();
+  if(!chs.length){ box.textContent='还没有正式章节'; document.getElementById('readTitle').textContent='阅读'; return; }
+  if(!readerChapterId||!chs.some(function(c){return c.id===readerChapterId})) readerChapterId=(b.readProgress&&b.readProgress.chapterId)||chs[0].id;
+  if(!chs.some(function(c){return c.id===readerChapterId})) readerChapterId=chs[0].id;
+  const idx=chs.findIndex(function(c){return c.id===readerChapterId});
+  const c=chs[idx];
+  const nm=cleanChapTitle(c.title);
+  document.getElementById('readTitle').textContent=nm||('第'+(c.no||idx+1)+'章');
+  box.style.fontSize=READ_FONT+'px';
+  box.innerHTML='<div class="sub" style="margin-bottom:10px">第'+(c.no||idx+1)+'章 · '+(idx+1)+' / 共 '+chs.length+' 章</div>'+esc(c.content||'（本章暂无正文）').split('\n').map(function(p){return '<p>'+(p||'&nbsp;')+'</p>'}).join('');
+  b.readProgress={chapterId:c.id,updatedAt:Date.now()}; saveSeries();
+  const rc=document.getElementById('readContent'); if(rc) rc.scrollTop=0;
+}
+function readerNav(d){
+  const chs=readerChapters(); if(!chs.length) return;
+  const idx=chs.findIndex(function(c){return c.id===readerChapterId});
+  const ni=idx+d;
+  if(ni<0||ni>=chs.length){ toast(d<0?'已经是第一章':'已经是最后一章'); return; }
+  readerChapterId=chs[ni].id; renderReader();
+}
+function readerFont(d){ READ_FONT=Math.min(22,Math.max(12,(parseFloat(READ_FONT)||16)+d)); LS.set('readFont',READ_FONT); renderReader(); }
+function openToc(){
+  const chs=readerChapters();
+  const el=document.getElementById('tocList');
+  el.innerHTML=chs.map(function(c,i){ return '<button class="list-card" style="display:block;width:100%;text-align:left" onclick="readerChapterId=\''+c.id+'\';closeModal(\'tocModal\');renderReader()">第'+(c.no||i+1)+'章 '+esc(cleanChapTitle(c.title))+'</button>'; }).join('')||'<div class="empty">没有章节</div>';
+  openModal('tocModal');
+}
+
+/* ================= 导出 ================= */
+function exportBook(){
+  const b=curBook(); if(!b){toast('作品不存在');return}
+  let t='《'+(b.title||'')+'》\n';
+  if(b.synopsis) t+='简介：'+b.synopsis+'\n';
+  if(b.protagonist) t+='主角：'+b.protagonist+'\n';
+  const s=curSeries(); if(s&&s.world&&s.world.origin) t+='世界观：'+s.world.origin+'\n';
+  const offs=(b.chapters||[]).filter(function(c){return c.status==='official'}).sort(function(a,c){return (a.no||0)-(c.no||0)});
+  t+='\n';
+  if(offs.length) offs.forEach(function(c){ t+='\n第'+(c.no||'')+'章 '+cleanChapTitle(c.title)+'\n\n'+(c.content||'')+'\n'; });
+  else t+='（还没有正式章节）\n';
+  document.getElementById('exportText').value=t; openModal('exportModal');
+}
+function copyExport(){
+  const el=document.getElementById('exportText'); if(!el) return;
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(el.value).then(function(){toast('已复制全文')}).catch(function(){el.select();document.execCommand('copy');toast('已复制')}); }
+    else { el.select(); document.execCommand('copy'); toast('已复制'); }
+  }catch(e){ el.select(); }
+}
+
+/* ================= API 管理 ================= */
 function renderApis(){
   const list=document.getElementById('apiList'); if(!list) return;
   if(!apis.length){ list.innerHTML='<div class="empty">还没有 API 配置，点上方添加</div>'; return; }
@@ -312,253 +791,41 @@ function renderApis(){
   }).join('');
 }
 function setDefaultApi(id){ settings.defaultApiId=id; LS.set('settings',settings); renderApis(); toast('已设为默认'); }
-function openApiModal(id){
-  editingApiId=id||null;
-  const a=id?apiById(id):null;
+function openApiModal(id){ editingApiId=id||null; const a=id?apiById(id):null;
   document.getElementById('apiModalTitle').textContent=a?'编辑 API':'添加 API';
-  document.getElementById('apName').value=a?a.name:'';
-  document.getElementById('apUrl').value=a?a.url:'';
-  document.getElementById('apKey').value=a?a.key:'';
-  document.getElementById('apModel').value=a?a.model:'';
-  document.getElementById('apiModal').classList.add('open');
+  document.getElementById('apName').value=a?a.name:''; document.getElementById('apUrl').value=a?a.url:''; document.getElementById('apKey').value=a?a.key:''; document.getElementById('apModel').value=a?a.model:'';
+  openModal('apiModal');
 }
-function closeApiModal(){ document.getElementById('apiModal').classList.remove('open'); }
 function saveApi(){
   const name=document.getElementById('apName').value.trim();
   const url=document.getElementById('apUrl').value.trim().replace(/\/+$/,'');
   const key=document.getElementById('apKey').value.trim();
   const model=document.getElementById('apModel').value.trim();
-  if(!name||!url||!model){ toast('名称、地址、模型要填（Key 可空）'); return; }
+  if(!name||!url||!model){toast('名称、地址、模型要填（Key 可空）');return}
   if(editingApiId){ Object.assign(apiById(editingApiId),{name:name,url:url,key:key,model:model}); }
   else { apis.push({id:uid(),name:name,url:url,key:key,model:model}); if(!settings.defaultApiId) settings.defaultApiId=apis[apis.length-1].id; }
-  LS.set('apis',apis); LS.set('settings',settings); closeApiModal(); renderApis(); toast('已保存'); markApis();
+  LS.set('apis',apis); LS.set('settings',settings); closeModal('apiModal'); renderApis(); toast('已保存'); markApis();
 }
 function delApi(id){
   if(!confirm('确定删除这条 API？')) return;
-  apis=apis.filter(function(a){ return a.id!==id; });
+  apis=apis.filter(function(a){return a.id!==id});
   if(settings.defaultApiId===id) settings.defaultApiId=apis.length?apis[0].id:null;
   LS.set('apis',apis); LS.set('settings',settings); renderApis(); toast('已删除'); markApis();
 }
 async function testApi(id){
-  const a=apiById(id); if(!a) return;
-  toast('测试中…');
+  const a=apiById(id); if(!a) return; toast('测试中…');
   try{
-    const headers={'Content-Type':'application/json'};
-    if(a.key) headers['Authorization']='Bearer '+a.key;
-    const res=await fetch(a.url+'/chat/completions',{method:'POST',headers:headers,body:JSON.stringify({model:a.model,stream:false,max_tokens:5,messages:[{role:'user',content:'hi'}]})});
+    const res=await fetch(a.url+'/chat/completions',{method:'POST',headers:hdr(a),body:JSON.stringify({model:a.model,stream:false,max_tokens:5,messages:[{role:'user',content:'hi'}]})});
     if(!res.ok) throw new Error('HTTP '+res.status);
     toast('✅ 连接成功：'+a.name);
-  }catch(e){ toast('❌ 连接失败：'+(e&&e.message?e.message:e), 5000); }
+  }catch(e){ toast('❌ 连接失败：'+(e&&e.message?e.message:e),5000) }
 }
+function renderAbout(){ const el=document.getElementById('syncTag'); if(el) el.textContent=(account&&account.token)?('已登录：'+(account.email||'')):'未登录'; }
 
-/* ---------- 关于 ---------- */
-function renderAbout(){
-  const el=document.getElementById('syncTag'); if(el) el.textContent=(account&&account.token)?('已登录：'+(account.email||'')):'未登录';
-}
-
-/* ---------- 作品 & 设定 ---------- */
-function bookById(id){ return books.find(function(b){ return b.id===id; }); }
-function saveBooks(){ booksSyncTs=Date.now(); LS.set('booksSyncTs',booksSyncTs); LS.set('books',books); scheduleBookSync(); }
-function scheduleBookSync(){
-  if(!account||!account.token) return;
-  if(booksSyncTimer) clearTimeout(booksSyncTimer);
-  booksSyncTimer=setTimeout(function(){ booksSyncTimer=null; syncBooks(true); }, 2500);
-}
-async function syncBooks(silent){
-  if(!account||!account.token) return;
-  try{
-    const list=await pb('GET','/api/collections/conversations/records?perPage=1&filter='+encodeURIComponent("uuid='__biling__'"));
-    const rec=(list.items&&list.items[0])||null;
-    const remote=(rec && Array.isArray(rec.messages) && rec.messages.length) ? rec.messages : null;
-    const rts=rec?(rec.updatedAt||0):0;
-    if(remote && rts > (booksSyncTs||0)){
-      books=remote; booksSyncTs=rts; LS.set('booksSyncTs',booksSyncTs); LS.set('books',books); renderShelf();
-      if(!silent) toast('☁️ 作品已从云端更新'); return;
-    }
-    if(books.length && (booksSyncTs||0) > rts){
-      const payload={ uuid:'__biling__', title:'__biling__', messages:books, updatedAt:booksSyncTs||Date.now(), owner:account.userId };
-      if(rec) await pb('PATCH','/api/collections/conversations/records/'+rec.id,payload);
-      else await pb('POST','/api/collections/conversations/records',payload);
-    }
-  }catch(e){ if(!silent) toast('同步失败：'+(e&&e.message?e.message:e), 4000); }
-}
-async function syncAll(){ await syncApis(true); await syncBooks(false); }
-function exportBook(id){
-  const b=bookById(id||currentBookId); if(!b){ toast('作品不存在'); return; }
-  let t='《'+(b.title||'')+'》\n';
-  if(b.genre) t+='类型：'+b.genre+'\n';
-  if(b.style) t+='文风：'+b.style+'\n';
-  if(b.synopsis) t+='简介：'+b.synopsis+'\n';
-  if(b.world) t+='世界观：'+b.world+'\n';
-  const offs=(b.chapters||[]).filter(function(c){ return c.status==='official'; }).sort(function(a,b){ return (a.no||0)-(b.no||0); });
-  if(offs.length){
-    t+='\n';
-    offs.forEach(function(c){ t+='\n第'+(c.no||'')+'章 '+(c.title||'')+'\n\n'+(c.content||'')+'\n'; });
-  } else {
-    t+='\n（还没有正式章节）\n';
-  }
-  document.getElementById('exportText').value=t;
-  document.getElementById('exportModal').classList.add('open');
-}
-function closeExport(){ document.getElementById('exportModal').classList.remove('open'); }
-function copyExport(){
-  const el=document.getElementById('exportText'); if(!el) return;
-  try{
-    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(el.value).then(function(){ toast('已复制全文'); }).catch(function(){ el.select(); document.execCommand('copy'); toast('已复制'); }); }
-    else { el.select(); document.execCommand('copy'); toast('已复制'); }
-  }catch(e){ el.select(); }
-}
-function renderShelf(){
-  const el=document.getElementById('shelfList'); if(!el) return;
-  if(!books.length){ el.innerHTML='<div class="empty">书架还是空的<span class="sub">点右上角「＋新建」建第一部作品</span></div>'; return; }
-  el.innerHTML=books.map(function(b){
-    const chars=(b.chars||[]).length;
-    const offs=(b.chapters||[]).filter(function(c){ return c.status==='official'; });
-    let words=0; offs.forEach(function(c){ words+=String(c.content||'').length; });
-    return '<div class="list-card" onclick="openBook(\''+b.id+'\')"><div class="row"><div><div class="title">'+esc(b.title||'未命名')+'</div>'
-      +'<div class="sub">'+esc(b.genre||'')+(b.genre?' · ':'')+offs.length+' 章 · '+words+' 字 · '+chars+' 个角色</div>'
-      +'<div class="sub">'+esc(String(b.synopsis||'').slice(0,60))+'</div></div>'
-      +'<button class="btn ghost sm" onclick="event.stopPropagation();delBook(\''+b.id+'\')">删除</button></div></div>';
-  }).join('');
-}
-function openBookModal(){ document.getElementById('bookName').value=''; document.getElementById('bookModal').classList.add('open'); }
-function closeBookModal(){ document.getElementById('bookModal').classList.remove('open'); }
-function createBook(){
-  const t=document.getElementById('bookName').value.trim(); if(!t){ toast('书名要填'); return; }
-  const b={ id:uid(), title:t, genre:'', style:'', synopsis:'', world:'', chars:[], chapters:[], createdAt:Date.now(), updatedAt:Date.now() };
-  books.unshift(b); saveBooks(); closeBookModal(); renderShelf(); openBook(b.id);
-}
-function delBook(id){ if(!confirm('删除这部作品？')) return; books=books.filter(function(b){ return b.id!==id; }); saveBooks(); renderShelf(); }
-function openBook(id){
-  currentBookId=id; bookTab='setting';
-  const b=bookById(id);
-  document.getElementById('bookTitle').textContent=(b&&b.title)||'作品';
-  document.getElementById('btabSetting').classList.remove('ghost');
-  document.getElementById('btabChars').classList.add('ghost');
-  document.getElementById('btabAdvisor').classList.add('ghost');
-  document.getElementById('btabMem').classList.add('ghost');
-  document.getElementById('btabAuthor').classList.add('ghost');
-  document.getElementById('btabReview').classList.add('ghost');
-  document.getElementById('btabRead').classList.add('ghost');
-  go('pageBook'); renderBook();
-}
-function bookTabSet(t){
-  bookTab=t;
-  document.getElementById('btabSetting').classList.toggle('ghost', t!=='setting');
-  document.getElementById('btabChars').classList.toggle('ghost', t!=='chars');
-  document.getElementById('btabAdvisor').classList.toggle('ghost', t!=='advisor');
-  document.getElementById('btabMem').classList.toggle('ghost', t!=='mem');
-  document.getElementById('btabAuthor').classList.toggle('ghost', t!=='author');
-  document.getElementById('btabReview').classList.toggle('ghost', t!=='review');
-  document.getElementById('btabRead').classList.toggle('ghost', t!=='read');
-  renderBook();
-}
-function bookField(k,v){ const b=bookById(currentBookId); if(!b) return; b[k]=v; b.updatedAt=Date.now(); saveBooks(); }
-function bookChar(i,k,v){ const b=bookById(currentBookId); if(!b) return; if(!b.chars[i]) return; b.chars[i][k]=v; b.updatedAt=Date.now(); saveBooks(); }
-function addBookChar(){ const b=bookById(currentBookId); if(!b) return; b.chars=b.chars||[]; b.chars.push({name:'',desc:''}); saveBooks(); renderBook(); }
-function delBookChar(i){ const b=bookById(currentBookId); if(!b) return; b.chars.splice(i,1); saveBooks(); renderBook(); }
-function renderBook(){
-  const box=document.getElementById('bookBox'); if(!box) return;
-  const b=bookById(currentBookId); if(!b){ box.innerHTML='<div class="empty">作品不存在</div>'; return; }
-  let h='';
-  if(bookTab==='setting'){
-    h+='<div class="list-card">'
-      +'<div class="field"><label>类型/题材</label><input value="'+esc(b.genre||'')+'" oninput="bookField(\'genre\',this.value)" placeholder="如：玄幻 / 都市 / 科幻 / 悬疑"></div>'
-      +'<div class="field"><label>文风</label><input value="'+esc(b.style||'')+'" oninput="bookField(\'style\',this.value)" placeholder="如：轻松幽默 / 冷峻写实 / 古风"></div>'
-      +'<div class="field"><label>简介</label><textarea style="min-height:80px" oninput="bookField(\'synopsis\',this.value)" placeholder="一句话或一段话">'+esc(b.synopsis||'')+'</textarea></div>'
-      +'<div class="field"><label>世界观/设定</label><textarea style="min-height:160px" oninput="bookField(\'world\',this.value)" placeholder="世界观、力量体系、势力、地理等">'+esc(b.world||'')+'</textarea></div>'
-      +'</div>';
-  } else if(bookTab==='chars'){
-    b.chars=b.chars||[];
-    h+='<div class="list-card">';
-    b.chars.forEach(function(c,i){
-      h+='<div class="field"><label>角色 '+(i+1)+'</label><input value="'+esc(c.name||'')+'" oninput="bookChar('+i+',\'name\',this.value)" placeholder="名字">'
-        +'<textarea style="min-height:70px;margin-top:6px" oninput="bookChar('+i+',\'desc\',this.value)" placeholder="性格、背景、外貌、关系…">'+esc(c.desc||'')+'</textarea>'
-        +'<div class="row-actions" style="margin-top:6px"><button class="btn ghost sm" onclick="delBookChar('+i+')">删除</button></div></div>';
-    });
-    h+='<div class="row-actions"><button class="btn" onclick="addBookChar()">＋添加角色</button></div></div>';
-  } else if(bookTab==='advisor'){
-    b.advisor=b.advisor||[];
-    h+='<div class="list-card">';
-    if(!b.advisor.length) h+='<div class="empty">和责编聊聊这本书的设定、人物、大纲<span class="sub">讨论完点「📥 提取设定」一键写入作品</span></div>';
-    h+=b.advisor.map(function(m,i){
-      return '<div class="msg '+(m.role==='user'?'me':'ai')+'">'+esc(m.content||'')+'</div>'
-        +(m.role==='assistant'?'<div style="margin:4px 0 10px"><button class="btn ghost sm" onclick="advisorAdopt('+i+')">📥 提取设定</button></div>':'');
-    }).join('');
-    h+='</div>';
-    h+='<div class="list-card"><div class="field"><textarea id="advisorInput" style="min-height:70px" placeholder="和责编说：比如「帮我定一个赛博朋克修仙的世界观，主角是个高中生」"></textarea></div><div class="row-actions"><button class="btn" onclick="advisorSend()">发送</button></div></div>';
-  } else if(bookTab==='mem'){
-    b.memory=b.memory||[];
-    let arr=b.memory.slice();
-    if(memFilterType) arr=arr.filter(function(m){ return m.type===memFilterType; });
-    if(memQuery){ const q=memQuery.toLowerCase(); arr=arr.filter(function(m){ return (((m.name||'')+' '+(m.desc||'')+' '+(m.type||'')).toLowerCase().indexOf(q)>=0); }); }
-    h+='<div class="list-card"><div class="row-actions"><button class="btn" onclick="openMemModal()">＋添加记忆</button><button class="btn ghost" onclick="importCharsToMem()">📥 从角色卡导入</button></div>'
-      +'<div class="field" style="margin-top:10px"><input id="memSearch" value="'+esc(memQuery)+'" placeholder="搜索（回车过滤）" onchange="memQuery=this.value;renderBook()"></div>'
-      +'<div class="row-actions">'+[''].concat(MEM_TYPES).map(function(t){ const on=memFilterType===t; return '<button class="btn sm '+(on?'':'ghost')+'" onclick="memFilterType=\''+t+'\';renderBook()">'+(t||'全部')+'</button>'; }).join('')+'</div>'
-      +'</div>';
-    if(!arr.length){ h+='<div class="empty">还没有记忆条目<span class="sub">记忆池是防漂移的关键：人物 / 地点 / 事件 / 物品 / 规则</span></div>'; }
-    h+=arr.map(function(m){
-      return '<div class="list-card"><div class="row"><div><div class="title">'+esc(m.name||'')+' <span class="tag">'+esc(m.type||'')+'</span></div>'
-        +'<div class="sub">'+esc(m.desc||'')+'</div></div>'
-        +'<div class="row-actions"><button class="btn ghost sm" onclick="openMemModal(\''+m.id+'\')">编辑</button><button class="btn ghost sm" onclick="delMemory(\''+m.id+'\')">删除</button></div></div></div>';
-    }).join('');
-  } else if(bookTab==='author'){
-    b.chapters=b.chapters||[];
-    const drafts=b.chapters.filter(function(c){ return c.status!=='official'; });
-    h+='<div class="list-card"><div class="row-actions"><button class="btn" onclick="newDraft()">＋新建草稿</button></div></div>';
-    if(!drafts.length){ h+='<div class="empty">还没有草稿<span class="sub">点「＋新建草稿」，填本章大纲，让作者写</span></div>'; }
-    h+=drafts.map(function(c){
-      return '<div class="list-card"><div class="row"><div class="title">'+esc(c.title||'未命名')+' <span class="tag">草稿</span></div>'
-        +'<div class="row-actions"><button class="btn sm" onclick="openDraft(\''+c.id+'\')">编辑</button><button class="btn ghost sm" onclick="delDraft(\''+c.id+'\')">删除</button></div></div></div>';
-    }).join('');
-    const ch=b.chapters.find(function(c){ return c.id===currentDraftId; });
-    if(ch){
-      h+='<div class="list-card">'
-        +'<div class="field"><label>章节标题</label><input value="'+esc(ch.title||'')+'" oninput="draftField(\'title\',this.value)" placeholder="第1章 标题"></div>'
-        +'<div class="field"><label>本章大纲/要求</label><textarea style="min-height:80px" oninput="draftField(\'outline\',this.value)" placeholder="这一章要写什么">'+esc(ch.outline||'')+'</textarea></div>'
-        +'<div class="field"><label>正文</label><textarea id="draftContent" style="min-height:220px" oninput="draftField(\'content\',this.value)">'+esc(ch.content||'')+'</textarea></div>'
-        +'<div class="row-actions"><button class="btn" onclick="authorAI(\'write\')">✨ AI 写本章</button><button class="btn ghost" onclick="authorAI(\'continue\')">✨ AI 续写</button></div>'
-        +'<div class="sub" id="authorOut" style="margin-top:8px;white-space:pre-wrap"></div></div>';
-    }
-  } else if(bookTab==='review'){
-    b.chapters=b.chapters||[];
-    const drafts=b.chapters.filter(function(c){ return c.status!=='official'; });
-    const offs=b.chapters.filter(function(c){ return c.status==='official'; }).sort(function(a,b){ return (a.no||0)-(b.no||0); });
-    h+='<div class="list-card"><div class="title">待审草稿（'+drafts.length+'）</div>';
-    if(!drafts.length) h+='<div class="sub">没有待审草稿（先到「作者」写一章）</div>';
-    drafts.forEach(function(c){
-      h+='<div class="sub" style="margin-top:8px"><b>'+esc(c.title||'未命名')+'</b> · '+String(c.content||'').length+' 字</div>'
-        +'<div class="row-actions" style="margin-top:6px"><button class="btn sm" onclick="reviewChapter(\''+c.id+'\')">🔍 审核</button><button class="btn ghost sm" onclick="acceptChapter(\''+c.id+'\')">✅ 收录</button>'
-        +(c.review?'<button class="btn ghost sm" onclick="rejectChapter(\''+c.id+'\')">↩ 退回</button>':'')+'</div>';
-      if(c.review){ h+='<div class="sub" id="reviewBox-'+c.id+'" style="margin-top:8px;white-space:pre-wrap;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px">'+esc(c.review)+'</div>'; }
-    });
-    h+='</div>';
-    h+='<div class="list-card"><div class="title">已收录（'+offs.length+'）</div>';
-    if(!offs.length) h+='<div class="sub">还没有正式章节</div>';
-    offs.forEach(function(c){
-      h+='<div class="sub" style="margin-top:6px">第'+(c.no||'?')+'章 · '+esc(c.title||'')+'（'+String(c.content||'').length+' 字）</div>';
-    });
-    h+='</div>';
-  } else if(bookTab==='read'){
-    const offs=(b.chapters||[]).filter(function(c){ return c.status==='official'; }).sort(function(a,b){ return (a.no||0)-(b.no||0); });
-    h+='<div class="list-card"><div class="row-actions"><button class="btn" onclick="openReader(currentBookId)">📖 开始阅读</button><button class="btn ghost" onclick="exportBook()">导出 txt</button></div></div>';
-    if(!offs.length){ h+='<div class="empty">还没有正式章节<span class="sub">先到「作者」写一章，再到「主编」收录</span></div>'; }
-    h+=offs.map(function(c,i){
-      const cur=(b.readProgress&&b.readProgress.chapterId===c.id);
-      const nm=cleanChapTitle(c.title);
-      return '<div class="list-card"><div class="row"><div><div class="title">第'+(c.no||i+1)+'章'+(nm?(' '+esc(nm)):'')+(cur?' <span class="tag">上次读到</span>':'')+'</div>'
-        +'<div class="sub">'+String(c.content||'').length+' 字</div></div>'
-        +'<button class="btn ghost sm" onclick="openReader(currentBookId,\''+c.id+'\')">阅读</button></div></div>';
-    }).join('');
-  }
-  box.innerHTML=h;
-  if(bookTab==='advisor') scrollBook();
-}
-function scrollBook(){ const c=document.getElementById('bookContent'); if(c) c.scrollTop=c.scrollHeight; }
-function hdr(api){ const h={'Content-Type':'application/json'}; if(api.key) h['Authorization']='Bearer '+api.key; return h; }
+/* ================= 流式对话 ================= */
 async function streamChat(api, messages, onDelta){
   const res=await fetch(api.url+'/chat/completions',{method:'POST',headers:hdr(api),body:JSON.stringify({model:api.model,messages:messages,stream:true})});
-  if(!res.ok){ let t=''; try{ t=await res.text(); }catch(e){} throw new Error('HTTP '+res.status+' '+t.slice(0,200)); }
+  if(!res.ok){ let t=''; try{t=await res.text()}catch(e){} throw new Error('HTTP '+res.status+' '+t.slice(0,200)); }
   const reader=res.body.getReader(); const dec=new TextDecoder(); let buf='', out='';
   while(true){
     const rd=await reader.read(); if(rd.done) break;
@@ -578,275 +845,12 @@ async function streamChat(api, messages, onDelta){
   }
   return out;
 }
-async function advisorSend(){
-  const b=bookById(currentBookId); if(!b) return;
-  const el=document.getElementById('advisorInput'); const text=(el.value||'').trim(); if(!text) return;
-  const api=getDefaultApi(); if(!api){ toast('请先在设置里配置 API'); return; }
-  if(advisorBusy){ toast('责编正在回复…'); return; }
-  advisorBusy=true;
-  b.advisor=b.advisor||[];
-  b.advisor.push({role:'user',content:text});
-  b.advisor.push({role:'assistant',content:''});
-  el.value='';
-  renderBook();
-  const idx=b.advisor.length-1;
-  const sys='你是这部小说的「责编（策划编辑）」，负责和作者讨论题材、世界观、人物、主线大纲。结合当前作品设定给出具体、可执行的建议；发现新的设定或人物请明确写出来。\n【当前作品】书名：'+(b.title||'')+'\n题材：'+(b.genre||'')+'\n文风：'+(b.style||'')+'\n简介：'+(b.synopsis||'')+'\n世界观：'+(b.world||'')+'\n角色：'+((b.chars||[]).map(function(c){ return (c.name||'')+'：'+(c.desc||''); }).join('；'));
-  const msgs=[{role:'system',content:sys}].concat(b.advisor.slice(0,-1).map(function(m){ return {role:m.role,content:m.content}; }));
-  try{
-    await streamChat(api, msgs, function(d){
-      b.advisor[idx].content+=d;
-      const nodes=document.querySelectorAll('#bookBox .msg.ai');
-      const last=nodes[nodes.length-1];
-      if(last) last.textContent=b.advisor[idx].content;
-    });
-    saveBooks(); renderBook(); advisorBusy=false;
-  }catch(e){
-    b.advisor[idx].content='（出错）'+(e&&e.message?e.message:e);
-    saveBooks(); renderBook(); advisorBusy=false;
-  }
-}
-async function advisorAdopt(i){
-  const b=bookById(currentBookId); if(!b) return;
-  const msg=(b.advisor||[])[i]; if(!msg) return;
-  const api=getDefaultApi(); if(!api){ toast('请先配置 API'); return; }
-  toast('正在提取设定…');
-  const prompt='从下面这段「责编讨论」里提取小说的设定与人物，只输出 JSON（不要解释、不要代码块标记）：\n{"genre":"","style":"","synopsis":"","world":"","chars":[{"name":"","desc":""}]}\n只填讨论里明确提到的内容，没提到的留空或空数组。\n\n讨论内容：\n'+msg.content;
-  try{
-    const res=await fetch(api.url+'/chat/completions',{method:'POST',headers:hdr(api),body:JSON.stringify({model:api.model,stream:false,messages:[{role:'user',content:prompt}]})});
-    const j=await res.json();
-    let t=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'';
-    t=String(t).replace(/```json|```/g,'').trim();
-    const s=t.indexOf('{'), e2=t.lastIndexOf('}');
-    if(s>=0&&e2>s) t=t.slice(s,e2+1);
-    const d=JSON.parse(t);
-    if(d.genre) b.genre=d.genre;
-    if(d.style) b.style=d.style;
-    if(d.synopsis) b.synopsis=d.synopsis;
-    if(d.world) b.world=d.world;
-    b.chars=b.chars||[];
-    (d.chars||[]).forEach(function(nc){
-      if(!nc||!nc.name) return;
-      const ex=b.chars.find(function(c){ return c.name===nc.name; });
-      if(ex) ex.desc=nc.desc||ex.desc; else b.chars.push({name:nc.name,desc:nc.desc||''});
-    });
-    b.updatedAt=Date.now(); saveBooks(); renderBook(); toast('已写入设定/角色');
-  }catch(e){ toast('提取失败：'+(e&&e.message?e.message:e), 5000); }
-}
 
-/* ---------- 作者（写草稿） ---------- */
-function newDraft(){
-  const b=bookById(currentBookId); if(!b) return;
-  b.chapters=b.chapters||[];
-  const c={ id:uid(), title:'第'+(b.chapters.length+1)+'章', outline:'', content:'', status:'draft', createdAt:Date.now(), updatedAt:Date.now() };
-  b.chapters.push(c); currentDraftId=c.id; saveBooks(); renderBook();
-}
-function openDraft(id){ currentDraftId=id; renderBook(); }
-function delDraft(id){
-  if(!confirm('删除这份草稿？')) return;
-  const b=bookById(currentBookId); if(!b) return;
-  b.chapters=b.chapters.filter(function(c){ return c.id!==id; });
-  if(currentDraftId===id) currentDraftId=null;
-  saveBooks(); renderBook();
-}
-function draftField(k,v){
-  const b=bookById(currentBookId); if(!b) return;
-  const c=b.chapters.find(function(x){ return x.id===currentDraftId; }); if(!c) return;
-  c[k]=v; c.updatedAt=Date.now(); saveBooks();
-}
-async function authorAI(mode){
-  const b=bookById(currentBookId); if(!b) return;
-  const ch=(b.chapters||[]).find(function(c){ return c.id===currentDraftId; });
-  if(!ch){ toast('先选一份草稿'); return; }
-  const api=getDefaultApi(); if(!api){ toast('请先配置 API'); return; }
-  if(authorBusy){ toast('作者正在写…'); return; }
-  authorBusy=true;
-  const out=document.getElementById('authorOut'); if(out) out.textContent='作者正在写…';
-  const official=(b.chapters||[]).filter(function(c){ return c.status==='official'; }).sort(function(a,b){ return (a.no||0)-(b.no||0); });
-  const prev=official.length?official[official.length-1]:null;
-  const mem=memoryRetrieve(b, (ch.title||'')+' '+(ch.outline||''), 8);
-  const sys='你是这部小说的作者。请根据设定、记忆池和本章大纲写正文；严格延续已有人物、设定、文风，不要编造与记忆池矛盾的内容。直接输出正文，不要解释，不要复述提示。';
-  let user='【书名】'+(b.title||'')+'\n【题材】'+(b.genre||'')+'\n【文风】'+(b.style||'')+'\n【简介】'+(b.synopsis||'')+'\n【世界观】'+(b.world||'')+'\n';
-  if((b.chars||[]).length) user+='【角色】\n'+b.chars.map(function(c){ return '· '+(c.name||'')+'：'+(c.desc||''); }).join('\n')+'\n';
-  if(mem.length) user+='【记忆池（相关）】\n'+mem.map(function(m){ return '· ['+m.type+'] '+(m.name||'')+'：'+(m.desc||''); }).join('\n')+'\n';
-  if(official.length){
-    const recent=official.slice(-3);
-    const sum=recent.map(function(c){ return '第'+(c.no||'')+'章 '+(c.title||'')+'：'+(c.summary||String(c.content||'').slice(0,200)); }).join('\n');
-    user+='【前情提要（最近 '+recent.length+' 章）】\n'+sum+'\n';
-  }
-  if(prev) user+='【上一章结尾】'+(prev.title||'')+'\n'+String(prev.content||'').slice(-1500)+'\n';
-  user+='【本章标题】'+(ch.title||'')+'\n【本章大纲】'+(ch.outline||'')+'\n';
-  const cur=String(ch.content||'');
-  const base=(mode==='continue')?cur:'';
-  if(mode==='continue') user+='请从下面已有正文的结尾接着往下写（不要重复已有内容）。\n【已有正文结尾】\n'+cur.slice(-1500);
-  const msgs=[{role:'system',content:sys},{role:'user',content:user}];
-  let text='';
-  try{
-    await streamChat(api, msgs, function(d){
-      text+=d; if(out) out.textContent=text;
-      const ta=document.getElementById('draftContent'); if(ta) ta.value=base+text;
-    });
-    ch.content=base+text; ch.updatedAt=Date.now(); saveBooks();
-    const ta=document.getElementById('draftContent'); if(ta) ta.value=ch.content;
-    if(out) out.textContent='✅ 已写入正文';
-    toast('已写入正文'); authorBusy=false;
-  }catch(e){ if(out) out.textContent='失败：'+(e&&e.message?e.message:e); toast('生成失败：'+(e&&e.message?e.message:e), 5000); authorBusy=false; }
-}
-
-/* ---------- 主编（审核 + 收录 + 更新记忆池） ---------- */
-async function reviewChapter(id){
-  const b=bookById(currentBookId); if(!b) return;
-  const c=(b.chapters||[]).find(function(x){ return x.id===id; }); if(!c) return;
-  const api=getDefaultApi(); if(!api){ toast('请先配置 API'); return; }
-  c.review='审核中…'; renderBook();
-  const mem=(b.memory||[]).slice(0,60);
-  let user='【设定】书名：'+(b.title||'')+'\n题材：'+(b.genre||'')+'\n文风：'+(b.style||'')+'\n简介：'+(b.synopsis||'')+'\n世界观：'+(b.world||'')+'\n'
-    +'【角色】\n'+((b.chars||[]).map(function(x){ return '· '+(x.name||'')+'：'+(x.desc||''); }).join('\n')||'（无）')+'\n'
-    +'【记忆池】\n'+(mem.map(function(m){ return '· ['+m.type+'] '+(m.name||'')+'：'+(m.desc||''); }).join('\n')||'（无）')+'\n'
-    +'【待审章节】标题：'+(c.title||'')+'\n'+String(c.content||'').slice(0,6000)+'\n'
-    +'请按系统要求审核这一章。';
-  const sys='你是这部小说的「主编」。对照设定、角色和记忆池检查这一章：与设定/记忆池是否矛盾（人物性格、能力、地点、时间线、已发生事件）、逻辑漏洞、前后不一致；如果有问题给出具体修改建议；没问题就说“可以收录”。用简洁中文分「问题」「建议」输出。';
-  let text='';
-  try{
-    await streamChat(api, [{role:'system',content:sys},{role:'user',content:user}], function(d){
-      text+=d; const el=document.getElementById('reviewBox-'+id); if(el) el.textContent=text;
-    });
-    c.review=text||'（无内容）'; saveBooks(); renderBook();
-  }catch(e){ c.review='审核失败：'+(e&&e.message?e.message:e); saveBooks(); renderBook(); }
-}
-function rejectChapter(id){
-  const b=bookById(currentBookId); if(!b) return;
-  const c=(b.chapters||[]).find(function(x){ return x.id===id; }); if(!c) return;
-  c.review=''; saveBooks(); renderBook(); toast('已退回（作者可继续修改草稿）');
-}
-async function acceptChapter(id){
-  const b=bookById(currentBookId); if(!b) return;
-  const c=(b.chapters||[]).find(function(x){ return x.id===id; }); if(!c) return;
-  if(!confirm('收录这一章为正式章节，并更新记忆池？')) return;
-  const api=getDefaultApi(); if(!api){ toast('请先配置 API'); return; }
-  toast('主编正在更新记忆池…');
-  const existing=(b.memory||[]).map(function(m){ return '· ['+m.type+'] '+(m.name||'')+'：'+(m.desc||''); }).join('\n');
-  const prompt='从下面这章正式收录的小说内容里做两件事：\n1) 写一段 150 字以内的本章摘要（summary）；\n2) 提取需要更新的记忆池条目（新出现的人物/地点/物品/势力/事件/规则，以及已有条目的状态变化）。\n只输出 JSON（不要解释、不要代码块）：\n{"summary":"","memories":[{"type":"人物|地点|物品|势力|事件|规则|其他","name":"","desc":""}]}\n已有记忆池：\n'+(existing||'（无）')+'\n\n章节内容：\n'+String(c.content||'').slice(0,8000);
-  try{
-    const res=await fetch(api.url+'/chat/completions',{method:'POST',headers:hdr(api),body:JSON.stringify({model:api.model,stream:false,messages:[{role:'user',content:prompt}]})});
-    const j=await res.json();
-    let t=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'';
-    t=String(t).replace(/```json|```/g,'').trim();
-    const s=t.indexOf('{'), e2=t.lastIndexOf('}'); if(s>=0&&e2>s) t=t.slice(s,e2+1);
-    let d={}; try{ d=JSON.parse(t); }catch(e){ d={}; }
-    if(d.summary) c.summary=String(d.summary).slice(0,400);
-    b.memory=b.memory||[];
-    (d.memories||d.memory||[]).forEach(function(nm){
-      if(!nm||!nm.name) return;
-      const ex=b.memory.find(function(m){ return m.type===(nm.type||'其他') && m.name===nm.name; });
-      if(ex) ex.desc=nm.desc||ex.desc; else b.memory.push({ id:uid(), type:nm.type||'其他', name:nm.name, desc:nm.desc||'', updatedAt:Date.now() });
-    });
-    const offs=(b.chapters||[]).filter(function(x){ return x.status==='official'; });
-    c.status='official'; c.no=offs.length+1; c.updatedAt=Date.now();
-    b.updatedAt=Date.now(); saveBooks(); renderBook(); toast('已收录为第'+c.no+'章，记忆池已更新');
-  }catch(e){
-    const offs=(b.chapters||[]).filter(function(x){ return x.status==='official'; });
-    c.status='official'; c.no=offs.length+1; c.updatedAt=Date.now();
-    saveBooks(); renderBook(); toast('已收录，但记忆池更新失败：'+(e&&e.message?e.message:e), 5000);
-  }
-}
-
-/* ---------- 阅读端 ---------- */
-function readerChapters(){
-  const b=bookById(readerBookId); if(!b) return [];
-  return (b.chapters||[]).filter(function(c){ return c.status==='official'; }).sort(function(a,b){ return (a.no||0)-(b.no||0); });
-}
-function openReader(bookId, chapterId){
-  readerBookId=bookId||currentBookId; readerChapterId=chapterId||null;
-  const b=bookById(readerBookId);
-  if(b && b.readProgress && !readerChapterId) readerChapterId=b.readProgress.chapterId;
-  go('pageRead'); renderReader();
-}
-function renderReader(){
-  const box=document.getElementById('readBox'); if(!box) return;
-  const b=bookById(readerBookId); if(!b){ box.textContent='作品不存在'; return; }
-  const chs=readerChapters();
-  if(!chs.length){ box.textContent='还没有正式章节'; document.getElementById('readTitle').textContent='阅读'; return; }
-  if(!readerChapterId || !chs.some(function(c){ return c.id===readerChapterId; })) readerChapterId=chs[0].id;
-  const idx=chs.findIndex(function(c){ return c.id===readerChapterId; });
-  const c=chs[idx];
-  const nmR=cleanChapTitle(c.title);
-  document.getElementById('readTitle').textContent=nmR||('第'+(c.no||idx+1)+'章');
-  box.style.fontSize=READ_FONT+'px';
-  box.innerHTML='<div class="sub" style="margin-bottom:10px">第'+(c.no||idx+1)+'章 · '+(idx+1)+' / 共 '+chs.length+' 章</div>'+esc(c.content||'（本章暂无正文）').split('\n').map(function(p){ return '<p>'+(p||'&nbsp;')+'</p>'; }).join('');
-  b.readProgress={ chapterId:c.id, updatedAt:Date.now() }; saveBooks();
-  const rc=document.getElementById('readContent'); if(rc) rc.scrollTop=0;
-}
-function readerNav(d){
-  const chs=readerChapters(); if(!chs.length) return;
-  const idx=chs.findIndex(function(c){ return c.id===readerChapterId; });
-  const ni=idx+d;
-  if(ni<0||ni>=chs.length){ toast(d<0?'已经是第一章':'已经是最后一章'); return; }
-  readerChapterId=chs[ni].id; renderReader();
-}
-function readerFont(d){
-  READ_FONT=Math.min(22, Math.max(12, (parseFloat(READ_FONT)||16)+d));
-  LS.set('readFont', READ_FONT); renderReader();
-}
-
-/* ---------- 记忆池 ---------- */
-function openMemModal(id){
-  editingMemId=id||null;
-  const b=bookById(currentBookId); if(!b) return;
-  const m=id?((b.memory||[]).find(function(x){ return x.id===id; })):null;
-  document.getElementById('memModalTitle').textContent=m?'编辑记忆':'添加记忆';
-  document.getElementById('memType').value=(m&&m.type)||'人物';
-  document.getElementById('memName').value=(m&&m.name)||'';
-  document.getElementById('memDesc').value=(m&&m.desc)||'';
-  document.getElementById('memModal').classList.add('open');
-}
-function closeMemModal(){ document.getElementById('memModal').classList.remove('open'); }
-function saveMemory(){
-  const b=bookById(currentBookId); if(!b) return;
-  const name=document.getElementById('memName').value.trim();
-  const desc=document.getElementById('memDesc').value.trim();
-  const type=document.getElementById('memType').value;
-  if(!name){ toast('名称要填'); return; }
-  b.memory=b.memory||[];
-  if(editingMemId){ const m=b.memory.find(function(x){ return x.id===editingMemId; }); if(m){ m.type=type; m.name=name; m.desc=desc; m.updatedAt=Date.now(); } }
-  else { b.memory.push({ id:uid(), type:type, name:name, desc:desc, updatedAt:Date.now() }); }
-  b.updatedAt=Date.now(); saveBooks(); closeMemModal(); renderBook(); toast('已保存');
-}
-function delMemory(id){
-  if(!confirm('删除这条记忆？')) return;
-  const b=bookById(currentBookId); if(!b) return;
-  b.memory=(b.memory||[]).filter(function(m){ return m.id!==id; });
-  saveBooks(); renderBook(); toast('已删除');
-}
-function importCharsToMem(){
-  const b=bookById(currentBookId); if(!b) return;
-  b.memory=b.memory||[];
-  let n=0;
-  (b.chars||[]).forEach(function(c){
-    if(!c.name) return;
-    const ex=b.memory.find(function(m){ return m.type==='人物' && m.name===c.name; });
-    if(ex){ ex.desc=c.desc||ex.desc; } else { b.memory.push({ id:uid(), type:'人物', name:c.name, desc:c.desc||'', updatedAt:Date.now() }); }
-    n++;
-  });
-  saveBooks(); renderBook(); toast(n?('已导入 '+n+' 个角色'):'没有角色卡');
-}
-// 记忆检索（0.5 作者会用）
-function memoryRetrieve(book, query, topK){
-  const list=(book&&book.memory)||[];
-  const q=String(query||'').toLowerCase().trim();
-  if(!q) return list.slice(0, topK||8);
-  const toks=q.split(/[\s,，。.!?！？；;：:、]+/).filter(function(t){ return t.length; });
-  return list.map(function(m){
-    const hay=((m.name||'')+' '+(m.desc||'')+' '+(m.type||'')).toLowerCase();
-    let s=0; toks.forEach(function(t){ if(hay.indexOf(t)>=0) s+=t.length; });
-    return { m:m, s:s };
-  }).filter(function(x){ return x.s>0; }).sort(function(a,b){ return b.s-a.s; }).slice(0, topK||8).map(function(x){ return x.m; });
-}
-
-/* ---------- 初始化 ---------- */
-document.addEventListener('DOMContentLoaded', function(){
-  renderAccount(); renderApis(); renderAbout(); renderShelf();
+/* ================= 初始化 ================= */
+document.addEventListener('DOMContentLoaded',function(){
+  renderWrite(); renderShelf(); renderAccount(); renderApis(); renderAbout();
   const vt=document.getElementById('verTag'); if(vt) vt.textContent='v'+APP_VERSION;
-  if(account && account.token){ syncApis(true); syncBooks(true); }
+  if(account&&account.token){ syncApis(true); syncSeries(true); }
 });
 </script>
 </body>
