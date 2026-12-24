@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="2.7.0">
+<meta name="app-version" content="2.7.1">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -250,7 +250,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 /* ================= 基础 ================= */
 const LS={get(k,d){try{const v=localStorage.getItem('bl_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bl_'+k,JSON.stringify(v));return true}catch(e){return false}}};
 const DEF_SERVER='http://101.201.152.187:8090';
-const APP_VERSION='2.7.0';
+const APP_VERSION='2.7.1';
 let settings=LS.get('settings',{server:DEF_SERVER,defaultApiId:null});
 let apis=LS.get('apis',[]);
 let account=LS.get('account',null);
@@ -264,6 +264,18 @@ let advisorBusy=false, authorBusy=false, reviewBusy=false, chatAbort=null;
 function isAbort(e){ return !!(e && (e.name==='AbortError' || /abort/i.test(String(e.message||'')))); }
 function showStop(id,on){ const el=document.getElementById(id); if(el) el.style.display=on?'':'none'; }
 function stopStream(){ if(chatAbort){ try{ chatAbort.abort(); }catch(e){} toast('已停止生成'); } }
+/* 后台保活：生成期间启动前台服务，切到其他 App 也继续 */
+function bgPlugin(n){ try{ return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n])||null; }catch(e){ return null; } }
+let keepAliveRefs=0;
+function keepAliveOn(title){
+  keepAliveRefs++;
+  const p=bgPlugin('KeepAlive');
+  if(p && p.start){ try{ const r=p.start({title:title||'AI 正在生成…'}); if(r&&r.catch) r.catch(function(){}); }catch(e){} }
+}
+function keepAliveOff(){
+  keepAliveRefs=Math.max(0,keepAliveRefs-1);
+  if(keepAliveRefs===0){ const p=bgPlugin('KeepAlive'); if(p && p.stop){ try{ const r=p.stop(); if(r&&r.catch) r.catch(function(){}); }catch(e){} } }
+}
 
 function toast(t,ms){
   const el=document.getElementById('toast');
@@ -637,7 +649,7 @@ async function advisorSend(){
   if(advisorBusy){toast('责编正在回复…');return}
   advisorBusy=true;
   b.advisor=b.advisor||[]; b.advisor.push({role:'user',content:text}); b.advisor.push({role:'assistant',content:''});
-  el.value=''; renderAdvisor(); showStop('advisorStop',true);
+  el.value=''; renderAdvisor(); showStop('advisorStop',true); keepAliveOn('责编正在回复…');
   const idx=b.advisor.length-1;
   const msgs=[{role:'system',content:advisorSys()}].concat(b.advisor.slice(0,-1).map(function(m){return {role:m.role,content:m.content}}));
   chatAbort=new AbortController();
@@ -651,7 +663,7 @@ async function advisorSend(){
     if(isAbort(e)){ if(!b.advisor[idx].content) b.advisor[idx].content='（已停止）'; }
     else b.advisor[idx].content='（出错）'+(e&&e.message?e.message:e)+'\n（点「🔄 重新生成」可重试）';
   }
-  chatAbort=null; advisorBusy=false; showStop('advisorStop',false); saveSeries(); renderAdvisor();
+  chatAbort=null; advisorBusy=false; showStop('advisorStop',false); keepAliveOff(); saveSeries(); renderAdvisor();
 }
 async function advisorRegen(i){
   const b=curBook(); const s=curSeries(); if(!b||!s) return;
@@ -659,7 +671,7 @@ async function advisorRegen(i){
   const api=roleApi('advisor'); if(!api){toast('请先配置 API');return}
   if(advisorBusy){toast('责编正在回复…');return}
   advisorBusy=true;
-  m.content=''; renderAdvisor(); showStop('advisorStop',true);
+  m.content=''; renderAdvisor(); showStop('advisorStop',true); keepAliveOn('责编正在回复…');
   const msgs=[{role:'system',content:advisorSys()}].concat(b.advisor.slice(0,i).map(function(x){return {role:x.role,content:x.content}}));
   chatAbort=new AbortController();
   try{
@@ -672,7 +684,7 @@ async function advisorRegen(i){
     if(isAbort(e)){ if(!m.content) m.content='（已停止）'; }
     else m.content='（出错）'+(e&&e.message?e.message:e)+'\n（点「🔄 重新生成」可重试）';
   }
-  chatAbort=null; advisorBusy=false; showStop('advisorStop',false); saveSeries(); renderAdvisor();
+  chatAbort=null; advisorBusy=false; showStop('advisorStop',false); keepAliveOff(); saveSeries(); renderAdvisor();
 }
 function advisorEdit(i){
   const b=curBook(); if(!b) return;
@@ -718,7 +730,7 @@ async function advisorAdopt(i){
   const b=curBook(); const s=curSeries(); if(!b||!s) return;
   const msg=(b.advisor||[])[i]; if(!msg) return;
   const api=roleApi('advisor'); if(!api){toast('请先配置 API');return}
-  toast('📥 责编正在整理世界观…',0);
+  toast('📥 责编正在整理世界观…',0); keepAliveOn('责编正在整理世界观…');
   const prompt='从下面这段「责编讨论」里提取世界观设定与人物。只输出 JSON（不要解释、不要代码块）：\n{"origin":"","rules":"","evolution":"","chars":[{"name":"","desc":"","status":""}]}\n没提到的字段留空或空数组。\n\n讨论内容：\n'+msg.content;
   try{
     const res=await fetch(api.url+'/chat/completions',{method:'POST',headers:hdr(api),body:JSON.stringify({model:api.model,stream:false,messages:[{role:'user',content:prompt}]})});
@@ -738,8 +750,8 @@ async function advisorAdopt(i){
       if(ex){ ex.desc=nc.desc||ex.desc; if(nc.status) ex.status=nc.status; }
       else w.chars.push({id:uid(),name:nc.name,desc:nc.desc||'',status:nc.status||''});
     });
-    s.updatedAt=Date.now(); saveSeries(); renderAdvisor(); hideToast(); toast('已写入世界观');
-  }catch(e){ hideToast(); toast('提取失败：'+(e&&e.message?e.message:e),5000) }
+    s.updatedAt=Date.now(); saveSeries(); renderAdvisor(); hideToast(); toast('已写入世界观'); keepAliveOff();
+  }catch(e){ keepAliveOff(); hideToast(); toast('提取失败：'+(e&&e.message?e.message:e),5000) }
 }
 
 /* ================= 作者 ================= */
@@ -818,7 +830,7 @@ async function authorAI(mode){
   if(!ch){toast('先选一份草稿');return}
   const api=roleApi('author'); if(!api){toast('请先配置 API');return}
   if(authorBusy){toast('作者正在写…');return}
-  authorBusy=true; showStop('authorStop',true);
+  authorBusy=true; showStop('authorStop',true); keepAliveOn('作者正在写…');
   const out=document.getElementById('authorOut'); if(out) out.innerHTML='<span class="spinner"></span>作者正在写…';
   const official=(b.chapters||[]).filter(function(c){return c.status==='official'}).sort(function(a,c){return (a.no||0)-(c.no||0)});
   const prev=official.length?official[official.length-1]:null;
@@ -857,7 +869,7 @@ async function authorAI(mode){
       toast('生成失败：'+(e&&e.message?e.message:e),5000);
     }
   }
-  chatAbort=null; authorBusy=false; showStop('authorStop',false);
+  chatAbort=null; authorBusy=false; showStop('authorStop',false); keepAliveOff();
 }
 
 /* ================= 主编 ================= */
@@ -895,15 +907,15 @@ async function reviewChapter(bookId,chapterId){
   const s=curSeries(); const b=findBook(bookId); if(!s||!b) return;
   const c=(b.chapters||[]).find(function(x){return x.id===chapterId}); if(!c) return;
   const api=roleApi('editor'); if(!api){toast('请先配置 API');return}
-  c.review='__BUSY__'; saveSeries(); renderReview();
+  c.review='__BUSY__'; saveSeries(); renderReview(); keepAliveOn('主编正在审核…');
   const w=s.world;
   const sys='你是这部小说的「主编」。对照世界观（起源、规则、人物池、设定演变）检查这一章：与设定是否矛盾（人物性格、能力、地点、时间线、已发生事件）、逻辑漏洞、前后不一致；如果有问题给出具体修改建议；没问题就说“可以收录”。用简洁中文分「问题」「建议」输出。';
   let user=worldContext()+prevContext(s,b)+'\n【书系】'+(s.name||'')+'\n【本书】'+(b.title||'')+'\n简介：'+(b.synopsis||'')+'\n【待审章节】'+(c.title||'')+'\n'+String(c.content||'').slice(0,6000);
   let text='';
   try{
     await streamChat(api,[{role:'system',content:sys},{role:'user',content:user}],function(d){ text+=d; const el=document.getElementById('rv-'+chapterId); if(el) el.textContent=text; });
-    c.review=text||'（无内容）'; saveSeries(); renderReview();
-  }catch(e){ c.review='审核失败：'+(e&&e.message?e.message:e); saveSeries(); renderReview(); }
+    c.review=text||'（无内容）'; saveSeries(); renderReview(); keepAliveOff();
+  }catch(e){ c.review='审核失败：'+(e&&e.message?e.message:e); saveSeries(); renderReview(); keepAliveOff(); }
 }
 function copyReview(bookId,chapterId){
   const b=findBook(bookId); if(!b) return;
@@ -919,7 +931,7 @@ async function acceptChapter(bookId,chapterId){
   const c=(b.chapters||[]).find(function(x){return x.id===chapterId}); if(!c) return;
   if(!confirm('收录这一章为正式章节，并更新世界观？')) return;
   const api=roleApi('editor'); if(!api){toast('请先配置 API');return}
-  toast('📝 主编正在收录并更新世界观…',0);
+  toast('📝 主编正在收录并更新世界观…',0); keepAliveOn('主编正在收录…');
   const w=s.world;
   const existing=(w.chars||[]).map(function(x){return '· '+(x.name||'')+'：'+(x.desc||'')+(x.status?('（状态：'+x.status+'）'):'')}).join('\n');
   const existingF=(b.foreshadows||[]).filter(function(f){return !f.resolved}).map(function(f){return '· '+(f.text||'')}).join('\n');
@@ -960,11 +972,11 @@ async function acceptChapter(bookId,chapterId){
     }
     const offs=(b.chapters||[]).filter(function(x){return x.status==='official'});
     c.status='official'; c.no=offs.length+1; c.updatedAt=Date.now();
-    s.updatedAt=Date.now(); saveSeries(); renderReview(); hideToast(); toast('已收录为第'+c.no+'章，世界观已更新');
+    s.updatedAt=Date.now(); saveSeries(); renderReview(); hideToast(); toast('已收录为第'+c.no+'章，世界观已更新'); keepAliveOff();
   }catch(e){
     const offs=(b.chapters||[]).filter(function(x){return x.status==='official'});
     c.status='official'; c.no=offs.length+1; c.updatedAt=Date.now(); saveSeries(); renderReview();
-    hideToast(); toast('已收录，但世界观更新失败：'+(e&&e.message?e.message:e),5000);
+    hideToast(); toast('已收录，但世界观更新失败：'+(e&&e.message?e.message:e),5000); keepAliveOff();
   }
 }
 
@@ -1043,11 +1055,11 @@ function artistAutoPrompt(){
 async function artistGen(kind){
   const s=curSeries(); const b=(s&&s.books||[]).find(function(x){return x.id===artistBookId}); if(!b) return;
   const el=document.getElementById('artistPrompt'); const p=(el.value||'').trim(); if(!p){ toast('先写画面描述'); return; }
-  toast('🎨 画师正在生成图片…',0);
+  toast('🎨 画师正在生成图片…',0); keepAliveOn('画师正在生成图片…');
   try{
     const url=await generateImage(p, artistApi(), artistModel());
-    artistLast=url; renderArtist(); hideToast(); toast('已生成，点「✅ 一键设为封面」使用');
-  }catch(e){ hideToast(); toast('生成失败：'+(e&&e.message?e.message:e),5000); }
+    artistLast=url; renderArtist(); hideToast(); toast('已生成，点「✅ 一键设为封面」使用'); keepAliveOff();
+  }catch(e){ hideToast(); toast('生成失败：'+(e&&e.message?e.message:e),5000); keepAliveOff(); }
 }
 function applyArtistLast(kind){
   const s=curSeries(); const b=(s&&s.books||[]).find(function(x){return x.id===artistBookId}); if(!b||!artistLast) return;
