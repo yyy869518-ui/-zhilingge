@@ -48,4 +48,16 @@ public class KeepAlivePlugin extends Plugin {
             call.reject("stop failed: " + e.getMessage());
         }
     }
+
+    @PluginMethod
+    public void openTtsSettings(PluginCall call) {
+        try {
+            Intent i = new Intent("com.android.settings.TTS_SETTINGS");
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("open failed: " + e.getMessage());
+        }
+    }
 }
