@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="2.7.1">
+<meta name="app-version" content="2.8.0">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -110,16 +110,39 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
       <div class="list-card">
         <div class="field"><label>朗读方式</label>
           <select id="ttsMode" onchange="ttsSet('mode',this.value)">
-            <option value="cloud">云端合成（音质好，需要 API）</option>
-            <option value="system">手机系统语音（免费，能后台播，音质看手机）</option>
+            <option value="tencent">腾讯云语音合成（推荐：免费额度大、便宜）</option>
+            <option value="cloud">云端合成（OpenAI 兼容 /audio/speech）</option>
+            <option value="system">手机系统语音（免费，音质看手机）</option>
           </select>
         </div>
-        <div class="field"><label>云端接口地址（OpenAI 兼容 /audio/speech）</label><input id="ttsUrl" oninput="ttsSet('url',this.value)" placeholder="https://api.siliconflow.cn/v1"></div>
+        <div class="field"><label>语速（0.5 ~ 2，手机系统语音/OpenAI 用）</label><input id="ttsRate" type="number" step="0.1" min="0.5" max="2" oninput="ttsSet('rate',this.value)"></div>
+      </div>
+
+      <div class="list-card">
+        <div class="title">腾讯云</div>
+        <div class="field"><label>SecretId</label><input id="ttsTId" oninput="ttsSet('tsid',this.value)" placeholder="AKID..."></div>
+        <div class="field"><label>SecretKey</label><input id="ttsTKey" type="password" oninput="ttsSet('tskey',this.value)"></div>
+        <div class="field"><label>地域</label><input id="ttsTRegion" oninput="ttsSet('tregion',this.value)" placeholder="ap-guangzhou"></div>
+        <div class="field"><label>音色 VoiceType</label><input id="ttsTVoice" oninput="ttsSet('tvoice',this.value)" placeholder="101001"></div>
+        <div class="field"><label>语速 Speed（-2 ~ 6，0 为原速）</label><input id="ttsTSpeed" type="number" step="0.1" oninput="ttsSet('tspeed',this.value)" placeholder="0"></div>
+        <div class="sub">推荐音色：101001 智瑜（女）、101002 智聆（女）、101003 智美（女）、101004 智云（男）、101009 智芸、101019 智彤。SecretId/SecretKey 在腾讯云控制台「访问管理 → API密钥管理」拿；免费资源包在「语音合成 → 资源包管理」领。</div>
+      </div>
+
+      <div class="list-card">
+        <div class="title">OpenAI 兼容 /audio/speech（硅基流动等）</div>
+        <div class="field"><label>接口地址</label><input id="ttsUrl" oninput="ttsSet('url',this.value)" placeholder="https://api.siliconflow.cn/v1"></div>
         <div class="field"><label>API Key</label><input id="ttsKey" type="password" oninput="ttsSet('key',this.value)" placeholder="sk-..."></div>
         <div class="field"><label>模型</label><input id="ttsModel" oninput="ttsSet('model',this.value)" placeholder="FunAudioLLM/CosyVoice2-0.5B"></div>
         <div class="field"><label>音色</label><input id="ttsVoice" oninput="ttsSet('voice',this.value)" placeholder="FunAudioLLM/CosyVoice2-0.5B:alex"></div>
-        <div class="field"><label>语速（0.5 ~ 2）</label><input id="ttsRate" type="number" step="0.1" min="0.5" max="2" oninput="ttsSet('rate',this.value)"></div>
-        <div class="sub">硅基流动：地址 https://api.siliconflow.cn/v1 ，模型 FunAudioLLM/CosyVoice2-0.5B ，音色 FunAudioLLM/CosyVoice2-0.5B:alex 。也可填 OpenAI（https://api.openai.com/v1 ，模型 tts-1 或 gpt-4o-mini-tts ，音色 alloy）。</div>
+      </div>
+
+      <div class="list-card">
+        <div class="title">手机系统语音</div>
+        <div class="field"><label>音色（装了好引擎才会有多个可选）</label>
+          <select id="ttsSysVoice" onchange="ttsSet('voiceURI',this.value)"><option value="">（默认）</option></select>
+        </div>
+        <div class="row-actions"><button class="btn ghost sm" onclick="openSystemTtsSettings()">⚙ 打开系统语音设置</button><button class="btn ghost sm" onclick="loadTtsVoices()">🔄 刷新音色</button></div>
+        <div class="sub">系统语音难听，多半是手机自带引擎差；去系统设置里换/装「讯飞语音引擎」「Google 语音服务」之类的 TTS 引擎后会好很多。</div>
       </div>
     </div>
 
@@ -250,7 +273,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 /* ================= 基础 ================= */
 const LS={get(k,d){try{const v=localStorage.getItem('bl_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bl_'+k,JSON.stringify(v));return true}catch(e){return false}}};
 const DEF_SERVER='http://101.201.152.187:8090';
-const APP_VERSION='2.7.1';
+const APP_VERSION='2.8.0';
 let settings=LS.get('settings',{server:DEF_SERVER,defaultApiId:null});
 let apis=LS.get('apis',[]);
 let account=LS.get('account',null);
@@ -1254,12 +1277,94 @@ function ttsCfg(){ return settings.tts||{}; }
 function ttsSet(k,v){ settings.tts=settings.tts||{}; settings.tts[k]=v; LS.set('settings',settings); }
 function fillTtsSettings(){
   const t=ttsCfg();
-  const m=document.getElementById('ttsMode'); if(m) m.value=t.mode||'cloud';
+  const m=document.getElementById('ttsMode'); if(m) m.value=t.mode||'tencent';
   const u=document.getElementById('ttsUrl'); if(u) u.value=t.url||'https://api.siliconflow.cn/v1';
   const k=document.getElementById('ttsKey'); if(k) k.value=t.key||'';
   const mo=document.getElementById('ttsModel'); if(mo) mo.value=t.model||'FunAudioLLM/CosyVoice2-0.5B';
   const v=document.getElementById('ttsVoice'); if(v) v.value=t.voice||'FunAudioLLM/CosyVoice2-0.5B:alex';
   const r=document.getElementById('ttsRate'); if(r) r.value=t.rate||'1.0';
+  const ti=document.getElementById('ttsTId'); if(ti) ti.value=t.tsid||'';
+  const tk=document.getElementById('ttsTKey'); if(tk) tk.value=t.tskey||'';
+  const tr=document.getElementById('ttsTRegion'); if(tr) tr.value=t.tregion||'ap-guangzhou';
+  const tv=document.getElementById('ttsTVoice'); if(tv) tv.value=t.tvoice||'101001';
+  const ts=document.getElementById('ttsTSpeed'); if(ts) ts.value=t.tspeed||'0';
+  loadTtsVoices();
+}
+async function loadTtsVoices(){
+  const sel=document.getElementById('ttsSysVoice'); if(!sel) return;
+  const p=ttsPlugin(); if(!p||!p.getSupportedVoices) return;
+  try{
+    const res=await p.getSupportedVoices();
+    const arr=(res&&res.voices)||[];
+    const cur=(ttsCfg().voiceURI)||'';
+    let h='<option value="">（默认）</option>';
+    arr.forEach(function(v){
+      if(!v) return;
+      const lang=String(v.lang||'');
+      if(lang && lang.toLowerCase().indexOf('zh')!==0) return;
+      const key=v.voiceURI||v.name||'';
+      if(!key) return;
+      h+='<option value="'+esc(key)+'"'+(cur===key?' selected':'')+'>'+esc(String(v.name||'')+' · '+lang)+'</option>';
+    });
+    sel.innerHTML=h;
+  }catch(e){}
+}
+function openSystemTtsSettings(){
+  const p=bgPlugin('KeepAlive');
+  if(p && p.openTtsSettings){ try{ const r=p.openTtsSettings(); if(r&&r.catch) r.catch(function(e){ toast('打不开：'+(e&&e.message?e.message:e)); }); }catch(e){ toast('打不开系统语音设置'); } }
+  else toast('这台设备打不开系统语音设置');
+}
+function toHex(u8){ let s=''; for(let i=0;i<u8.length;i++) s+=u8[i].toString(16).padStart(2,'0'); return s; }
+async function sha256Hex(str){
+  const buf=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return toHex(new Uint8Array(buf));
+}
+async function hmacBytes(keyBytes, msg){
+  const key=await crypto.subtle.importKey('raw', keyBytes, {name:'HMAC', hash:'SHA-256'}, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg)));
+}
+function b64ToBlob(b64, type){
+  const bin=atob(b64); const u8=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+  return new Blob([u8],{type:type||'audio/mpeg'});
+}
+/* 腾讯云 TTS（TC3-HMAC-SHA256 签名） */
+async function tencentTts(text, cfg){
+  if(!(window.crypto && crypto.subtle)) throw new Error('此设备不支持 SHA 签名');
+  const sid=(cfg.tsid||'').trim(), skey=(cfg.tskey||'').trim();
+  if(!sid||!skey) throw new Error('请先在设置里填腾讯云 SecretId / SecretKey');
+  const region=(cfg.tregion||'ap-guangzhou').trim();
+  const vt=parseInt(cfg.tvoice||'101001',10)||101001;
+  const speed=parseFloat(cfg.tspeed||'0')||0;
+  const payload=JSON.stringify({Text:text, SessionId:Date.now().toString(36)+Math.random().toString(36).slice(2,8), VoiceType:vt, Speed:speed, Volume:0, ProjectId:0, ModelType:1, PrimaryLanguage:1, SampleRate:16000, Codec:'mp3'});
+  const ts=Math.floor(Date.now()/1000);
+  const date=new Date(ts*1000).toISOString().slice(0,10);
+  const host='tts.tencentcloudapi.com';
+  const ct='application/json; charset=utf-8';
+  const canonical='POST\n/\n\ncontent-type:'+ct+'\nhost:'+host+'\n\ncontent-type;host\n'+await sha256Hex(payload);
+  const scope=date+'/tts/tc3_request';
+  const sts='TC3-HMAC-SHA256\n'+ts+'\n'+scope+'\n'+await sha256Hex(canonical);
+  const kDate=await hmacBytes(new TextEncoder().encode('TC3'+skey), date);
+  const kService=await hmacBytes(kDate, 'tts');
+  const kSigning=await hmacBytes(kService, 'tc3_request');
+  const sig=toHex(await hmacBytes(kSigning, sts));
+  const auth='TC3-HMAC-SHA256 Credential='+sid+'/'+scope+', SignedHeaders=content-type;host, Signature='+sig;
+  const res=await fetch('https://'+host,{method:'POST',headers:{'Content-Type':ct,'X-TC-Action':'TextToVoice','X-TC-Timestamp':String(ts),'X-TC-Version':'2019-08-23','X-TC-Region':region,'Authorization':auth},body:payload});
+  let j={}; try{ j=await res.json(); }catch(e){ throw new Error('HTTP '+res.status); }
+  if(j.Response && j.Response.Error) throw new Error(j.Response.Error.Code+': '+j.Response.Error.Message);
+  const audio=j.Response && j.Response.Audio;
+  if(!audio) throw new Error('腾讯云没有返回音频');
+  return audio;
+}
+async function ttsPlayBlob(blob, runId){
+  if(runId!==ttsRunId) return;
+  await new Promise(function(resolve){
+    ttsResolve=resolve;
+    const a=new Audio(URL.createObjectURL(blob)); ttsAudio=a;
+    const done=function(){ ttsResolve=null; ttsAudio=null; try{ URL.revokeObjectURL(a.src); }catch(e){} resolve(); };
+    a.onended=done; a.onerror=done;
+    a.play().catch(function(){ done(); });
+  });
 }
 function ttsUpdateBtn(){ const b=document.getElementById('ttsBtn'); if(b) b.textContent=ttsPlaying?'⏹':'🔊'; }
 function ttsPlugin(){ try{ return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech)||null; }catch(e){ return null; } }
@@ -1289,43 +1394,59 @@ async function ttsCloudChunk(text, cfg, runId){
   const res=await fetch(url+'/audio/speech',{method:'POST',headers:headers,body:JSON.stringify({model:cfg.model||'FunAudioLLM/CosyVoice2-0.5B',input:text,voice:cfg.voice||'FunAudioLLM/CosyVoice2-0.5B:alex',response_format:'mp3',speed:parseFloat(cfg.rate||1)||1})});
   if(!res.ok){ let t=''; try{ t=await res.text(); }catch(e){} throw new Error('HTTP '+res.status+' '+t.slice(0,160)); }
   const blob=await res.blob();
-  if(runId!==ttsRunId) return;
-  await new Promise(function(resolve){
-    ttsResolve=resolve;
-    const a=new Audio(URL.createObjectURL(blob)); ttsAudio=a;
-    const done=function(){ ttsResolve=null; ttsAudio=null; try{ URL.revokeObjectURL(a.src); }catch(e){} resolve(); };
-    a.onended=done; a.onerror=done;
-    a.play().catch(function(){ done(); });
-  });
+  await ttsPlayBlob(blob, runId);
 }
 async function ttsStart(){
   const chs=readerChapters(); const c=chs.find(function(x){return x.id===readerChapterId});
   if(!c){ toast('没有章节'); return; }
   const text=String(c.content||'').trim(); if(!text){ toast('本章没有正文'); return; }
   ttsStop();
-  const cfg=ttsCfg(); const mode=cfg.mode||'cloud';
+  const cfg=ttsCfg(); const mode=cfg.mode||'tencent';
   ttsPlaying=true; const runId=++ttsRunId; ttsUpdateBtn();
+  keepAliveOn('正在朗读…');
   if(mode==='system'){
     const p=ttsPlugin();
-    if(!p){ ttsPlaying=false; ttsUpdateBtn(); toast('手机系统语音不可用（需装 TTS 引擎）', 4000); return; }
+    if(!p){ ttsPlaying=false; ttsUpdateBtn(); keepAliveOff(); toast('手机系统语音不可用（需装 TTS 引擎）', 4000); return; }
+    let voiceIdx;
+    try{
+      if(cfg.voiceURI && p.getSupportedVoices){
+        const r=await p.getSupportedVoices(); const arr=(r&&r.voices)||[];
+        const idx=arr.findIndex(function(v){ return (v.voiceURI||v.name)===cfg.voiceURI; });
+        if(idx>=0) voiceIdx=idx;
+      }
+    }catch(e){}
     const chunks=ttsChunks(text, 3000);
     try{
       for(const ck of chunks){
-        if(runId!==ttsRunId) return;
-        await p.speak({ text:ck, lang:'zh-CN', rate:parseFloat(cfg.rate||1)||1, pitch:1, volume:1, category:'ambient' });
+        if(runId!==ttsRunId) break;
+        const opt={ text:ck, lang:'zh-CN', rate:parseFloat(cfg.rate||1)||1, pitch:1, volume:1, category:'ambient' };
+        if(typeof voiceIdx==='number') opt.voice=voiceIdx;
+        await p.speak(opt);
       }
     }catch(e){ toast('系统语音失败：'+(e&&e.message?e.message:e), 4000); }
     if(runId===ttsRunId){ ttsPlaying=false; ttsUpdateBtn(); }
+    keepAliveOff();
     return;
   }
-  const chunks=ttsChunks(text, 700);
   try{
-    for(const ck of chunks){
-      if(runId!==ttsRunId || !ttsPlaying) break;
-      await ttsCloudChunk(ck, cfg, runId);
+    if(mode==='tencent'){
+      const chunks=ttsChunks(text, 140);
+      for(const ck of chunks){
+        if(runId!==ttsRunId || !ttsPlaying) break;
+        const b64=await tencentTts(ck, cfg);
+        if(runId!==ttsRunId) break;
+        await ttsPlayBlob(b64ToBlob(b64,'audio/mpeg'), runId);
+      }
+    } else {
+      const chunks=ttsChunks(text, 700);
+      for(const ck of chunks){
+        if(runId!==ttsRunId || !ttsPlaying) break;
+        await ttsCloudChunk(ck, cfg, runId);
+      }
     }
   }catch(e){ toast('听书失败：'+(e&&e.message?e.message:e), 5000); }
   if(runId===ttsRunId){ ttsPlaying=false; ttsUpdateBtn(); }
+  keepAliveOff();
 }
 
 /* ================= 初始化 ================= */
