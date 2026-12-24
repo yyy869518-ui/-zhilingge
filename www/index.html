@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="2.6.0">
+<meta name="app-version" content="2.6.1">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -231,7 +231,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 /* ================= 基础 ================= */
 const LS={get(k,d){try{const v=localStorage.getItem('bl_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bl_'+k,JSON.stringify(v));return true}catch(e){return false}}};
 const DEF_SERVER='http://101.201.152.187:8090';
-const APP_VERSION='2.6.0';
+const APP_VERSION='2.6.1';
 let settings=LS.get('settings',{server:DEF_SERVER,defaultApiId:null});
 let apis=LS.get('apis',[]);
 let account=LS.get('account',null);
@@ -567,10 +567,14 @@ function renderBookInfo(){
       +'<div class="row-actions" style="margin-top:6px"><button class="btn ghost sm" onclick="fsToggle('+i+')">'+(f.resolved?'标为未回收':'标为已回收')+'</button><button class="btn ghost sm" onclick="fsDel('+i+')">删除</button></div></div>';
   });
   h+='<div class="row-actions"><button class="btn" onclick="fsAdd()">＋添加伏笔</button></div></div>';
+  h+='<div class="list-card"><div class="title">封面</div>'+(b.cover?('<img src="'+esc(b.cover)+'" style="width:100%;max-width:200px;border-radius:10px;margin-top:8px" alt="">'):'<div class="sub">还没有封面</div>')
+    +'<div class="row-actions" style="margin-top:8px"><button class="btn ghost sm" onclick="artistBookId=\''+b.id+'\';openArtist()">🎨 去画师</button></div></div>';
   h+='<div class="list-card"><div class="row-actions"><button class="btn" onclick="openReader(\''+b.id+'\')">📖 阅读</button><button class="btn ghost" onclick="exportBook()">导出 txt</button></div></div>';
-  h+='<div class="list-card"><div class="title">章节（正式 '+offs.length+'）</div>';
+  const pend=(b.chapters||[]).filter(function(c){return c.status==='submitted'});
+  h+='<div class="list-card"><div class="title">章节（正式 '+offs.length+' · 待收录 '+pend.length+'）</div>';
   if(!offs.length) h+='<div class="sub">还没有正式章节</div>';
   offs.forEach(function(c,i){ h+='<div class="sub" style="margin-top:6px">第'+(c.no||i+1)+'章 '+esc(cleanChapTitle(c.title))+'（'+String(c.content||'').length+' 字）</div>'; });
+  pend.forEach(function(c){ h+='<div class="sub" style="margin-top:6px">待主编收录 · '+esc(c.title||'')+'（'+String(c.content||'').length+' 字）</div>'; });
   h+='</div>';
   document.getElementById('bookBody').innerHTML=h;
 }
@@ -945,7 +949,7 @@ async function acceptChapter(bookId,chapterId){
 }
 
 /* ================= 画师（图像生成） ================= */
-let artistBookId=null;
+let artistBookId=null, artistLast=null;
 function artistBook(){ const s=curSeries(); if(!s) return null; return (s.books||[]).find(function(b){return b.id===artistBookId})||null; }
 function artistApi(){ const b=artistBook(); return apiInUse(b&&b.artistApiId); }
 function artistModel(){
@@ -990,6 +994,10 @@ function renderArtist(){
   const b=artistBook();
   if(!b){ h+='<div class="empty">还没有作品</div>'; }
   else{
+    if(artistLast){
+      h+='<div class="list-card"><div class="title">本次生成结果</div><img src="'+esc(artistLast)+'" style="width:100%;max-width:260px;border-radius:10px;margin-top:8px" alt="">'
+        +'<div class="row-actions" style="margin-top:8px"><button class="btn sm" onclick="applyArtistLast(\'cover\')">✅ 一键设为封面</button><button class="btn ghost sm" onclick="applyArtistLast(\'illu\')">🖼 存为插图</button><button class="btn ghost sm" onclick="artistLast=null;renderArtist()">丢弃</button></div></div>';
+    }
     h+='<div class="list-card"><div class="title">封面</div>';
     h+= b.cover?('<img src="'+esc(b.cover)+'" style="width:100%;max-width:220px;border-radius:10px;margin-top:8px" alt="">'):'<div class="sub">还没有封面</div>';
     h+='</div>';
@@ -1018,10 +1026,14 @@ async function artistGen(kind){
   toast('🎨 画师正在生成图片…',0);
   try{
     const url=await generateImage(p, artistApi(), artistModel());
-    if(kind==='cover'){ b.cover=url; }
-    else { b.illustrations=b.illustrations||[]; b.illustrations.push({id:uid(),prompt:p,url:url,createdAt:Date.now()}); }
-    s.updatedAt=Date.now(); saveSeries(); renderArtist(); hideToast(); toast('已生成');
+    artistLast=url; renderArtist(); hideToast(); toast('已生成，点「✅ 一键设为封面」使用');
   }catch(e){ hideToast(); toast('生成失败：'+(e&&e.message?e.message:e),5000); }
+}
+function applyArtistLast(kind){
+  const s=curSeries(); const b=(s&&s.books||[]).find(function(x){return x.id===artistBookId}); if(!b||!artistLast) return;
+  if(kind==='cover'){ b.cover=artistLast; }
+  else { b.illustrations=b.illustrations||[]; b.illustrations.push({id:uid(),prompt:'',url:artistLast,createdAt:Date.now()}); }
+  s.updatedAt=Date.now(); saveSeries(); artistLast=null; renderArtist(); toast(kind==='cover'?'已设为封面':'已存为插图');
 }
 function setCover(i){
   const s=curSeries(); const b=(s&&s.books||[]).find(function(x){return x.id===artistBookId}); if(!b) return;
@@ -1038,16 +1050,18 @@ function renderShelf(){
   const el=document.getElementById('shelfList'); if(!el) return;
   const list=[];
   series.forEach(function(s){ (s.books||[]).forEach(function(b,i){
-    const offs=(b.chapters||[]).filter(function(c){return c.status==='official'});
-    if(offs.length) list.push({s:s,b:b,no:i+1});
+    const usable=(b.chapters||[]).filter(function(c){return c.status==='official'||c.status==='submitted'});
+    if(usable.length) list.push({s:s,b:b,no:i+1});
   }); });
-  if(!list.length){ el.innerHTML='<div class="empty">书架还空着<span class="sub">写完并让主编收录章节后，小说会出现在这里</span></div>'; return; }
+  if(!list.length){ el.innerHTML='<div class="empty">书架还空着<span class="sub">写完并提交给主编（或收录）后，小说会出现在这里</span></div>'; return; }
   el.innerHTML=list.map(function(x){
     const b=x.b;
-    let words=0; (b.chapters||[]).filter(function(c){return c.status==='official'}).forEach(function(c){words+=String(c.content||'').length});
+    const chs=(b.chapters||[]).filter(function(c){return c.status==='official'||c.status==='submitted'});
+    let words=0; chs.forEach(function(c){words+=String(c.content||'').length});
+    const hasOff=chs.some(function(c){return c.status==='official'});
     return '<div class="shelf-card" onclick="openReaderFromShelf(\''+x.s.id+'\',\''+b.id+'\')">'
       +'<div class="shelf-cover">'+(b.cover?('<img src="'+esc(b.cover)+'" style="width:100%;height:100%;object-fit:cover" alt="">'):'📖')+'</div>'
-      +'<div class="title">'+esc(b.title||('第'+x.no+'部'))+'</div>'
+      +'<div class="title">'+esc(b.title||('第'+x.no+'部'))+(hasOff?'':' <span class="tag">待主编收录</span>')+'</div>'
       +'<div class="sub" style="font-size:12px;color:var(--text2);margin-top:4px">'+esc(x.s.name||'')+' · '+String(b.synopsis||'').slice(0,40)+'</div>'
       +'<div class="sub" style="font-size:11px;color:var(--text2);margin-top:4px">'+words+' 字</div></div>';
   }).join('');
@@ -1059,7 +1073,16 @@ function openReader(bookId){
   readerSeriesId=currentSeriesId; readerBookId=bookId; readerChapterId=null; go('pageRead'); renderReader();
 }
 function readerBook(){ const s=seriesById(readerSeriesId); if(!s) return null; return (s.books||[]).find(function(b){return b.id===readerBookId})||null; }
-function readerChapters(){ const b=readerBook(); if(!b) return []; return (b.chapters||[]).filter(function(c){return c.status==='official'}).sort(function(a,c){return (a.no||0)-(c.no||0)}); }
+function readerChapters(){
+  const b=readerBook(); if(!b) return [];
+  return (b.chapters||[]).filter(function(c){return c.status==='official'||c.status==='submitted'})
+    .map(function(c,i){return {c:c,i:i}})
+    .sort(function(x,y){
+      const ax=(x.c.status==='official')?(x.c.no||0):(100000+x.i);
+      const ay=(y.c.status==='official')?(y.c.no||0):(100000+y.i);
+      return ax-ay;
+    }).map(function(x){return x.c});
+}
 function renderReader(){
   const box=document.getElementById('readBox'); if(!box) return;
   const b=readerBook(); if(!b){ box.textContent='作品不存在'; return; }
@@ -1070,9 +1093,9 @@ function renderReader(){
   const idx=chs.findIndex(function(c){return c.id===readerChapterId});
   const c=chs[idx];
   const nm=cleanChapTitle(c.title);
-  document.getElementById('readTitle').textContent=nm||('第'+(c.no||idx+1)+'章');
+  document.getElementById('readTitle').textContent=nm||(c.status==='official'?('第'+(c.no||idx+1)+'章'):'待主编收录');
   box.style.fontSize=READ_FONT+'px';
-  box.innerHTML='<div class="sub" style="margin-bottom:10px">第'+(c.no||idx+1)+'章 · '+(idx+1)+' / 共 '+chs.length+' 章</div>'+esc(c.content||'（本章暂无正文）').split('\n').map(function(p){return '<p>'+(p||'&nbsp;')+'</p>'}).join('');
+  box.innerHTML='<div class="sub" style="margin-bottom:10px">'+(c.status==='official'?('第'+(c.no||idx+1)+'章'):'待主编收录')+' · '+(idx+1)+' / 共 '+chs.length+' 章</div>'+esc(c.content||'（本章暂无正文）').split('\n').map(function(p){return '<p>'+(p||'&nbsp;')+'</p>'}).join('');
   b.readProgress={chapterId:c.id,updatedAt:Date.now()}; saveSeries();
   const rc=document.getElementById('readContent'); if(rc) rc.scrollTop=0;
 }
@@ -1087,7 +1110,7 @@ function readerFont(d){ READ_FONT=Math.min(22,Math.max(12,(parseFloat(READ_FONT)
 function openToc(){
   const chs=readerChapters();
   const el=document.getElementById('tocList');
-  el.innerHTML=chs.map(function(c,i){ return '<button class="list-card" style="display:block;width:100%;text-align:left" onclick="readerChapterId=\''+c.id+'\';closeModal(\'tocModal\');renderReader()">第'+(c.no||i+1)+'章 '+esc(cleanChapTitle(c.title))+'</button>'; }).join('')||'<div class="empty">没有章节</div>';
+  el.innerHTML=chs.map(function(c,i){ return '<button class="list-card" style="display:block;width:100%;text-align:left" onclick="readerChapterId=\''+c.id+'\';closeModal(\'tocModal\');renderReader()">'+(c.status==='official'?('第'+(c.no||i+1)+'章'):'待主编收录')+' '+esc(cleanChapTitle(c.title))+'</button>'; }).join('')||'<div class="empty">没有章节</div>';
   openModal('tocModal');
 }
 
