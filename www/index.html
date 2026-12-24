@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="2.4.2">
+<meta name="app-version" content="2.5.0">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -65,6 +65,9 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .shelf-cover{width:100%;height:120px;border-radius:10px;background:linear-gradient(135deg,#3a3357,#22283a);display:flex;align-items:center;justify-content:center;font-size:34px;margin-bottom:10px;overflow:hidden}
 .illus-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
 .illus-grid img{width:100%;border-radius:8px;display:block}
+.spinner{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.25);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.typing{padding:10px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--border);color:var(--text2);font-size:13px;margin-bottom:6px;display:flex;align-items:center}
 </style>
 </head>
 <body>
@@ -228,7 +231,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 /* ================= 基础 ================= */
 const LS={get(k,d){try{const v=localStorage.getItem('bl_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bl_'+k,JSON.stringify(v))}catch(e){}}};
 const DEF_SERVER='http://101.201.152.187:8090';
-const APP_VERSION='2.4.2';
+const APP_VERSION='2.5.0';
 let settings=LS.get('settings',{server:DEF_SERVER,defaultApiId:null});
 let apis=LS.get('apis',[]);
 let account=LS.get('account',null);
@@ -243,7 +246,14 @@ function isAbort(e){ return !!(e && (e.name==='AbortError' || /abort/i.test(Stri
 function showStop(id,on){ const el=document.getElementById(id); if(el) el.style.display=on?'':'none'; }
 function stopStream(){ if(chatAbort){ try{ chatAbort.abort(); }catch(e){} toast('已停止生成'); } }
 
-function toast(t,ms){const el=document.getElementById('toast');el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>el.style.display='none',ms||1800)}
+function toast(t,ms){
+  const el=document.getElementById('toast');
+  el.textContent=t; el.style.display='block';
+  clearTimeout(el._t);
+  ms=(ms===undefined)?1800:ms;
+  if(ms>0) el._t=setTimeout(()=>el.style.display='none', ms);
+}
+function hideToast(){ const el=document.getElementById('toast'); if(el){ clearTimeout(el._t); el.style.display='none'; } }
 function esc(t){const d=document.createElement('div');d.textContent=t==null?'':String(t);return d.innerHTML}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function hdr(api){const h={'Content-Type':'application/json'};if(api&&api.key)h['Authorization']='Bearer '+api.key;return h}
@@ -553,6 +563,7 @@ function renderAdvisor(){
       : '<div class="row-actions" style="margin:4px 0 10px"><button class="btn ghost sm" onclick="advisorRegen('+i+')">🔄 重新生成</button><button class="btn ghost sm" onclick="copyMsg('+i+')">📋 复制</button><button class="btn ghost sm" onclick="openSelMsg('+i+')">✂ 选段</button><button class="btn ghost sm" onclick="advisorAdopt('+i+')">📥 写入世界观</button><button class="btn ghost sm" onclick="advisorDel('+i+')">🗑 删除</button></div>';
     return '<div class="msg '+(isUser?'me':'ai')+'" id="msg'+i+'">'+esc(m.content||'')+'</div>'+acts;
   }).join('');
+  if(advisorBusy) h+='<div class="typing" id="advisorTyping"><span class="spinner"></span>责编正在思考…</div>';
   h+='</div>';
   h+='<div class="list-card"><div class="field"><textarea id="advisorInput" style="min-height:70px" placeholder="和责编说（可引用世界观）"></textarea></div><div class="row-actions"><button class="btn" onclick="advisorSend()">发送</button><button class="btn ghost" id="advisorStop" style="display:none" onclick="stopStream()">■ 停止</button></div></div>';
   document.getElementById('advisorBody').innerHTML=h;
@@ -577,6 +588,7 @@ async function advisorSend(){
     await streamChat(api,msgs,function(d){
       b.advisor[idx].content+=d;
       const node=document.getElementById('msg'+idx); if(node) node.textContent=b.advisor[idx].content;
+      const ty=document.getElementById('advisorTyping'); if(ty) ty.remove();
     }, chatAbort.signal);
   }catch(e){
     if(isAbort(e)){ if(!b.advisor[idx].content) b.advisor[idx].content='（已停止）'; }
@@ -597,6 +609,7 @@ async function advisorRegen(i){
     await streamChat(api,msgs,function(d){
       m.content+=d;
       const node=document.getElementById('msg'+i); if(node) node.textContent=m.content;
+      const ty=document.getElementById('advisorTyping'); if(ty) ty.remove();
     }, chatAbort.signal);
   }catch(e){
     if(isAbort(e)){ if(!m.content) m.content='（已停止）'; }
@@ -648,7 +661,7 @@ async function advisorAdopt(i){
   const b=curBook(); const s=curSeries(); if(!b||!s) return;
   const msg=(b.advisor||[])[i]; if(!msg) return;
   const api=roleApi('advisor'); if(!api){toast('请先配置 API');return}
-  toast('正在提取设定…');
+  toast('📥 责编正在整理世界观…',0);
   const prompt='从下面这段「责编讨论」里提取世界观设定与人物。只输出 JSON（不要解释、不要代码块）：\n{"origin":"","rules":"","evolution":"","chars":[{"name":"","desc":"","status":""}]}\n没提到的字段留空或空数组。\n\n讨论内容：\n'+msg.content;
   try{
     const res=await fetch(api.url+'/chat/completions',{method:'POST',headers:hdr(api),body:JSON.stringify({model:api.model,stream:false,messages:[{role:'user',content:prompt}]})});
@@ -668,24 +681,33 @@ async function advisorAdopt(i){
       if(ex){ ex.desc=nc.desc||ex.desc; if(nc.status) ex.status=nc.status; }
       else w.chars.push({id:uid(),name:nc.name,desc:nc.desc||'',status:nc.status||''});
     });
-    s.updatedAt=Date.now(); saveSeries(); renderAdvisor(); toast('已写入世界观');
-  }catch(e){ toast('提取失败：'+(e&&e.message?e.message:e),5000) }
+    s.updatedAt=Date.now(); saveSeries(); renderAdvisor(); hideToast(); toast('已写入世界观');
+  }catch(e){ hideToast(); toast('提取失败：'+(e&&e.message?e.message:e),5000) }
 }
 
 /* ================= 作者 ================= */
-function openAuthor(bookId){ currentBookId=bookId; go('pageAuthor'); renderAuthor(); }
+function openAuthor(bookId){
+  currentBookId=bookId;
+  const b=curBook();
+  if(b){
+    const arr=b.chapters||[];
+    if(!arr.some(function(c){return c.id===currentDraftId})) currentDraftId=arr.length?arr[arr.length-1].id:null;
+  }
+  go('pageAuthor'); renderAuthor();
+}
 function renderAuthor(){
   const b=curBook(); const s=curSeries(); if(!b||!s) return;
   document.getElementById('authorTitle').textContent='作者 · '+(b.title||bookDisplay(b,0));
   setRoleApiBtn('authorApiBtn', roleApi('author'));
   b.chapters=b.chapters||[];
-  const drafts=b.chapters.filter(function(c){return c.status==='draft'||c.status==='submitted'});
+  const all=b.chapters;
   let h='<div class="list-card"><div class="row-actions"><button class="btn" onclick="newDraft()">＋新建草稿</button></div></div>';
-  if(!drafts.length) h+='<div class="empty">还没有草稿<span class="sub">点「＋新建草稿」，填本章大纲，让作者写</span></div>';
-  h+=drafts.map(function(c){
-    const st=c.status==='submitted'?'<span class="tag">已提交主编</span>':'<span class="tag">草稿</span>';
-    return '<div class="list-card"><div class="row"><div class="title">'+esc(c.title||'未命名')+' '+st+'</div>'
-      +'<div class="row-actions"><button class="btn sm" onclick="openDraft(\''+c.id+'\')">编辑</button><button class="btn ghost sm" onclick="delDraft(\''+c.id+'\')">删除</button></div></div></div>';
+  if(!all.length) h+='<div class="empty">还没有草稿<span class="sub">点「＋新建草稿」，填本章大纲，让作者写</span></div>';
+  h+=all.map(function(c){
+    const st=c.status==='submitted'?'<span class="tag">已提交主编</span>':(c.status==='official'?('<span class="tag">已收录 第'+(c.no||'')+'章</span>'):'<span class="tag">草稿</span>');
+    const sel=(c.id===currentDraftId);
+    return '<div class="list-card" style="'+(sel?'border-color:var(--accent)':'')+'"><div class="row"><div class="title">'+esc(c.title||'未命名')+' '+st+'</div>'
+      +'<div class="row-actions"><button class="btn sm" onclick="openDraft(\''+c.id+'\')">打开</button><button class="btn ghost sm" onclick="delDraft(\''+c.id+'\')">删除</button></div></div></div>';
   }).join('');
   const ch=b.chapters.find(function(c){return c.id===currentDraftId});
   if(ch){
@@ -694,7 +716,7 @@ function renderAuthor(){
       +'<div class="field"><label>本章大纲/要求</label><textarea style="min-height:80px" oninput="draftField(\'outline\',this.value)" placeholder="这一章要写什么">'+esc(ch.outline||'')+'</textarea></div>'
       +'<div class="field"><label>正文</label><textarea id="draftContent" style="min-height:220px" oninput="draftField(\'content\',this.value)">'+esc(ch.content||'')+'</textarea></div>'
       +'<div class="row-actions"><button class="btn" onclick="authorAI(\'write\')">✨ AI 写本章</button><button class="btn ghost" onclick="authorAI(\'continue\')">✨ AI 续写</button>'
-      +(ch.status!=='submitted'?'<button class="btn ghost" onclick="submitChapter(\''+ch.id+'\')">📤 提交给主编</button>':'<button class="btn ghost" onclick="withdrawChapter(\''+ch.id+'\')">↩ 撤回</button>')
+      +(ch.status==='draft'?'<button class="btn ghost" onclick="submitChapter(\''+ch.id+'\')">📤 提交给主编</button>':(ch.status==='submitted'?'<button class="btn ghost" onclick="withdrawChapter(\''+ch.id+'\')">↩ 撤回</button>':'<span class="tag">已收录 第'+(ch.no||'')+'章</span>'))
       +'<button class="btn ghost" id="authorStop" style="display:none" onclick="stopStream()">■ 停止</button>'
       +'</div>'
       +'<div class="sub" id="authorOut" style="margin-top:8px;white-space:pre-wrap"></div></div>';
@@ -737,7 +759,7 @@ async function authorAI(mode){
   const api=roleApi('author'); if(!api){toast('请先配置 API');return}
   if(authorBusy){toast('作者正在写…');return}
   authorBusy=true; showStop('authorStop',true);
-  const out=document.getElementById('authorOut'); if(out) out.textContent='作者正在写…';
+  const out=document.getElementById('authorOut'); if(out) out.innerHTML='<span class="spinner"></span>作者正在写…';
   const official=(b.chapters||[]).filter(function(c){return c.status==='official'}).sort(function(a,c){return (a.no||0)-(c.no||0)});
   const prev=official.length?official[official.length-1]:null;
   const sys='你是这部小说的作者。根据世界观、设定和本章大纲写正文；严格延续已有人物、设定、文风，不要编造与设定矛盾的内容。直接输出正文，不要解释，不要复述提示。';
@@ -787,7 +809,10 @@ function renderReview(){
     const b=x.b, c=x.c;
     h+='<div class="sub" style="margin-top:10px"><b>'+esc(b.title||'')+' · '+esc(c.title||'')+'</b> · '+String(c.content||'').length+' 字</div>'
       +'<div class="row-actions" style="margin-top:6px"><button class="btn sm" onclick="reviewChapter(\''+b.id+'\',\''+c.id+'\')">🔍 审核</button><button class="btn ghost sm" onclick="acceptChapter(\''+b.id+'\',\''+c.id+'\')">✅ 收录</button><button class="btn ghost sm" onclick="returnChapter(\''+b.id+'\',\''+c.id+'\')">↩ 退回</button></div>';
-    if(c.review) h+='<div class="sub" id="rv-'+c.id+'" style="margin-top:8px;white-space:pre-wrap;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px">'+esc(c.review)+'</div><button class="btn ghost sm" style="margin-top:6px" onclick="copyReview(\''+b.id+'\',\''+c.id+'\')">📋 复制审核结果</button>';
+    if(c.review){
+      if(c.review==='__BUSY__') h+='<div class="typing" id="rv-'+c.id+'" style="margin-top:8px"><span class="spinner"></span>主编正在审核…</div>';
+      else h+='<div class="sub" id="rv-'+c.id+'" style="margin-top:8px;white-space:pre-wrap;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px">'+esc(c.review)+'</div><button class="btn ghost sm" style="margin-top:6px" onclick="copyReview(\''+b.id+'\',\''+c.id+'\')">📋 复制审核结果</button>';
+    }
   });
   h+='</div>';
   h+='<div class="list-card"><div class="title">已收录</div>';
@@ -805,7 +830,7 @@ async function reviewChapter(bookId,chapterId){
   const s=curSeries(); const b=findBook(bookId); if(!s||!b) return;
   const c=(b.chapters||[]).find(function(x){return x.id===chapterId}); if(!c) return;
   const api=roleApi('editor'); if(!api){toast('请先配置 API');return}
-  c.review='审核中…'; saveSeries(); renderReview();
+  c.review='__BUSY__'; saveSeries(); renderReview();
   const w=s.world;
   const sys='你是这部小说的「主编」。对照世界观（起源、规则、人物池、设定演变）检查这一章：与设定是否矛盾（人物性格、能力、地点、时间线、已发生事件）、逻辑漏洞、前后不一致；如果有问题给出具体修改建议；没问题就说“可以收录”。用简洁中文分「问题」「建议」输出。';
   let user=worldContext()+'\n【书系】'+(s.name||'')+'\n【本书】'+(b.title||'')+'\n简介：'+(b.synopsis||'')+'\n【待审章节】'+(c.title||'')+'\n'+String(c.content||'').slice(0,6000);
@@ -829,7 +854,7 @@ async function acceptChapter(bookId,chapterId){
   const c=(b.chapters||[]).find(function(x){return x.id===chapterId}); if(!c) return;
   if(!confirm('收录这一章为正式章节，并更新世界观？')) return;
   const api=roleApi('editor'); if(!api){toast('请先配置 API');return}
-  toast('主编正在更新世界观…');
+  toast('📝 主编正在收录并更新世界观…',0);
   const w=s.world;
   const existing=(w.chars||[]).map(function(x){return '· '+(x.name||'')+'：'+(x.desc||'')+(x.status?('（状态：'+x.status+'）'):'')}).join('\n');
   const prompt='从下面这章正式收录的小说内容里做两件事：\n1) 写一段 150 字以内的本章摘要（summary）；\n2) 提取需要更新的世界观条目：新出现的人物（chars）、世界设定的变化/大事（evolution，短段落）。\n只输出 JSON（不要解释、不要代码块）：\n{"summary":"","chars":[{"name":"","desc":"","status":""}],"evolution":""}\n已有世界观人物池：\n'+(existing||'（无）')+'\n已有设定演变：\n'+String(w.evolution||'').slice(-1500)+'\n\n章节内容：\n'+String(c.content||'').slice(0,8000);
@@ -851,11 +876,11 @@ async function acceptChapter(bookId,chapterId){
     if(d.evolution){ w.evolution=(w.evolution?w.evolution+'\n':'')+'['+(b.title||'')+' · '+cleanChapTitle(c.title)+'] '+d.evolution; }
     const offs=(b.chapters||[]).filter(function(x){return x.status==='official'});
     c.status='official'; c.no=offs.length+1; c.updatedAt=Date.now();
-    s.updatedAt=Date.now(); saveSeries(); renderReview(); toast('已收录为第'+c.no+'章，世界观已更新');
+    s.updatedAt=Date.now(); saveSeries(); renderReview(); hideToast(); toast('已收录为第'+c.no+'章，世界观已更新');
   }catch(e){
     const offs=(b.chapters||[]).filter(function(x){return x.status==='official'});
     c.status='official'; c.no=offs.length+1; c.updatedAt=Date.now(); saveSeries(); renderReview();
-    toast('已收录，但世界观更新失败：'+(e&&e.message?e.message:e),5000);
+    hideToast(); toast('已收录，但世界观更新失败：'+(e&&e.message?e.message:e),5000);
   }
 }
 
@@ -930,13 +955,13 @@ function artistAutoPrompt(){
 async function artistGen(kind){
   const s=curSeries(); const b=(s&&s.books||[]).find(function(x){return x.id===artistBookId}); if(!b) return;
   const el=document.getElementById('artistPrompt'); const p=(el.value||'').trim(); if(!p){ toast('先写画面描述'); return; }
-  toast('正在生成图片…');
+  toast('🎨 画师正在生成图片…',0);
   try{
     const url=await generateImage(p, artistApi(), artistModel());
     if(kind==='cover'){ b.cover=url; }
     else { b.illustrations=b.illustrations||[]; b.illustrations.push({id:uid(),prompt:p,url:url,createdAt:Date.now()}); }
-    s.updatedAt=Date.now(); saveSeries(); renderArtist(); toast('已生成');
-  }catch(e){ toast('生成失败：'+(e&&e.message?e.message:e),5000); }
+    s.updatedAt=Date.now(); saveSeries(); renderArtist(); hideToast(); toast('已生成');
+  }catch(e){ hideToast(); toast('生成失败：'+(e&&e.message?e.message:e),5000); }
 }
 function setCover(i){
   const s=curSeries(); const b=(s&&s.books||[]).find(function(x){return x.id===artistBookId}); if(!b) return;
