@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="2.6.1">
+<meta name="app-version" content="2.7.0">
 <title>笔灵</title>
 <style>
 :root{--bg:#0f1115;--bg2:#171a21;--card:#1d212b;--border:#2a2f3c;--text:#e8eaf0;--text2:#8b93a7;--accent:#7c6cf0;--accent2:#5a4bd6}
@@ -92,6 +92,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
       <div class="settings-list">
         <button class="settings-item" onclick="openSub('account')"><span class="si-icon">👤</span><span class="si-text">账号与同步</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSub('api')"><span class="si-icon">🔑</span><span class="si-text">API 配置</span><span class="si-chev">›</span></button>
+        <button class="settings-item" onclick="openSub('tts')"><span class="si-icon">🔊</span><span class="si-text">听书（语音朗读）</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSub('about')"><span class="si-icon">ℹ️</span><span class="si-text">关于</span><span class="si-chev">›</span></button>
       </div>
     </div>
@@ -104,6 +105,24 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
         <div class="sub" style="margin-top:10px">与「智灵阁」共用同一份 API：登录同一账号后会自动同步。</div>
       </div>
     </div>
+    <div class="settings-sub" id="sub-tts" hidden>
+      <button class="sub-back" onclick="closeSub()">‹ 返回</button><h2 class="sub-title">听书（语音朗读）</h2>
+      <div class="list-card">
+        <div class="field"><label>朗读方式</label>
+          <select id="ttsMode" onchange="ttsSet('mode',this.value)">
+            <option value="cloud">云端合成（音质好，需要 API）</option>
+            <option value="system">手机系统语音（免费，能后台播，音质看手机）</option>
+          </select>
+        </div>
+        <div class="field"><label>云端接口地址（OpenAI 兼容 /audio/speech）</label><input id="ttsUrl" oninput="ttsSet('url',this.value)" placeholder="https://api.siliconflow.cn/v1"></div>
+        <div class="field"><label>API Key</label><input id="ttsKey" type="password" oninput="ttsSet('key',this.value)" placeholder="sk-..."></div>
+        <div class="field"><label>模型</label><input id="ttsModel" oninput="ttsSet('model',this.value)" placeholder="FunAudioLLM/CosyVoice2-0.5B"></div>
+        <div class="field"><label>音色</label><input id="ttsVoice" oninput="ttsSet('voice',this.value)" placeholder="FunAudioLLM/CosyVoice2-0.5B:alex"></div>
+        <div class="field"><label>语速（0.5 ~ 2）</label><input id="ttsRate" type="number" step="0.1" min="0.5" max="2" oninput="ttsSet('rate',this.value)"></div>
+        <div class="sub">硅基流动：地址 https://api.siliconflow.cn/v1 ，模型 FunAudioLLM/CosyVoice2-0.5B ，音色 FunAudioLLM/CosyVoice2-0.5B:alex 。也可填 OpenAI（https://api.openai.com/v1 ，模型 tts-1 或 gpt-4o-mini-tts ，音色 alloy）。</div>
+      </div>
+    </div>
+
     <div class="settings-sub" id="sub-about" hidden>
       <button class="sub-back" onclick="closeSub()">‹ 返回</button><h2 class="sub-title">关于</h2>
       <div class="list-card">
@@ -159,7 +178,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 
 <!-- 阅读 -->
 <div class="page" id="pageRead">
-  <div class="topbar"><button class="btn ghost sm" onclick="go('pageShelf')">‹ 书架</button><h1 id="readTitle">阅读</h1><div class="tb-actions"><button class="btn ghost sm" onclick="readerFont(-1)">A-</button><button class="btn ghost sm" onclick="readerFont(1)">A+</button><button class="btn ghost sm" onclick="openToc()">目录</button></div></div>
+  <div class="topbar"><button class="btn ghost sm" onclick="go('pageShelf')">‹ 书架</button><h1 id="readTitle">阅读</h1><div class="tb-actions"><button class="btn ghost sm" id="ttsBtn" onclick="toggleTts()">🔊</button><button class="btn ghost sm" onclick="readerFont(-1)">A-</button><button class="btn ghost sm" onclick="readerFont(1)">A+</button><button class="btn ghost sm" onclick="openToc()">目录</button></div></div>
   <div class="content" id="readContent">
     <div class="reader" id="readBox"></div>
     <div class="row-actions" style="margin-top:16px;justify-content:space-between">
@@ -231,7 +250,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 /* ================= 基础 ================= */
 const LS={get(k,d){try{const v=localStorage.getItem('bl_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bl_'+k,JSON.stringify(v));return true}catch(e){return false}}};
 const DEF_SERVER='http://101.201.152.187:8090';
-const APP_VERSION='2.6.1';
+const APP_VERSION='2.7.0';
 let settings=LS.get('settings',{server:DEF_SERVER,defaultApiId:null});
 let apis=LS.get('apis',[]);
 let account=LS.get('account',null);
@@ -277,6 +296,7 @@ function openSub(name){
   if(name==='account') renderAccount();
   if(name==='api') renderApis();
   if(name==='about') renderAbout();
+  if(name==='tts') fillTtsSettings();
 }
 function closeSub(){ const home=document.getElementById('settingsHome'); if(home) home.hidden=false; document.querySelectorAll('.settings-sub').forEach(function(s){s.hidden=true}); }
 function goBackFromSettings(){ go('pageWrite'); }
@@ -597,7 +617,7 @@ function renderAdvisor(){
     const isUser=m.role==='user';
     const acts=isUser
       ? '<div class="row-actions" style="margin:2px 0 10px;justify-content:flex-end"><button class="btn ghost sm" onclick="advisorEdit('+i+')">✏ 撤回重编</button><button class="btn ghost sm" onclick="copyMsg('+i+')">📋 复制</button><button class="btn ghost sm" onclick="openSelMsg('+i+')">✂ 选段</button><button class="btn ghost sm" onclick="advisorDel('+i+')">🗑 删除</button></div>'
-      : '<div class="row-actions" style="margin:4px 0 10px"><button class="btn ghost sm" onclick="advisorRegen('+i+')">🔄 重新生成</button><button class="btn ghost sm" onclick="copyMsg('+i+')">📋 复制</button><button class="btn ghost sm" onclick="openSelMsg('+i+')">✂ 选段</button><button class="btn ghost sm" onclick="advisorAdopt('+i+')">📥 写入世界观</button><button class="btn ghost sm" onclick="advisorDel('+i+')">🗑 删除</button></div>';
+      : '<div class="row-actions" style="margin:4px 0 10px"><button class="btn ghost sm" onclick="advisorRegen('+i+')">🔄 重新生成</button><button class="btn ghost sm" onclick="copyMsg('+i+')">📋 复制</button><button class="btn ghost sm" onclick="openSelMsg('+i+')">✂ 选段</button><button class="btn ghost sm" onclick="advisorAdopt('+i+')">📥 写入世界观</button><button class="btn sm" onclick="advisorToAuthor('+i+')">📝 交给作者写</button><button class="btn ghost sm" onclick="advisorDel('+i+')">🗑 删除</button></div>';
     return '<div class="msg '+(isUser?'me':'ai')+'" id="msg'+i+'">'+esc(m.content||'')+'</div>'+acts;
   }).join('');
   if(advisorBusy) h+='<div class="typing" id="advisorTyping"><span class="spinner"></span>责编正在思考…</div>';
@@ -1098,6 +1118,7 @@ function renderReader(){
   box.innerHTML='<div class="sub" style="margin-bottom:10px">'+(c.status==='official'?('第'+(c.no||idx+1)+'章'):'待主编收录')+' · '+(idx+1)+' / 共 '+chs.length+' 章</div>'+esc(c.content||'（本章暂无正文）').split('\n').map(function(p){return '<p>'+(p||'&nbsp;')+'</p>'}).join('');
   b.readProgress={chapterId:c.id,updatedAt:Date.now()}; saveSeries();
   const rc=document.getElementById('readContent'); if(rc) rc.scrollTop=0;
+  ttsUpdateBtn();
 }
 function readerNav(d){
   const chs=readerChapters(); if(!chs.length) return;
@@ -1201,6 +1222,98 @@ async function streamChat(api, messages, onDelta, signal){
     }
   }
   return out;
+}
+
+function advisorToAuthor(i){
+  const b=curBook(); const s=curSeries(); if(!b||!s) return;
+  const m=(b.advisor||[])[i]; if(!m||!String(m.content||'').trim()){ toast('这条回复是空的'); return; }
+  if(authorBusy){ toast('作者正在写，先等它写完'); return; }
+  b.chapters=b.chapters||[];
+  const c={ id:uid(), title:'第'+(b.chapters.length+1)+'章', outline:String(m.content||''), content:'', status:'draft', no:0, summary:'', review:'', updatedAt:Date.now() };
+  b.chapters.push(c); currentDraftId=c.id; saveSeries();
+  go('pageAuthor'); renderAuthor();
+  toast('大纲已交给作者，正在写…');
+  setTimeout(function(){ authorAI('write'); }, 350);
+}
+
+/* ================= 听书（TTS） ================= */
+let ttsAudio=null, ttsPlaying=false, ttsRunId=0, ttsResolve=null;
+function ttsCfg(){ return settings.tts||{}; }
+function ttsSet(k,v){ settings.tts=settings.tts||{}; settings.tts[k]=v; LS.set('settings',settings); }
+function fillTtsSettings(){
+  const t=ttsCfg();
+  const m=document.getElementById('ttsMode'); if(m) m.value=t.mode||'cloud';
+  const u=document.getElementById('ttsUrl'); if(u) u.value=t.url||'https://api.siliconflow.cn/v1';
+  const k=document.getElementById('ttsKey'); if(k) k.value=t.key||'';
+  const mo=document.getElementById('ttsModel'); if(mo) mo.value=t.model||'FunAudioLLM/CosyVoice2-0.5B';
+  const v=document.getElementById('ttsVoice'); if(v) v.value=t.voice||'FunAudioLLM/CosyVoice2-0.5B:alex';
+  const r=document.getElementById('ttsRate'); if(r) r.value=t.rate||'1.0';
+}
+function ttsUpdateBtn(){ const b=document.getElementById('ttsBtn'); if(b) b.textContent=ttsPlaying?'⏹':'🔊'; }
+function ttsPlugin(){ try{ return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech)||null; }catch(e){ return null; } }
+function toggleTts(){ if(ttsPlaying){ ttsStop(); } else ttsStart(); }
+function ttsStop(){
+  ttsPlaying=false; ttsRunId++;
+  try{ if(ttsAudio){ ttsAudio.onended=null; ttsAudio.onerror=null; ttsAudio.pause(); ttsAudio.src=''; ttsAudio=null; } }catch(e){}
+  if(ttsResolve){ try{ ttsResolve(); }catch(e){} ttsResolve=null; }
+  const p=ttsPlugin(); if(p){ try{ p.stop(); }catch(e){} }
+  ttsUpdateBtn();
+}
+function ttsChunks(text, size){
+  const t=String(text||'').replace(/\r/g,'').trim(); if(!t) return [];
+  const out=[]; let seg='';
+  t.split(/\n+/).forEach(function(par){
+    let rest=par.trim(); if(!rest) return;
+    while(rest.length>size){ out.push(rest.slice(0,size)); rest=rest.slice(size); }
+    if(rest){ seg+=(seg?'\n':'')+rest; if(seg.length>=size){ out.push(seg); seg=''; } }
+  });
+  if(seg) out.push(seg);
+  return out;
+}
+async function ttsCloudChunk(text, cfg, runId){
+  const url=(cfg.url||'https://api.siliconflow.cn/v1').replace(/\/+$/,'');
+  const headers={'Content-Type':'application/json'};
+  if(cfg.key) headers['Authorization']='Bearer '+cfg.key;
+  const res=await fetch(url+'/audio/speech',{method:'POST',headers:headers,body:JSON.stringify({model:cfg.model||'FunAudioLLM/CosyVoice2-0.5B',input:text,voice:cfg.voice||'FunAudioLLM/CosyVoice2-0.5B:alex',response_format:'mp3',speed:parseFloat(cfg.rate||1)||1})});
+  if(!res.ok){ let t=''; try{ t=await res.text(); }catch(e){} throw new Error('HTTP '+res.status+' '+t.slice(0,160)); }
+  const blob=await res.blob();
+  if(runId!==ttsRunId) return;
+  await new Promise(function(resolve){
+    ttsResolve=resolve;
+    const a=new Audio(URL.createObjectURL(blob)); ttsAudio=a;
+    const done=function(){ ttsResolve=null; ttsAudio=null; try{ URL.revokeObjectURL(a.src); }catch(e){} resolve(); };
+    a.onended=done; a.onerror=done;
+    a.play().catch(function(){ done(); });
+  });
+}
+async function ttsStart(){
+  const chs=readerChapters(); const c=chs.find(function(x){return x.id===readerChapterId});
+  if(!c){ toast('没有章节'); return; }
+  const text=String(c.content||'').trim(); if(!text){ toast('本章没有正文'); return; }
+  ttsStop();
+  const cfg=ttsCfg(); const mode=cfg.mode||'cloud';
+  ttsPlaying=true; const runId=++ttsRunId; ttsUpdateBtn();
+  if(mode==='system'){
+    const p=ttsPlugin();
+    if(!p){ ttsPlaying=false; ttsUpdateBtn(); toast('手机系统语音不可用（需装 TTS 引擎）', 4000); return; }
+    const chunks=ttsChunks(text, 3000);
+    try{
+      for(const ck of chunks){
+        if(runId!==ttsRunId) return;
+        await p.speak({ text:ck, lang:'zh-CN', rate:parseFloat(cfg.rate||1)||1, pitch:1, volume:1, category:'ambient' });
+      }
+    }catch(e){ toast('系统语音失败：'+(e&&e.message?e.message:e), 4000); }
+    if(runId===ttsRunId){ ttsPlaying=false; ttsUpdateBtn(); }
+    return;
+  }
+  const chunks=ttsChunks(text, 700);
+  try{
+    for(const ck of chunks){
+      if(runId!==ttsRunId || !ttsPlaying) break;
+      await ttsCloudChunk(ck, cfg, runId);
+    }
+  }catch(e){ toast('听书失败：'+(e&&e.message?e.message:e), 5000); }
+  if(runId===ttsRunId){ ttsPlaying=false; ttsUpdateBtn(); }
 }
 
 /* ================= 初始化 ================= */
