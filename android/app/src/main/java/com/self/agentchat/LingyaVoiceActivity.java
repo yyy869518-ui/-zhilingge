@@ -2,11 +2,14 @@ package com.self.agentchat;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
@@ -35,6 +38,8 @@ public class LingyaVoiceActivity extends Activity implements RecognitionListener
     private boolean direct = false;
     private boolean delivered = false;
     private boolean listening = false;
+    private boolean usingOffline = false;
+    private boolean fallbackTried = false;
     private static final int REQ_MIC = 71;
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
@@ -150,7 +155,24 @@ public class LingyaVoiceActivity extends Activity implements RecognitionListener
                 return;
             }
             if (recognizer != null) { try { recognizer.destroy(); } catch (Exception e) { } }
-            recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+            recognizer = null;
+            usingOffline = false;
+            // 优先用魅族自带的高通离线识别服务；不可用时再回退系统默认。
+            if (Build.VERSION.SDK_INT >= 31 && !fallbackTried) {
+                try {
+                    ComponentName qc = new ComponentName(
+                        "com.qualcomm.qti.voiceai.speech",
+                        "com.qualcomm.qti.voiceai.speech.SpeechRecognitionService");
+                    Intent svc = new Intent("android.speech.RecognitionService");
+                    svc.setComponent(qc);
+                    ResolveInfo ri = getPackageManager().resolveService(svc, 0);
+                    if (ri != null) {
+                        recognizer = SpeechRecognizer.createSpeechRecognizer(this, qc);
+                        usingOffline = true;
+                    }
+                } catch (Exception e) { recognizer = null; usingOffline = false; }
+            }
+            if (recognizer == null) recognizer = SpeechRecognizer.createSpeechRecognizer(this);
             recognizer.setRecognitionListener(this);
             Intent it = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             it.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
@@ -161,10 +183,11 @@ public class LingyaVoiceActivity extends Activity implements RecognitionListener
             it.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
             it.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
             it.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1000L);
+            it.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
             if (edit != null) edit.setText("");
             if (sendBtn != null) sendBtn.setEnabled(false);
             listening = true;
-            status.setText("正在听… 松开手指即停止");
+            status.setText((usingOffline ? "（离线识别）" : "") + "正在听… 松开手指即停止");
             recognizer.startListening(it);
         } catch (Exception e) {
             listening = false;
@@ -218,13 +241,20 @@ public class LingyaVoiceActivity extends Activity implements RecognitionListener
     @Override public void onEndOfSpeech() { status.setText("识别中…"); }
     @Override public void onError(int error) {
         listening = false;
+        if (usingOffline && !fallbackTried && error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+            fallbackTried = true;
+            usingOffline = false;
+            status.setText("离线识别服务不可用，改用系统识别…");
+            startListening();
+            return;
+        }
         String msg;
         switch (error) {
             case SpeechRecognizer.ERROR_AUDIO: msg = "录音出错"; break;
             case SpeechRecognizer.ERROR_CLIENT: msg = "客户端错误"; break;
             case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: msg = "没有麦克风权限"; break;
-            case SpeechRecognizer.ERROR_NETWORK: msg = "网络错误"; break;
-            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: msg = "网络超时"; break;
+            case SpeechRecognizer.ERROR_NETWORK: msg = "语音服务网络错误（Google 语音可能被网络拦住）"; break;
+            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: msg = "语音服务网络超时"; break;
             case SpeechRecognizer.ERROR_NO_MATCH: msg = "没听清"; break;
             case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: msg = "识别服务忙"; break;
             case SpeechRecognizer.ERROR_SERVER: msg = "识别服务出错"; break;
