@@ -15,6 +15,7 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
@@ -74,8 +75,18 @@ public class LingyaAccessibilityService extends AccessibilityService {
                     Toast.makeText(LingyaAccessibilityService.this, paused ? "已停止手机操作（长按悬浮球回到灵芽）" : "已恢复手机操作", Toast.LENGTH_SHORT).show();
                 }
             });
+            final boolean[] voiceStarted = new boolean[]{false};
             tv.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override public boolean onLongClick(View v) { openLingya(); return true; }
+                @Override public boolean onLongClick(View v) { voiceStarted[0] = true; startVoice(); return true; }
+            });
+            tv.setOnTouchListener(new View.OnTouchListener() {
+                @Override public boolean onTouch(View v, MotionEvent event) {
+                    if (event.getAction() == MotionEvent.ACTION_UP && voiceStarted[0]) {
+                        voiceStarted[0] = false;
+                        LingyaVoiceActivity.stopIfActive();
+                    }
+                    return false;
+                }
             });
             overlayWm.addView(tv, lp);
             overlayView = tv;
@@ -89,10 +100,11 @@ public class LingyaAccessibilityService extends AccessibilityService {
         overlayView = null;
     }
 
-    private void openLingya() {
+    private void startVoice() {
         try {
-            Intent i = getPackageManager().getLaunchIntentForPackage(getPackageName());
-            if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }
+            Intent i = new Intent(this, LingyaVoiceActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(i);
         } catch (Exception e) { }
     }
 
