@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="0.25.4">
+<meta name="app-version" content="0.25.7">
 <title>智灵阁</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c6cf0'/%3E%3Cpath d='M18 22h28a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H30l-7 6v-6h-5a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4z' fill='white'/%3E%3Ccircle cx='26' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='34' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='42' cy='32' r='3' fill='%237c6cf0'/%3E%3C/svg%3E">
 <style>
@@ -90,7 +90,10 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .msg-actions-more[hidden]{display:none}
 .msg-usage{font-size:10px;color:var(--text2);opacity:.85;margin-top:2px}
 .chat-input-wrap{background:var(--bg2);border-top:1px solid var(--border)}
-.chat-tools{display:flex;gap:8px;padding:8px 14px 0;flex-wrap:wrap}
+.chat-tools{display:flex;gap:6px;padding:8px 14px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+.chat-tools::-webkit-scrollbar{display:none}
+.chat-tools .pill{flex-shrink:0}
+@media(max-width:600px){.chat-tools{gap:5px;padding:6px 8px 0}.chat-tools .pill{padding:5px 9px;font-size:11px}}
 .pill{display:flex;align-items:center;gap:5px;background:var(--card);border:1px solid var(--border);color:var(--text2);border-radius:20px;padding:6px 12px;font-size:12px;cursor:pointer}
 .pill.on{background:rgba(124,108,240,.18);border-color:var(--accent);color:var(--accent)}
 .pending-bar{display:flex;align-items:center;gap:8px;padding:8px 14px 0;overflow-x:auto}
@@ -247,7 +250,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
       <h2 class="sub-title">关于</h2>
       <div class="list-card">
-        <div class="row" style="cursor:pointer" onclick="openSettingsSub('changelog')"><span>版本 <span class="sub">（点击看更新日志）</span></span><span class="tag" id="appVersionTag">v0.25.4</span></div>
+        <div class="row" style="cursor:pointer" onclick="openSettingsSub('changelog')"><span>版本 <span class="sub">（点击看更新日志）</span></span><span class="tag" id="appVersionTag">v0.25.7</span></div>
         <div class="row" style="margin-top:8px"><span>数据版本</span><span class="sub" id="schemaTag">v1</span></div>
         <div class="row" style="margin-top:8px"><span>云同步</span><span class="sub" id="syncStatusTag">未登录</span></div>
         <div class="sub" style="margin-top:8px">智灵阁 · 私人 AI 对话工具</div>
@@ -380,11 +383,12 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       </div>
       <div class="list-card">
         <div class="field"><label>本地视频（ComfyUI，免费）</label><button class="pill" id="vidLocalToggle" onclick="toggleVidLocal()">本地模式：开</button></div>
-        <div class="sub">开启后 🎬 视频模式直接调用本机 ComfyUI（Wan2.2-5B，免费）；只发文字 = 文生视频，带一张图片 = 图片生视频。8G 显存较慢：2 秒片约 1~2 分钟，5 秒片约 3~10 分钟。需要先启动 ComfyUI。</div>
+        <div class="sub">开启后 🎬 视频模式直接调用本机 ComfyUI（Wan2.2 14B 高清，免费）；只发文字 = 文生视频，带一张图片 = 图片生视频。8G 显存很慢：720p 约 1~3 小时（看时长/步数），480p 约快一半。需要先启动 ComfyUI。</div>
         <div class="field"><label>ComfyUI 地址</label><input id="vidLocalUrl" placeholder="http://127.0.0.1:8188" oninput="saveSettings()"></div>
         <div class="field"><label>ComfyUI 目录</label><input id="vidComfyDir" placeholder="D:\AI\ComfyUI\ComfyUI_windows_portable" oninput="saveSettings()"></div>
-        <div class="field"><label>本地分辨率</label><select id="vidLocalRes" onchange="saveSettings()"><option value="480p">480p（快）</option><option value="720p">720p（慢）</option></select></div>
-        <div class="field"><label>本地时长</label><select id="vidLocalLen" onchange="saveSettings()"><option value="49">约 2 秒</option><option value="81">约 3.4 秒</option><option value="121">约 5 秒</option></select></div>
+        <div class="field"><label>本地分辨率</label><select id="vidLocalRes" onchange="saveSettings()"><option value="480p">480p（快）</option><option value="720p">720p（高清）</option></select></div>
+        <div class="field"><label>本地时长</label><select id="vidLocalLen" onchange="saveSettings()"><option value="33">约 2 秒</option><option value="53">约 3.3 秒</option><option value="81">约 5 秒</option></select></div>
+        <div class="field"><label>步数</label><select id="vidLocalSteps" onchange="saveSettings()"><option value="20">20（标准）</option><option value="30">30（更细，更慢）</option><option value="40">40（最细，最慢）</option></select></div>
         <div class="field"><label>本地服务</label><button class="pill" onclick="startLocalComfy()">▶ 启动</button> <button class="pill" onclick="openComfyUI()">打开界面</button></div>
       </div>
     </div>
@@ -431,8 +435,6 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       <button class="pill" id="webSearchBtn" onclick="toggleWebSearch()">🌐 智能搜索</button>
       <button class="pill" id="toolsBtn" onclick="toggleTools()">🧰 工具</button>
       <button class="pill" id="kbBtn" onclick="toggleKnowledge()">📚 知识</button>
-      <button class="pill" id="imgBtn" onclick="toggleImageGen()">🎨 生图</button>
-      <button class="pill" id="vidBtn" onclick="toggleVideoGen()">🎬 视频</button>
       <button class="pill" id="agentsBtn" onclick="toggleAgents()">🤖 子智能体</button>
     </div>
     <div id="pendingBar" class="pending-bar" hidden></div>
@@ -686,16 +688,37 @@ function initConvStorageIdb(){
       const ch=document.getElementById('chat'); if(ch && ch.classList.contains('open')) renderChat();
       try{ localStorage.removeItem('conversations'); }catch(e){}
       _convReady=true; _convUseLs=false;
+      ensureSpecialConversations();
     } else if(conversations.length){
       // 首次升级：把 localStorage 里的旧对话搬进 IndexedDB（成功后才清 LS）
       idbWriteConv(conversations).then(function(){
         try{ localStorage.removeItem('conversations'); }catch(e){}
         _convReady=true; _convUseLs=false;
-      }).catch(function(){ _convReady=true; _convUseLs=true; });
+        ensureSpecialConversations();
+      }).catch(function(){ _convReady=true; _convUseLs=true; ensureSpecialConversations(); });
     } else {
       _convReady=true; _convUseLs=false;
+      ensureSpecialConversations();
     }
-  }).catch(function(){ /* IndexedDB 不可用：退回 localStorage 方式 */ _convReady=true; _convUseLs=true; });
+  }).catch(function(){ /* IndexedDB 不可用：退回 localStorage 方式 */ _convReady=true; _convUseLs=true; ensureSpecialConversations(); });
+}
+// v0.25.7 两个专用对话：🎨 图片生成（云端 API）、🎬 视频生成（本地 14B / 云端）
+function ensureSpecialConversations(){
+  if(settings.specialConvsV1) return;
+  const now=Date.now();
+  const imgApi=apis.find(function(a){ return /banana|image|dall|flux|gpt-image/i.test(((a.model||'')+' '+(a.name||''))); });
+  function mk(kind,title,apiId){
+    const id=uid();
+    const c={id:id,uuid:id,title:title,systemPrompt:'',messages:[],createdAt:now,updatedAt:now,sync:false,version:1,kind:kind};
+    if(apiId) c.apiId=apiId;
+    return c;
+  }
+  if(!conversations.some(function(c){ return c.kind==='video'; })) conversations.unshift(mk('video','🎬 视频生成',null));
+  if(!conversations.some(function(c){ return c.kind==='image'; })) conversations.unshift(mk('image','🎨 图片生成', imgApi?imgApi.id:null));
+  if(imgApi && (!settings.imgModel || /^nano-banana-2$/i.test(settings.imgModel))) settings.imgModel=imgApi.model||'nano-banana-pro';
+  settings.specialConvsV1=true;
+  persist();
+  renderConversations();
 }
 let settings = LS.get('settings', {
   theme:'dark', voiceOn:true, ttsMode:'online',
@@ -712,7 +735,7 @@ let editingApiId = null;
 let pendingImages = [];   // 待发送图片（最多 9 张）
 
 // ================= v0.8 数据版本 / 迁移 / 同步预留 =================
-const APP_VERSION='0.25.4';
+const APP_VERSION='0.25.7';
 const SCHEMA_VERSION=1;
 let schemaVersion=LS.get('schemaVersion',0);
 function normalizeConversation(c){
@@ -739,6 +762,9 @@ function migrate(){
     apis = apis.map(normalizeApi);
     schemaVersion = 1;
   }
+  // v0.25.5：本地视频改 14B（16fps 帧数），旧 5B 帧数映射到新档位
+  if(settings.vidLocalLen===49) settings.vidLocalLen=33;
+  else if(settings.vidLocalLen===121) settings.vidLocalLen=81;
   LS.set('schemaVersion', schemaVersion);
 }
 // WebView2 本地能力桥（v0.8 仅探测；工具/插件在 0.9+ 使用）
@@ -1307,6 +1333,22 @@ function stripLive(text){
 
 // ================= 更新日志 =================
 const CHANGELOG=[
+  {v:'0.25.7', date:'2026-12-25', items:[
+    '去掉聊天里的 🎨 生图 / 🎬 视频 开关按钮：普通对话只聊天',
+    '新增两个专用对话：「🎨 图片生成」（云端 API，自动用 nano-banana-pro）和「🎬 视频生成」（本地 14B，带图=图生视频）',
+    '手机底部按钮栏改成单行（可横向滑动），不再挤成两行',
+    '对话列表里这两个专用对话固定排在最上面'
+  ]},
+  {v:'0.25.6', date:'2026-12-25', items:[
+    '修复本地视频播放：生成完成后自动复制到应用目录，应用内用相对地址播放（不再被 https 页面拦截 http://127.0.0.1）',
+    '修复「图片生视频」：允许把参考图写入 ComfyUI 的 input 目录',
+    '保存本地视频：从应用内文件复制到图片目录'
+  ]},
+  {v:'0.25.5', date:'2026-12-25', items:[
+    '本地视频升级为 Wan2.2 14B（A14B）高清模型：文生/图片生都换成 Q4_K_M 的 High+Low 双模型（画质明显更细）',
+    '本地视频新增「步数」选项（20/30/40）；超时延长到 4 小时；默认 720p / 约 3.3 秒',
+    'ComfyUI 启动参数加了 --lowvram --disable-smart-memory，8G 显存更稳、内存占用更低'
+  ]},
   {v:'0.25.4', date:'2026-12-24', items:[
     '对话数据从 localStorage 迁到 IndexedDB：不再受 5MB 限制，可存几十 MB 到几个 GB（受硬盘剩余空间限制）',
     '旧对话自动迁移，迁移成功后清掉 localStorage 里的旧副本，释放额度',
@@ -1656,8 +1698,9 @@ function saveSettings(){
   const va=document.getElementById('vidAspect'); if(va) settings.vidAspect=va.value;
   const lu=document.getElementById('vidLocalUrl'); if(lu) settings.vidLocalUrl=lu.value.trim();
   const ld=document.getElementById('vidComfyDir'); if(ld) settings.vidComfyDir=ld.value.trim();
-  const ll=document.getElementById('vidLocalLen'); if(ll) settings.vidLocalLen=parseInt(ll.value,10)||49;
+  const ll=document.getElementById('vidLocalLen'); if(ll) settings.vidLocalLen=parseInt(ll.value,10)||53;
   const lr=document.getElementById('vidLocalRes'); if(lr) settings.vidLocalRes=lr.value;
+  const lst=document.getElementById('vidLocalSteps'); if(lst) settings.vidLocalSteps=parseInt(lst.value,10)||20;
   LS.set('settings',settings);
 }
 function toggleVoice(btn){ btn.classList.toggle('on'); settings.voiceOn=btn.classList.contains('on'); LS.set('settings',settings); if(!settings.voiceOn) stopSpeak(); toast(settings.voiceOn?'语音已开启':'语音已关闭') }
@@ -1677,8 +1720,9 @@ function applySettings(){
   const va=document.getElementById('vidAspect'); if(va) va.value=settings.vidAspect||'16:9';
   const lu=document.getElementById('vidLocalUrl'); if(lu) lu.value=settings.vidLocalUrl||'http://127.0.0.1:8188';
   const ld=document.getElementById('vidComfyDir'); if(ld) ld.value=settings.vidComfyDir||'D:\\AI\\ComfyUI\\ComfyUI_windows_portable';
-  const ll=document.getElementById('vidLocalLen'); if(ll) ll.value=String(settings.vidLocalLen||49);
-  const lr=document.getElementById('vidLocalRes'); if(lr) lr.value=settings.vidLocalRes||'480p';
+  const ll=document.getElementById('vidLocalLen'); if(ll) ll.value=String(settings.vidLocalLen||53);
+  const lr=document.getElementById('vidLocalRes'); if(lr) lr.value=settings.vidLocalRes||'720p';
+  const lst=document.getElementById('vidLocalSteps'); if(lst) lst.value=String(settings.vidLocalSteps||20);
   refreshVidLocalUI();
   const mt=document.getElementById('memoryToggle'); if(mt) mt.classList.toggle('on', settings.memoryOn!==false);
   refreshSearchStatus();
@@ -1753,9 +1797,10 @@ function renderConversations(){
   const list=document.getElementById('convList'); if(!list) return;
   const qEl=document.getElementById('convSearch');
   const q=(qEl&&qEl.value||'').trim().toLowerCase();
-  let arr=conversations;
+  const _ord=[]; conversations.forEach(function(c){ if(c.kind) _ord.push(c); }); conversations.forEach(function(c){ if(!c.kind) _ord.push(c); });
+  let arr=_ord;
   if(q){
-    arr=conversations.filter(function(c){
+    arr=_ord.filter(function(c){
       const last=c.messages[c.messages.length-1]||{};
       return ((c.title||'')+' '+(last.content||'')).toLowerCase().indexOf(q)>=0;
     });
@@ -1788,6 +1833,8 @@ function openConversation(id){
   const conv=getCurrentConv();
   document.getElementById('cName').textContent=conv?conv.title:'对话';
   updateModelBtn();
+  const _ci=document.getElementById('chatInput');
+  if(_ci) _ci.placeholder = conv && conv.kind==='image' ? '描述你想生成的图片，回车发送…' : conv && conv.kind==='video' ? '描述你想生成的视频（可先带一张图=图生视频）…' : '输入消息（Enter 发送，Shift+Enter 换行）';
   renderChat(); openChat();
 }
 function updateConversationTitle(conv, text){
@@ -2119,9 +2166,7 @@ function toggleWebSearch(){ webSearch=!webSearch; refreshPill('webSearchBtn',web
 function toggleTools(){ toolsOn=!toolsOn; refreshPill('toolsBtn',toolsOn); toast(toolsOn?'工具调用已开启':'工具调用已关闭'); }
 let knowledgeOn=false;
 function toggleKnowledge(){ knowledgeOn=!knowledgeOn; refreshPill('kbBtn',knowledgeOn); toast(knowledgeOn?'知识库已开启':'知识库已关闭'); }
-let imageGenOn=false, videoGenOn=false;
-function toggleImageGen(){ imageGenOn=!imageGenOn; if(imageGenOn && videoGenOn){ videoGenOn=false; refreshPill('vidBtn',false); } refreshPill('imgBtn',imageGenOn); toast(imageGenOn?'🎨 生图模式：开（发文字即生成图片）':'生图模式：关'); }
-function toggleVideoGen(){ videoGenOn=!videoGenOn; if(videoGenOn && imageGenOn){ imageGenOn=false; refreshPill('imgBtn',false); } refreshPill('vidBtn',videoGenOn); toast(videoGenOn?'🎬 视频模式：开（发文字即生成视频，较久）':'视频模式：关'); }
+// v0.25.7 生图/视频不再用开关按钮：改由两个专用对话（kind:'image' / 'video'）负责
 function toggleAttachMenu(){
   const menu=document.getElementById('attachMenu');
   if(menu.hidden){
@@ -2189,8 +2234,8 @@ async function sendMsg(){
   conv.messages.push(userMsg);
   updateConversationTitle(conv, text);
   renderChat(); persist();
-  if(imageGenOn){ await replyImage(conv, text); persist(); return; }
-  if(videoGenOn){ await replyVideo(conv, text); persist(); return; }
+  if(conv.kind==='image'){ await replyImage(conv, text); persist(); return; }
+  if(conv.kind==='video'){ await replyVideo(conv, text); persist(); return; }
   let searchResults=null, kbResults=null;
   const _ctx=await gatherContext(text);
   searchResults=_ctx.searchResults; kbResults=_ctx.kbResults;
@@ -2319,38 +2364,51 @@ async function startLocalComfy(){
 }
 function openComfyUI(){ try{ window.open(settings.vidLocalUrl||'http://127.0.0.1:8188','_blank'); }catch(e){} }
 const LOCAL_NEG='色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走';
-function buildLocalVideoWorkflow(prompt, w, h, len){
-  return {
-    '3':{class_type:'KSampler',inputs:{model:['48',0],positive:['6',0],negative:['7',0],latent_image:['55',0],seed:Math.floor(Math.random()*1e9),steps:20,cfg:5,sampler_name:'uni_pc',scheduler:'simple',denoise:1}},
-    '6':{class_type:'CLIPTextEncode',inputs:{clip:['38',0],text:prompt}},
-    '7':{class_type:'CLIPTextEncode',inputs:{clip:['38',0],text:LOCAL_NEG}},
-    '8':{class_type:'VAEDecode',inputs:{samples:['3',0],vae:['39',0]}},
-    '37':{class_type:'UNETLoader',inputs:{unet_name:'wan2.2_ti2v_5B_fp16.safetensors',weight_dtype:'default'}},
-    '38':{class_type:'CLIPLoader',inputs:{clip_name:'umt5_xxl_fp8_e4m3fn_scaled.safetensors',type:'wan',device:'default'}},
-    '39':{class_type:'VAELoader',inputs:{vae_name:'wan2.2_vae.safetensors'}},
-    '48':{class_type:'ModelSamplingSD3',inputs:{model:['37',0],shift:8}},
-    '55':{class_type:'Wan22ImageToVideoLatent',inputs:{vae:['39',0],width:w,height:h,length:len,batch_size:1}},
-    '57':{class_type:'CreateVideo',inputs:{images:['8',0],fps:24}},
-    '58':{class_type:'SaveVideo',inputs:{video:['57',0],filename_prefix:'video/zling',format:'auto',codec:'auto'}}
+function buildLocalVideoWorkflow(prompt, w, h, len, steps, imgName){
+  const S=parseInt(steps,10)||20; const split=Math.floor(S/2); const seed=Math.floor(Math.random()*1e9);
+  const kind=imgName?'I2V':'T2V';
+  const g={
+    '1':{class_type:'UnetLoaderGGUF',inputs:{unet_name:'Wan2.2-'+kind+'-A14B-HighNoise-Q4_K_M.gguf'}},
+    '2':{class_type:'UnetLoaderGGUF',inputs:{unet_name:'Wan2.2-'+kind+'-A14B-LowNoise-Q4_K_M.gguf'}},
+    '3':{class_type:'CLIPLoader',inputs:{clip_name:'umt5_xxl_fp8_e4m3fn_scaled.safetensors',type:'wan',device:'default'}},
+    '4':{class_type:'VAELoader',inputs:{vae_name:'wan_2.1_vae.safetensors'}},
+    '5':{class_type:'CLIPTextEncode',inputs:{clip:['3',0],text:prompt}},
+    '6':{class_type:'CLIPTextEncode',inputs:{clip:['3',0],text:LOCAL_NEG}},
+    '7':{class_type:'ModelSamplingSD3',inputs:{model:['1',0],shift:5}},
+    '8':{class_type:'ModelSamplingSD3',inputs:{model:['2',0],shift:5}},
+    '10':{class_type:'KSamplerAdvanced',inputs:{model:['7',0],add_noise:'enable',noise_seed:seed,steps:S,cfg:3.5,sampler_name:'euler',scheduler:'simple',positive:imgName?['16',0]:['5',0],negative:imgName?['16',1]:['6',0],latent_image:imgName?['16',2]:['9',0],start_at_step:0,end_at_step:split,return_with_leftover_noise:'enable'}},
+    '11':{class_type:'KSamplerAdvanced',inputs:{model:['8',0],add_noise:'disable',noise_seed:seed,steps:S,cfg:3.5,sampler_name:'euler',scheduler:'simple',positive:imgName?['16',0]:['5',0],negative:imgName?['16',1]:['6',0],latent_image:['10',0],start_at_step:split,end_at_step:10000,return_with_leftover_noise:'disable'}},
+    '12':{class_type:'VAEDecode',inputs:{samples:['11',0],vae:['4',0]}},
+    '13':{class_type:'CreateVideo',inputs:{images:['12',0],fps:16}},
+    '14':{class_type:'SaveVideo',inputs:{video:['13',0],filename_prefix:'video/zling14b',format:'auto',codec:'auto'}}
   };
+  if(imgName){
+    g['15']={class_type:'LoadImage',inputs:{image:imgName}};
+    g['16']={class_type:'WanImageToVideo',inputs:{positive:['5',0],negative:['6',0],vae:['4',0],start_image:['15',0],width:w,height:h,length:len,batch_size:1}};
+  } else {
+    g['9']={class_type:'EmptyHunyuanLatentVideo',inputs:{width:w,height:h,length:len,batch_size:1}};
+  }
+  return g;
 }
 async function generateVideoLocal(prompt, imgArg, onStatus){
   if(!getHost()) throw new Error('本地视频只能在电脑版智灵阁里用');
   const base=(settings.vidLocalUrl||'http://127.0.0.1:8188').replace(/\/+$/,'');
   const dir=(settings.vidComfyDir||'D:\\AI\\ComfyUI\\ComfyUI_windows_portable').replace(/\\+$/,'');
-  const rk=(settings.vidLocalRes||'480p');
+  const rk=(settings.vidLocalRes||'720p');
   let w=832,h=480;
   if((settings.vidAspect||'16:9')==='9:16'){ w=480; h=832; if(rk==='720p'){ w=704; h=1280; } } else { if(rk==='720p'){ w=1280; h=704; } }
-  const len=parseInt(settings.vidLocalLen,10)||49;
-  const g=buildLocalVideoWorkflow(prompt,w,h,len);
+  const len=parseInt(settings.vidLocalLen,10)||53;
+  const S=parseInt(settings.vidLocalSteps,10)||20;
+  let g;
   if(imgArg){
     const b64=String(imgArg).split(',')[1]||'';
     if(!b64) throw new Error('图片数据无效');
     const name='zl_'+Date.now()+'.png';
     const wr=await hostCall('WriteBinary', dir+'\\ComfyUI\\input\\'+name, b64);
     if(!wr || String(wr).indexOf('ERR:')===0) throw new Error('写参考图失败：'+String(wr||'本地桥不可用'));
-    g['56']={class_type:'LoadImage',inputs:{image:name}};
-    g['55'].inputs.start_image=['56',0];
+    g=buildLocalVideoWorkflow(prompt,w,h,len,S,name);
+  } else {
+    g=buildLocalVideoWorkflow(prompt,w,h,len,S,null);
   }
   const txt=await hostCall('HttpPostJson', base+'/prompt', JSON.stringify({prompt:g,client_id:'zl_'+Date.now()}), '');
   if(!txt) throw new Error('连不上本地 ComfyUI（'+base+'）。请到 设置 → 视频生成 点「▶ 启动」，等 30~60 秒再试。');
@@ -2358,7 +2416,7 @@ async function generateVideoLocal(prompt, imgArg, onStatus){
   if(j.error) throw new Error(j.error.message||String(j.error));
   if(j.node_errors && Object.keys(j.node_errors).length) throw new Error('工作流节点错误：'+JSON.stringify(j.node_errors).slice(0,200));
   const id=j.prompt_id; if(!id) throw new Error('没有拿到任务 id');
-  for(let i=0;i<360;i++){
+  for(let i=0;i<2880;i++){
     await new Promise(function(r){ setTimeout(r,5000); });
     const ht=await hostCall('HttpGet', base+'/history/'+id);
     if(!ht) continue;
@@ -2373,12 +2431,17 @@ async function generateVideoLocal(prompt, imgArg, onStatus){
     const outs=item.outputs||{}; let file=null;
     Object.keys(outs).forEach(function(k){ const o=outs[k]||{}; (o.images||[]).forEach(function(x){ if(x && /\.(mp4|webm|mov|mkv)$/i.test(x.filename||'')) file=x; }); });
     if(file){
-      return base+'/view?filename='+encodeURIComponent(file.filename)+'&subfolder='+encodeURIComponent(file.subfolder||'')+'&type='+encodeURIComponent(file.type||'output');
+      const vurl=base+'/view?filename='+encodeURIComponent(file.filename)+'&subfolder='+encodeURIComponent(file.subfolder||'')+'&type='+encodeURIComponent(file.type||'output');
+      // 复制一份到应用目录（updates/），应用内用相对地址播放（http://127.0.0.1 在 https 页面里会被拦）
+      const vname='zl-'+Date.now()+'.mp4';
+      const dl=await hostCall('DownloadFile', vurl, vname);
+      if(dl && typeof dl==='string' && dl.indexOf('ERR:')!==0){ return 'updates/'+vname; }
+      return vurl;
     }
     if(st.status_str==='success' && !file) throw new Error('生成完成但没有拿到视频文件');
     if(onStatus) onStatus('本地生成中 '+((i+1)*5)+'s');
   }
-  throw new Error('等待超时（30 分钟）');
+  throw new Error('等待超时（4 小时）');
 }
 async function generateVideo(prompt, apiArg, onStatus, imgArg){
   if(vidLocalOn()) return generateVideoLocal(prompt, imgArg, onStatus);
@@ -2432,8 +2495,9 @@ async function saveMsgVideo(btn){
   if(idx<0) return;
   const v=conv.messages[idx]&&conv.messages[idx].video; if(!v){ toast('没有视频'); return; }
   if(getHost()){
-    const cApi=getConvApi(conv); const auth=(cApi&&cApi.key)?('Bearer '+cApi.key):'';
-    const p=await hostCall('SaveImage', v, 'zl-'+Date.now()+'.mp4', auth);
+    let p;
+    if(v.indexOf('updates/')===0){ p=await hostCall('SaveAppFile', v, 'zl-'+Date.now()+'.mp4'); }
+    else { const cApi=getConvApi(conv); const auth=(cApi&&cApi.key)?('Bearer '+cApi.key):''; p=await hostCall('SaveImage', v, 'zl-'+Date.now()+'.mp4', auth); }
     if(p && typeof p==='string' && p.indexOf('ERR:')!==0) toast('已保存到：'+p, 4000);
     else { toast('保存失败：'+((p&&typeof p==='string')?p.replace(/^ERR:\s*/,''):'本地桥不可用')+'（已打开视频）', 6000); try{ window.open(v,'_blank'); }catch(e){} }
   } else { try{ window.open(v,'_blank'); }catch(e){} toast('已在浏览器打开，长按保存', 3500); }
