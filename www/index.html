@@ -202,8 +202,18 @@ h3:first-of-type{margin-top:8px}
       <button class="btn ghost" id="voiceEditBtn" onclick="setVoiceMode('edit')">语音：先编辑再发</button>
       <button class="btn ghost" id="voiceDirectBtn" onclick="setVoiceMode('direct')">语音：直接发送</button>
     </div>
-    <div class="row"><button class="btn ghost" onclick="startVoiceTest()">试说一句</button></div>
-    <div class="hint">长按悬浮球开始说话、松手结束。语音先用手机自带识别（免费）；识别不准用「先编辑再发」修改。当前单击悬浮球仍是停止/恢复；菜单和自定义快捷下一版接入。</div>
+    <div class="row"><button class="btn ghost" onclick="startVoiceTest()">试说一句（键盘语音）</button></div>
+    <div class="field"><label>自定义快捷 1（第 3 个球）</label>
+      <select id="shortcut1" onchange="saveShortcuts()" style="width:100%;background:#212836;color:#e9e9ef;border:1px solid #2a3040;border-radius:12px;padding:10px 12px;font-size:14px">
+        <option value="none">不显示</option><option value="screenshot">截屏</option><option value="back">返回</option><option value="home">主页</option><option value="recents">最近任务</option>
+      </select>
+    </div>
+    <div class="field"><label>自定义快捷 2（第 4 个球）</label>
+      <select id="shortcut2" onchange="saveShortcuts()" style="width:100%;background:#212836;color:#e9e9ef;border:1px solid #2a3040;border-radius:12px;padding:10px 12px;font-size:14px">
+        <option value="none">不显示</option><option value="screenshot">截屏</option><option value="back">返回</option><option value="home">主页</option><option value="recents">最近任务</option>
+      </select>
+    </div>
+    <div class="hint">单击悬浮球：展开小菜单（停止/继续、回灵芽、已配置的自定义快捷）；长按悬浮球：打开键盘语音，点搜狗/讯飞键盘上的麦克风说话，识别后可改再发。语音使用输入法自带听写（免费），不调用付费 API。录屏要等截屏/OCR 那批接 MediaProjection 后一起做。</div>
     <div class="hint">读屏 / 点按 / 滑动需要系统「无障碍」权限（开启时系统会警告）。银行、支付、验证器等默认不读不操作；密码输入框会自动跳过。当前是手动测试；AI 自动操作下一步接入。</div>
     <div class="row"><button class="btn ghost" onclick="phoneRead()">读取当前屏幕</button></div>
     <div class="row"><input id="phoneClickText" class="grow" placeholder="要点击的文字…"><button class="btn small" onclick="phoneClick()">点按</button></div>
