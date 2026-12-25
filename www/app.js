@@ -79,7 +79,7 @@ function buildMessages(conv) {
   sys += '\n' + (mem ? '以下是你记得的事（来自长期记忆，真实但可能过时；不确定就别说死；不要编造记忆之外的事）：\n' + mem
     : '你现在还没有长期记忆，不要假装记得以前聊过的事。');
   sys += '\n关于敏感信息：密码、证件号、银行卡、健康、住址、手机号、他人隐私等不要写进长期记忆；如果用户给你这类信息，只简短提醒一句。';
-  if (phoneToolsActive()) sys += '\n你可以使用手机工具：phone_read_screen（读屏）、phone_click_text（按文字点按）、phone_swipe（滑动）、phone_global（返回/主页/最近任务）、phone_open_app（打开 App）。每次操作前先读屏确认；受保护的银行/支付/验证器 App 和密码框会被拒绝；以工具返回结果为准，失败/被拒绝要如实告诉用户；做完要简要汇报。手机任务要利落：先读屏、再操作，完成后直接汇报，不要反复读同一屏；最多 8 轮工具调用。';
+  if (phoneToolsActive()) sys += '\n你可以使用手机工具：phone_read_screen（读屏）、phone_click_text（按文字点按）、phone_swipe（滑动）、phone_global（返回/主页/最近任务）、phone_open_app（打开 App）。每次操作前先读屏确认；受保护的银行/支付/验证器 App 和密码框会被拒绝；以工具返回结果为准，失败/被拒绝要如实告诉用户；做完要简要汇报。手机任务要利落：先读屏、再操作，完成后直接汇报，不要反复读同一屏或重复同一操作；重复的工具调用会被系统跳过；最多 8 轮工具调用，能用更少轮就结束。';
   const list = [{ role: 'system', content: sys }];
   conv.messages.filter(function (m) { return m.content && !(m.role === 'assistant' && m.content === ''); })
     .slice(-30).forEach(function (m) { list.push({ role: m.role, content: m.content }); });
@@ -204,6 +204,7 @@ async function streamReply(api, conv) {
   const msgs = buildMessages(conv);
   let finalText = '';
   const maxRounds = useTools ? 8 : 1;
+  const phoneCallCounts = {}; let phoneReadCount = 0;
   try {
     for (let round = 0; round < maxRounds; round++) {
       if (currentAbort.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
@@ -257,15 +258,27 @@ async function streamReply(api, conv) {
         .filter(function (t) { return t.function && t.function.name; });
       if (!tcs.length) { finalText = roundText; break; }
       msgs.push({ role: 'assistant', content: roundText || null, tool_calls: tcs });
+      let executedAny = false;
       for (const tc of tcs) {
         if (currentAbort.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
         let args = {}; try { args = JSON.parse(tc.function.arguments || '{}'); } catch (e) { args = {}; }
+        const sig = tc.function.name + '|' + JSON.stringify(args || {});
+        phoneCallCounts[sig] = (phoneCallCounts[sig] || 0) + 1;
         let result = '';
-        try { result = await runPhoneTool(tc.function.name, args); } catch (e) { result = 'ERR: ' + ((e && e.message) || e); }
+        if (phoneCallCounts[sig] > 2) {
+          result = 'ERR: 检测到重复操作，已跳过；请直接汇报结果并结束，不要再次调用';
+        } else if (tc.function.name === 'phone_read_screen' && phoneReadCount >= 3) {
+          result = 'ERR: 本次任务读屏已达 3 次上限，请直接汇报结果并结束';
+        } else {
+          try { result = await runPhoneTool(tc.function.name, args); } catch (e) { result = 'ERR: ' + ((e && e.message) || e); }
+          executedAny = true;
+          if (tc.function.name === 'phone_read_screen') phoneReadCount++;
+        }
         msgs.push({ role: 'tool', tool_call_id: tc.id || ('call' + Date.now()), content: String(result || '') });
         if (asst.toolTrace.length < 10) asst.toolTrace.push((PHONE_TOOL_NAME[tc.function.name] || tc.function.name) + ' → ' + String(result || '').slice(0, 140));
         renderChat();
       }
+      if (!executedAny) { finalText = roundText || '（检测到重复操作，已停止，保持当前界面）'; break; }
       if (round === maxRounds - 1) finalText = '（手机操作到上限了）';
     }
     asst.content = finalText || (asst.toolTrace.length ? '（手机操作做完了）' : '（没有收到内容）');
