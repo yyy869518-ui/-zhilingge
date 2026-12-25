@@ -117,9 +117,11 @@ public class LingyaVoiceActivity extends Activity {
             }
         });
 
+        // 透明 Activity 在 Android 15 上不会随键盘 resize，所以把面板放在屏幕上方，
+        // 保证键盘弹起时输入框始终可见。
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        lp.setMargins(dp(12), 0, dp(12), dp(22));
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        lp.setMargins(dp(12), dp(80), dp(12), 0);
         root.addView(panel, lp);
         setContentView(root);
     }
