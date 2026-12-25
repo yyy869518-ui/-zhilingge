@@ -1,5 +1,6 @@
 package com.self.agentchat;
 
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -14,6 +15,52 @@ import java.util.List;
 
 @CapacitorPlugin(name = "LingyaNative")
 public class LingyaNativePlugin extends Plugin {
+    private static LingyaNativePlugin instance;
+    private static String pendingVoice;
+
+    @Override
+    public void load() {
+        super.load();
+        instance = this;
+        if (pendingVoice != null) {
+            String t = pendingVoice;
+            pendingVoice = null;
+            emitInternal(t);
+        }
+    }
+
+    public static void emitVoice(String text) {
+        if (instance != null) instance.emitInternal(text);
+        else pendingVoice = text;
+    }
+
+    private void emitInternal(String text) {
+        try {
+            JSObject o = new JSObject();
+            o.put("text", text);
+            notifyListeners("voice", o);
+        } catch (Exception e) { }
+    }
+
+    @PluginMethod
+    public void setVoiceMode(PluginCall call) {
+        String mode = call.getString("mode", "edit");
+        getContext().getSharedPreferences("lingya_prefs", Context.MODE_PRIVATE).edit()
+            .putString("voiceMode", "direct".equals(mode) ? "direct" : "edit").apply();
+        call.resolve(result("OK: " + ("direct".equals(mode) ? "direct" : "edit")));
+    }
+
+    @PluginMethod
+    public void startVoice(PluginCall call) {
+        try {
+            Intent i = new Intent(getContext(), LingyaVoiceActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            getContext().startActivity(i);
+            call.resolve(result("OK: 打开语音"));
+        } catch (Exception e) {
+            call.reject("打开语音失败：" + e.getMessage());
+        }
+    }
 
     @PluginMethod
     public void status(PluginCall call) {
