@@ -4,4 +4,6 @@
     <string name="title_activity_main">灵芽</string>
     <string name="package_name">com.self.lingya</string>
     <string name="custom_url_scheme">com.self.lingya</string>
+    <string name="accessibility_service_label">灵芽·手机操作</string>
+    <string name="accessibility_service_description">灵芽需要读取当前屏幕并按文字点按、滑动。只有你自己在系统设置里开启「灵芽·手机操作」后才会生效；银行、支付、验证器等受保护 App 不读取、不操作。</string>
 </resources>
