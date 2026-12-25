@@ -177,6 +177,27 @@ h3:first-of-type{margin-top:8px}
     <div class="hint" id="syncInfo"></div>
     <div class="hint">同一个账号 = 同一个灵芽。登录后拉取共享 API（<code>__apis__</code>），并通过 <code>lingya_sync</code> 同步对话 / 记忆 / 状态；电脑端也会接上。密码不会保存；token 只存本机应用数据（未加密，手机别借人）。</div>
 
+    <h3>手机能力（0.3a 测试）</h3>
+    <div class="hint" id="phoneStatus">无障碍：读取中…</div>
+    <div class="row">
+      <button class="btn" onclick="phoneOpenAccessibility()">去开启无障碍</button>
+      <button class="btn ghost" onclick="phoneStatus()">刷新状态</button>
+      <button class="btn ghost" onclick="phoneStop()">停止操作</button>
+      <button class="btn ghost" onclick="phoneResume()">恢复</button>
+    </div>
+    <div class="hint">读屏 / 点按 / 滑动需要系统「无障碍」权限（开启时系统会警告）。银行、支付、验证器等默认不读不操作；密码输入框会自动跳过。当前是手动测试；AI 自动操作下一步接入。</div>
+    <div class="row"><button class="btn ghost" onclick="phoneRead()">读取当前屏幕</button></div>
+    <div class="row"><input id="phoneClickText" class="grow" placeholder="要点击的文字…"><button class="btn small" onclick="phoneClick()">点按</button></div>
+    <div class="row">
+      <button class="btn ghost small" onclick="phoneAction('back')">返回</button>
+      <button class="btn ghost small" onclick="phoneAction('home')">主页</button>
+      <button class="btn ghost small" onclick="phoneAction('recents')">最近任务</button>
+      <button class="btn ghost small" onclick="phoneSwipe('up')">上滑</button>
+      <button class="btn ghost small" onclick="phoneSwipe('down')">下滑</button>
+    </div>
+    <div id="phoneOut" class="hint" style="white-space:pre-wrap;word-break:break-word"></div>
+    <div class="hint">最近手机操作：</div><div id="phoneAudit" class="hint"></div>
+
     <h3>API 与密钥</h3>
     <div id="apiList"></div>
     <div class="hint">登录账号会自动拉取共享 API 列表；也可以下面手动填密钥（只存本机，不会覆盖云端）。</div>
