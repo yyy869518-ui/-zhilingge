@@ -165,11 +165,13 @@ h3:first-of-type{margin-top:8px}
 
     <h3>账号与同步</h3>
     <div class="hint" id="acctStatus">未登录</div>
-    <div class="field"><label>邮箱</label><input id="loginEmail" type="email" placeholder="you@example.com" autocomplete="off"></div>
-    <div class="field"><label>密码</label><input id="loginPass" type="password" placeholder="密码" autocomplete="off"></div>
-    <div class="row">
+    <div id="loginFields">
+      <div class="field"><label>邮箱</label><input id="loginEmail" type="email" placeholder="you@example.com" autocomplete="off"></div>
+      <div class="field"><label>密码</label><input id="loginPass" type="password" placeholder="密码" autocomplete="off"></div>
       <button class="btn" onclick="login()">登录</button>
-      <button class="btn ghost" onclick="logout()">退出</button>
+    </div>
+    <div class="row">
+      <button class="btn ghost" id="logoutBtn" onclick="logout()">退出</button>
       <button class="btn ghost" onclick="syncNow()">立即同步</button>
     </div>
     <div class="hint" id="syncInfo"></div>
