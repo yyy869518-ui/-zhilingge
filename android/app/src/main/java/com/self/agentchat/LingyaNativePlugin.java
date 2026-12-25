@@ -51,6 +51,16 @@ public class LingyaNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setShortcuts(PluginCall call) {
+        String s1 = call.getString("shortcut1", "none");
+        String s2 = call.getString("shortcut2", "none");
+        getContext().getSharedPreferences("lingya_prefs", Context.MODE_PRIVATE).edit()
+            .putString("shortcut1", s1 == null ? "none" : s1)
+            .putString("shortcut2", s2 == null ? "none" : s2).apply();
+        call.resolve(result("OK: 自定义快捷已保存"));
+    }
+
+    @PluginMethod
     public void startVoice(PluginCall call) {
         try {
             Intent i = new Intent(getContext(), LingyaVoiceActivity.class);
