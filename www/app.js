@@ -79,6 +79,7 @@ function buildMessages(conv) {
   sys += '\n' + (mem ? '以下是你记得的事（来自长期记忆，真实但可能过时；不确定就别说死；不要编造记忆之外的事）：\n' + mem
     : '你现在还没有长期记忆，不要假装记得以前聊过的事。');
   sys += '\n关于敏感信息：密码、证件号、银行卡、健康、住址、手机号、他人隐私等不要写进长期记忆；如果用户给你这类信息，只简短提醒一句。';
+  if (phoneToolsActive()) sys += '\n你可以使用手机工具：phone_read_screen（读屏）、phone_click_text（按文字点按）、phone_swipe（滑动）、phone_global（返回/主页/最近任务）、phone_open_app（打开 App）。每次操作前先读屏确认；受保护的银行/支付/验证器 App 和密码框会被拒绝；以工具返回结果为准，失败/被拒绝要如实告诉用户；做完要简要汇报。';
   const list = [{ role: 'system', content: sys }];
   conv.messages.filter(function (m) { return m.content && !(m.role === 'assistant' && m.content === ''); })
     .slice(-30).forEach(function (m) { list.push({ role: m.role, content: m.content }); });
@@ -92,6 +93,30 @@ function renderHeader() {
     dot.title = account ? ('已登录 · 上次同步 ' + (lastSync ? new Date(lastSync).toLocaleTimeString('zh-CN') : '—')) : '未登录账号';
   }
 }
+const PHONE_TOOL_DEFS = [
+  { type: 'function', function: { name: 'phone_read_screen', description: '读取当前手机屏幕上的文字（跳过密码框和受保护的银行/支付/验证器 App）。返回当前 App 与屏幕文字。', parameters: { type: 'object', properties: {}, required: [] } } },
+  { type: 'function', function: { name: 'phone_click_text', description: '在当前手机界面点按包含指定文字的控件。', parameters: { type: 'object', properties: { text: { type: 'string', description: '界面上的原文文字' } }, required: ['text'] } } },
+  { type: 'function', function: { name: 'phone_swipe', description: '在当前手机界面向某个方向滑动。', parameters: { type: 'object', properties: { direction: { type: 'string', enum: ['up', 'down', 'left', 'right'] } }, required: ['direction'] } } },
+  { type: 'function', function: { name: 'phone_global', description: '执行手机全局操作：返回 / 主页 / 最近任务。', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['back', 'home', 'recents'] } }, required: ['action'] } } },
+  { type: 'function', function: { name: 'phone_open_app', description: '按应用名称或包名打开一个 App（例如 设置、备忘录、微信）。', parameters: { type: 'object', properties: { name: { type: 'string', description: 'App 名称（系统显示名）或包名' } }, required: ['name'] } } }
+];
+const PHONE_TOOL_NAME = { phone_read_screen: '读屏', phone_click_text: '点按', phone_swipe: '滑动', phone_global: '全局操作', phone_open_app: '打开 App' };
+function sleep(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+function phoneToolsActive() { return settings.phoneTools === true && window.__phoneAccess === true; }
+async function runPhoneTool(name, args) {
+  const p = nativeLingya(); if (!p) return 'ERR: 手机原生桥不可用';
+  try {
+    let r;
+    if (name === 'phone_read_screen') r = await p.readScreen();
+    else if (name === 'phone_click_text') { r = await p.clickText({ text: String((args && args.text) || '') }); await sleep(600); }
+    else if (name === 'phone_swipe') { r = await p.swipe({ direction: String((args && args.direction) || 'up') }); await sleep(700); }
+    else if (name === 'phone_global') { r = await p.global({ action: String((args && args.action) || 'back') }); await sleep(700); }
+    else if (name === 'phone_open_app') { r = await p.openApp({ name: String((args && args.name) || '') }); await sleep(1300); }
+    else return 'ERR: 未知手机工具 ' + name;
+    return (r && r.result) || '';
+  } catch (e) { return 'ERR: ' + ((e && e.message) || e); }
+}
+
 function renderChat() {
   const el = $('chat'), emp = $('empty');
   const conv = current();
@@ -107,6 +132,7 @@ function renderChat() {
       const c = m.content || '';
       if (!c && sending) h += '<div class="msg ai"><div class="bubble ai typing"><span></span><span></span><span></span></div></div>';
       else if (c) h += '<div class="msg ai"><div class="bubble ai">' + esc(c) + '</div></div>';
+      if (m.toolTrace && m.toolTrace.length) h += '<div class="toolnote">🔧 ' + m.toolTrace.slice(-6).map(function (t) { return esc(t); }).join('<br>') + '</div>';
     }
   });
   el.innerHTML = h;
@@ -139,7 +165,11 @@ function setSending(on) {
   if (sb) sb.style.display = on ? 'none' : 'flex';
   if (st) st.style.display = on ? 'flex' : 'none';
 }
-function stopReply() { if (currentAbort) { try { currentAbort.abort(); } catch (e) { } } }
+function stopReply() {
+  if (currentAbort) { try { currentAbort.abort(); } catch (e) { } }
+  const p = nativeLingya();
+  if (p && settings.phoneTools === true) { try { p.stop(); } catch (e) { } }
+}
 function autoGrow() {
   const el = $('input'); if (!el) return;
   el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px';
@@ -168,39 +198,77 @@ async function sendText() {
 
 async function streamReply(api, conv) {
   sending = true; currentAbort = new AbortController(); setSending(true);
-  const asst = { role: 'assistant', content: '' };
+  const asst = { role: 'assistant', content: '', toolTrace: [] };
   conv.messages.push(asst); renderChat(); renderHeader();
+  const useTools = phoneToolsActive();
   const msgs = buildMessages(conv);
+  let finalText = '';
   try {
-    const res = await fetch(endpoint(api), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (api.key || '') },
-      body: JSON.stringify({ model: api.model || '', messages: msgs, stream: true }),
-      signal: currentAbort.signal
-    });
-    if (!res.ok) { let t = ''; try { t = await res.text(); } catch (e) { } throw new Error('HTTP ' + res.status + ' ' + String(t || '').slice(0, 240)); }
-    const ct = res.headers.get('content-type') || '';
-    if (ct.indexOf('text/event-stream') < 0) {
-      const t = await res.text(); let j = null; try { j = JSON.parse(t); } catch (e) { }
-      const c = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
-      asst.content = c || '（没有收到内容）'; renderChat();
-    } else {
-      const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
-      while (true) {
-        const r = await reader.read(); if (r.done) break;
-        buf += dec.decode(r.value, { stream: true });
-        let idx;
-        while ((idx = buf.indexOf('\n')) >= 0) {
-          let line = buf.slice(0, idx); buf = buf.slice(idx + 1); line = line.trim();
-          if (line.indexOf('data:') !== 0) continue;
-          const data = line.slice(5).trim();
-          if (!data || data === '[DONE]') continue;
-          let j; try { j = JSON.parse(data); } catch (e) { continue; }
-          const delta = j.choices && j.choices[0] && j.choices[0].delta;
-          if (delta && typeof delta.content === 'string' && delta.content) { asst.content += delta.content; renderChat(); }
+    for (let round = 0; round < 4; round++) {
+      if (currentAbort.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+      const body = { model: api.model || '', messages: msgs, stream: true };
+      if (useTools) { body.tools = PHONE_TOOL_DEFS; body.tool_choice = 'auto'; }
+      const res = await fetch(endpoint(api), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (api.key || '') },
+        body: JSON.stringify(body),
+        signal: currentAbort.signal
+      });
+      if (!res.ok) { let t = ''; try { t = await res.text(); } catch (e) { } throw new Error('HTTP ' + res.status + ' ' + String(t || '').slice(0, 240)); }
+      const ct = res.headers.get('content-type') || '';
+      let roundText = '', toolAcc = {};
+      if (ct.indexOf('text/event-stream') < 0) {
+        const t = await res.text(); let j = null; try { j = JSON.parse(t); } catch (e) { }
+        const m = j && j.choices && j.choices[0] && j.choices[0].message;
+        if (m) {
+          roundText = m.content || '';
+          if (Array.isArray(m.tool_calls)) m.tool_calls.forEach(function (tc, idx) {
+            toolAcc[idx] = { id: tc.id || '', type: 'function', function: { name: (tc.function && tc.function.name) || '', arguments: (tc.function && tc.function.arguments) || '' } };
+          });
+        }
+      } else {
+        const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+        while (true) {
+          const r = await reader.read(); if (r.done) break;
+          buf += dec.decode(r.value, { stream: true });
+          let idx;
+          while ((idx = buf.indexOf('\n')) >= 0) {
+            let line = buf.slice(0, idx); buf = buf.slice(idx + 1); line = line.trim();
+            if (line.indexOf('data:') !== 0) continue;
+            const data = line.slice(5).trim();
+            if (!data || data === '[DONE]') continue;
+            let j; try { j = JSON.parse(data); } catch (e) { continue; }
+            const delta = j.choices && j.choices[0] && j.choices[0].delta;
+            if (delta && typeof delta.content === 'string' && delta.content) roundText += delta.content;
+            if (delta && Array.isArray(delta.tool_calls)) delta.tool_calls.forEach(function (tc) {
+              const i = tc.index || 0;
+              if (!toolAcc[i]) toolAcc[i] = { id: '', type: 'function', function: { name: '', arguments: '' } };
+              if (tc.id) toolAcc[i].id = tc.id;
+              if (tc.function) {
+                if (tc.function.name) toolAcc[i].function.name += tc.function.name;
+                if (tc.function.arguments) toolAcc[i].function.arguments += tc.function.arguments;
+              }
+            });
+          }
         }
       }
+      const tcs = Object.keys(toolAcc).sort(function (a, b) { return a - b; }).map(function (k) { return toolAcc[k]; })
+        .filter(function (t) { return t.function && t.function.name; });
+      if (!tcs.length) { finalText = roundText; break; }
+      msgs.push({ role: 'assistant', content: roundText || null, tool_calls: tcs });
+      for (const tc of tcs) {
+        if (currentAbort.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+        let args = {}; try { args = JSON.parse(tc.function.arguments || '{}'); } catch (e) { args = {}; }
+        let result = '';
+        try { result = await runPhoneTool(tc.function.name, args); } catch (e) { result = 'ERR: ' + ((e && e.message) || e); }
+        msgs.push({ role: 'tool', tool_call_id: tc.id || ('call' + Date.now()), content: String(result || '') });
+        if (asst.toolTrace.length < 10) asst.toolTrace.push((PHONE_TOOL_NAME[tc.function.name] || tc.function.name) + ' → ' + String(result || '').slice(0, 140));
+        renderChat();
+      }
+      if (round === 3) finalText = '（手机操作到上限了）';
     }
+    asst.content = finalText || (asst.toolTrace.length ? '（手机操作做完了）' : '（没有收到内容）');
+    renderChat();
   } catch (e) {
     if (e && e.name === 'AbortError') { if (!asst.content) asst.content = '（已停止）'; }
     else { asst.content += (asst.content ? '\n' : '') + '（出错了：' + ((e && e.message) || e) + '）'; toast('发送失败：' + ((e && e.message) || e), 5000); }
@@ -508,11 +576,36 @@ function renderPhoneAudit() {
 async function phoneStatus() {
   const el = $('phoneStatus'); if (!el) return;
   const p = nativeLingya();
-  if (!p) { el.textContent = '无障碍：原生插件不可用（请用手机 App）'; return; }
+  if (!p) { el.textContent = '无障碍：原生插件不可用（请用手机 App）'; window.__phoneAccess = false; refreshPhoneToolsBtn(); return; }
   try {
     const s = await p.status();
-    el.textContent = '无障碍：' + (s.accessibility ? '已开启' : '未开启') + (s.paused ? ' · 已停止' : '') + (s.currentPackage ? ' · 当前 ' + s.currentPackage : '');
-  } catch (e) { el.textContent = '无障碍：状态读取失败（' + ((e && e.message) || e) + '）'; }
+    window.__phoneAccess = !!(s.accessibility && !s.paused);
+    el.textContent = '无障碍：' + (s.accessibility ? '已开启' : '未开启') + (s.paused ? ' · 已停止' : '') + (s.overlay ? ' · 悬浮球：开' : '') + (s.currentPackage ? ' · 当前 ' + s.currentPackage : '');
+    refreshPhoneToolsBtn();
+  } catch (e) { el.textContent = '无障碍：状态读取失败（' + ((e && e.message) || e) + '）'; window.__phoneAccess = false; refreshPhoneToolsBtn(); }
+}
+function refreshPhoneToolsBtn() {
+  const b = $('phoneToolsBtn'); if (!b) return;
+  const on = settings.phoneTools === true;
+  b.textContent = 'AI 手机操作：' + (on ? '开' : '关');
+  b.classList.toggle('on', on);
+}
+function togglePhoneTools() {
+  settings.phoneTools = !(settings.phoneTools === true); saveSettings(); refreshPhoneToolsBtn();
+  if (settings.phoneTools) toast(window.__phoneAccess ? 'AI 手机操作已开；芽芽会先读屏再操作' : '已开，但无障碍未开启/已停止，芽芽还用不了', 3500);
+  else toast('AI 手机操作已关');
+}
+async function phoneOverlay(on) {
+  const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
+  try {
+    const r = on ? await p.showOverlay() : await p.hideOverlay();
+    $('phoneOut').textContent = (r && r.result) || ''; phoneLog(on ? '显示悬浮球' : '隐藏悬浮球', (r && r.result) || ''); phoneStatus();
+  } catch (e) { toast('失败：' + ((e && e.message) || e)); }
+}
+async function phoneOpenApp() {
+  const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
+  const name = ($('phoneOpenAppName').value || '').trim(); if (!name) { toast('填 App 名称'); return; }
+  try { const r = await p.openApp({ name: name }); $('phoneOut').textContent = (r && r.result) || ''; phoneLog('打开 App「' + name + '」', (r && r.result) || ''); } catch (e) { toast('失败：' + ((e && e.message) || e)); }
 }
 async function phoneOpenAccessibility() {
   const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
@@ -550,7 +643,7 @@ function renderSettings() {
   renderApiList();
   const sn = $('sName'); if (sn) sn.value = settings.name || '芽芽';
   const sm = $('sMaster'); if (sm) sm.value = settings.master || '主人';
-  phoneStatus(); renderPhoneAudit();
+  phoneStatus(); renderPhoneAudit(); refreshPhoneToolsBtn();
 }
 function savePersona() {
   settings.name = ($('sName').value || '').trim() || '芽芽';
@@ -567,7 +660,8 @@ function openSettings() { closeAll(); renderSettings(); $('setModal').classList.
 
 /* ---------------- 启动 ---------------- */
 function boot() {
-  renderAll(); renderSyncState(); renderApiList(); renderSettings();
+  renderAll(); renderSyncState(); renderApiList(); renderSettings(); refreshPhoneToolsBtn();
+  phoneStatus();
   const inp = $('input');
   if (inp) {
     inp.addEventListener('input', autoGrow);
