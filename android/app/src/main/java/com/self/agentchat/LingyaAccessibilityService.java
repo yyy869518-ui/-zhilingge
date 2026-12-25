@@ -1,0 +1,192 @@
+package com.self.agentchat;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.content.ComponentName;
+import android.content.Context;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.os.Build;
+import android.provider.Settings;
+import android.text.TextUtils;
+import android.util.DisplayMetrics;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+public class LingyaAccessibilityService extends AccessibilityService {
+    public static volatile LingyaAccessibilityService instance;
+    public static volatile boolean paused = false;
+
+    // 银行、支付、验证器、主流密码管理器：不读屏、不点击、不滑动。
+    private static final String[] BLOCKED_PACKAGES = {
+        "com.eg.android.AlipayGphone", "com.unionpay", "com.icbc", "com.chinamworld.main",
+        "com.chinamworld.bocmbci", "com.ccb", "com.bankcomm", "com.cmbchina",
+        "com.android.bankabc", "com.psbc", "com.spdb.mobilebank.per",
+        "com.google.android.apps.authenticator2", "com.microsoft.authenticator",
+        "com.x8bit.bitwarden", "com.onepassword.android", "com.lastpass.ilockclient"
+    };
+
+    @Override
+    protected void onServiceConnected() { super.onServiceConnected(); instance = this; }
+
+    @Override
+    public void onDestroy() { if (instance == this) instance = null; super.onDestroy(); }
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) { }
+
+    @Override
+    public void onInterrupt() { }
+
+    public static boolean isEnabled(Context c) {
+        try {
+            if (instance != null) return true;
+            String enabled = Settings.Secure.getString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (TextUtils.isEmpty(enabled)) return false;
+            ComponentName cn = new ComponentName(c, LingyaAccessibilityService.class);
+            return enabled.contains(cn.flattenToString()) || enabled.contains(cn.flattenToShortString())
+                || enabled.contains(c.getPackageName() + "/" + LingyaAccessibilityService.class.getName());
+        } catch (Exception e) { return false; }
+    }
+
+    public static String currentPackage() {
+        if (instance == null) return "";
+        try {
+            AccessibilityNodeInfo root = instance.getRootInActiveWindow();
+            if (root == null) return "";
+            CharSequence p = root.getPackageName();
+            return p == null ? "" : p.toString();
+        } catch (Exception e) { return ""; }
+    }
+
+    private static boolean isBlocked(String pkg) {
+        if (pkg == null) return false;
+        for (String b : BLOCKED_PACKAGES) if (pkg.equals(b)) return true;
+        return false;
+    }
+
+    private static String check() {
+        if (instance == null) return "ERR: 无障碍服务未开启，请到 设置→无障碍 打开「灵芽·手机操作」";
+        if (paused) return "PAUSED: 手机操作已停止，点「恢复」后可继续";
+        return null;
+    }
+
+    public static String readScreen() { String err = check(); return err != null ? err : instance.doRead(); }
+    public static String clickText(String text) { String err = check(); return err != null ? err : instance.doClick(text); }
+    public static String swipe(String dir) { String err = check(); return err != null ? err : instance.doSwipe(dir); }
+    public static String global(String action) { String err = check(); return err != null ? err : instance.doGlobal(action); }
+
+    private String blockedMsg() {
+        String p = currentPackage();
+        if (isBlocked(p)) return "BLOCKED: 受保护 App（" + p + "）不读取、不操作";
+        return null;
+    }
+
+    private String doRead() {
+        String b = blockedMsg(); if (b != null) return b;
+        try {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root == null) return "ERR: 读不到当前屏幕（当前界面可能不支持无障碍）";
+            StringBuilder sb = new StringBuilder();
+            collect(root, sb, 0);
+            String out = sb.toString().trim();
+            if (out.length() == 0) return "ERR: 当前屏幕没有可读文字";
+            if (out.length() > 3500) out = out.substring(0, 3500);
+            return "OK: 当前 App=" + currentPackage() + "\n" + out;
+        } catch (Exception e) { return "ERR: " + e.getMessage(); }
+    }
+
+    private void collect(AccessibilityNodeInfo node, StringBuilder sb, int depth) {
+        if (node == null || depth > 30 || sb.length() > 3500) return;
+        try {
+            if (node.isPassword()) return;
+            if (node.isVisibleToUser()) {
+                CharSequence t = node.getText();
+                CharSequence d = node.getContentDescription();
+                if (!TextUtils.isEmpty(t)) sb.append(t).append('\n');
+                if (!TextUtils.isEmpty(d)) sb.append("[说明] ").append(d).append('\n');
+            }
+            int n = node.getChildCount();
+            for (int i = 0; i < n; i++) collect(node.getChild(i), sb, depth + 1);
+        } catch (Exception e) { }
+    }
+
+    private AccessibilityNodeInfo find(AccessibilityNodeInfo node, String text, int depth) {
+        if (node == null || depth > 30) return null;
+        try {
+            if (!node.isPassword()) {
+                CharSequence t = node.getText();
+                CharSequence d = node.getContentDescription();
+                if (t != null && t.toString().contains(text)) return node;
+                if (d != null && d.toString().contains(text)) return node;
+            }
+            int n = node.getChildCount();
+            for (int i = 0; i < n; i++) {
+                AccessibilityNodeInfo r = find(node.getChild(i), text, depth + 1);
+                if (r != null) return r;
+            }
+        } catch (Exception e) { }
+        return null;
+    }
+
+    private String doClick(String text) {
+        if (TextUtils.isEmpty(text)) return "ERR: 缺少要点击的文字";
+        String b = blockedMsg(); if (b != null) return b;
+        try {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root == null) return "ERR: 读不到当前屏幕";
+            AccessibilityNodeInfo node = find(root, text, 0);
+            if (node == null) return "ERR: 没找到「" + text + "」";
+            AccessibilityNodeInfo p = node;
+            while (p != null) {
+                if (p.isClickable() && p.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "OK: 已点击「" + text + "」";
+                p = p.getParent();
+            }
+            Rect r = new Rect(); node.getBoundsInScreen(r);
+            if (r.width() > 0 && r.height() > 0 && tap(r.centerX(), r.centerY())) return "OK: 已点按「" + text + "」";
+            return "ERR: 找到了但不可点击";
+        } catch (Exception e) { return "ERR: " + e.getMessage(); }
+    }
+
+    private boolean tap(int x, int y) {
+        if (Build.VERSION.SDK_INT < 24) return false;
+        try {
+            Path p = new Path(); p.moveTo(x, y);
+            GestureDescription.StrokeDescription s = new GestureDescription.StrokeDescription(p, 0, 80);
+            GestureDescription g = new GestureDescription.Builder().addStroke(s).build();
+            return dispatchGesture(g, null, null);
+        } catch (Exception e) { return false; }
+    }
+
+    private String doSwipe(String dir) {
+        String b = blockedMsg(); if (b != null) return b;
+        if (Build.VERSION.SDK_INT < 24) return "ERR: 系统版本不支持手势";
+        try {
+            DisplayMetrics dm = getResources().getDisplayMetrics();
+            int w = dm.widthPixels, h = dm.heightPixels;
+            int cx = w / 2, cy = h / 2;
+            int x1, y1, x2, y2;
+            if ("up".equalsIgnoreCase(dir)) { x1 = cx; y1 = (int) (h * 0.75); x2 = cx; y2 = (int) (h * 0.30); }
+            else if ("down".equalsIgnoreCase(dir)) { x1 = cx; y1 = (int) (h * 0.30); x2 = cx; y2 = (int) (h * 0.75); }
+            else if ("left".equalsIgnoreCase(dir)) { x1 = (int) (w * 0.80); y1 = cy; x2 = (int) (w * 0.20); y2 = cy; }
+            else if ("right".equalsIgnoreCase(dir)) { x1 = (int) (w * 0.20); y1 = cy; x2 = (int) (w * 0.80); y2 = cy; }
+            else return "ERR: 方向只能是 up/down/left/right";
+            Path p = new Path(); p.moveTo(x1, y1); p.lineTo(x2, y2);
+            GestureDescription.StrokeDescription s = new GestureDescription.StrokeDescription(p, 0, 300);
+            GestureDescription g = new GestureDescription.Builder().addStroke(s).build();
+            boolean ok = dispatchGesture(g, null, null);
+            return ok ? "OK: 已向" + dir + "滑动" : "ERR: 滑动失败";
+        } catch (Exception e) { return "ERR: " + e.getMessage(); }
+    }
+
+    private String doGlobal(String action) {
+        try {
+            int a;
+            if ("back".equalsIgnoreCase(action)) a = GLOBAL_ACTION_BACK;
+            else if ("home".equalsIgnoreCase(action)) a = GLOBAL_ACTION_HOME;
+            else if ("recents".equalsIgnoreCase(action)) a = GLOBAL_ACTION_RECENTS;
+            else return "ERR: 未知动作（back/home/recents）";
+            return performGlobalAction(a) ? "OK: 已执行 " + action : "ERR: 执行失败";
+        } catch (Exception e) { return "ERR: " + e.getMessage(); }
+    }
+}
