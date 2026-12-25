@@ -11,6 +11,8 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -39,7 +41,24 @@ public class LingyaVoiceActivity extends Activity implements RecognitionListener
     private boolean delivered = false;
     private boolean listening = false;
     private boolean usingOffline = false;
-    private boolean fallbackTried = false;
+    private int serviceIndex = 0; // 0=高通离线, 1=设备端, 2=系统默认
+    private boolean heardAudio = false;
+    private long lastRmsAt = 0;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable noAudioTimeout = new Runnable() {
+        @Override public void run() {
+            if (listening && !heardAudio) {
+                listening = false;
+                if (serviceIndex < 2) {
+                    serviceIndex++;
+                    status.setText("没检测到麦克风收音，切换识别服务…");
+                    startListening();
+                } else {
+                    status.setText("没检测到麦克风收音。请检查是否被其他 App 占用，或改用键盘语音。");
+                }
+            }
+        }
+    };
     private static final int REQ_MIC = 71;
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
@@ -112,7 +131,7 @@ public class LingyaVoiceActivity extends Activity implements RecognitionListener
         retryBtn = makeBtn("重说", 0xFF2A3040, 0xFFE9E9EF);
         sendBtn = makeBtn("发送", 0xFF7C6CF0, 0xFFFFFFFF);
         cancelBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { finish(); } });
-        retryBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startListening(); } });
+        retryBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { serviceIndex = 0; startListening(); } });
         sendBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { deliver(edit.getText() == null ? "" : edit.getText().toString()); } });
         row.addView(cancelBtn);
         row.addView(retryBtn);
@@ -149,6 +168,8 @@ public class LingyaVoiceActivity extends Activity implements RecognitionListener
     private void startListening() {
         if (listening) return;
         delivered = false;
+        heardAudio = false;
+        handler.removeCallbacks(noAudioTimeout);
         try {
             if (!SpeechRecognizer.isRecognitionAvailable(this)) {
                 if (status != null) status.setText("此手机没有可用的语音识别服务（系统设置里可安装/启用语音服务）");
@@ -157,8 +178,8 @@ public class LingyaVoiceActivity extends Activity implements RecognitionListener
             if (recognizer != null) { try { recognizer.destroy(); } catch (Exception e) { } }
             recognizer = null;
             usingOffline = false;
-            // 优先用魅族自带的高通离线识别服务；不可用时再回退系统默认。
-            if (Build.VERSION.SDK_INT >= 31 && !fallbackTried) {
+            // 0. 魅族高通离线服务；1. 设备端识别；2. 系统默认。
+            if (serviceIndex <= 0 && Build.VERSION.SDK_INT >= 31) {
                 try {
                     ComponentName qc = new ComponentName(
                         "com.qualcomm.qti.voiceai.speech",
@@ -172,7 +193,17 @@ public class LingyaVoiceActivity extends Activity implements RecognitionListener
                     }
                 } catch (Exception e) { recognizer = null; usingOffline = false; }
             }
-            if (recognizer == null) recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+            if (recognizer == null && serviceIndex <= 1 && Build.VERSION.SDK_INT >= 33) {
+                try {
+                    recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+                    usingOffline = true;
+                } catch (Exception e) { recognizer = null; usingOffline = false; }
+            }
+            if (recognizer == null) {
+                serviceIndex = 2;
+                recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+                usingOffline = false;
+            }
             recognizer.setRecognitionListener(this);
             Intent it = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             it.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
@@ -187,8 +218,9 @@ public class LingyaVoiceActivity extends Activity implements RecognitionListener
             if (edit != null) edit.setText("");
             if (sendBtn != null) sendBtn.setEnabled(false);
             listening = true;
-            status.setText((usingOffline ? "（离线识别）" : "") + "正在听… 松开手指即停止");
+            status.setText("正在听… 松开手指即停止");
             recognizer.startListening(it);
+            handler.postDelayed(noAudioTimeout, 6500);
         } catch (Exception e) {
             listening = false;
             status.setText("启动语音失败：" + e.getMessage());
@@ -234,17 +266,31 @@ public class LingyaVoiceActivity extends Activity implements RecognitionListener
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 
-    @Override public void onReadyForSpeech(Bundle params) { status.setText("正在听… 请说话"); }
-    @Override public void onBeginningOfSpeech() { status.setText("听着呢…"); }
-    @Override public void onRmsChanged(float rmsdB) { }
+    @Override public void onReadyForSpeech(Bundle params) { if (!heardAudio) status.setText("正在听… 请说话"); }
+    @Override public void onBeginningOfSpeech() { heardAudio = true; handler.removeCallbacks(noAudioTimeout); status.setText("听着呢…"); }
+    @Override public void onRmsChanged(float rmsdB) {
+        if (!listening) return;
+        long now = System.currentTimeMillis();
+        if (now - lastRmsAt < 220) return;
+        lastRmsAt = now;
+        heardAudio = true;
+        handler.removeCallbacks(noAudioTimeout);
+        int lev = Math.max(0, Math.min(9, (int) ((rmsdB + 2) / 2.2f)));
+        StringBuilder bars = new StringBuilder();
+        for (int i = 0; i <= lev; i++) bars.append('|');
+        status.setText("正在听… 麦克风 " + bars);
+    }
     @Override public void onBufferReceived(byte[] buffer) { }
     @Override public void onEndOfSpeech() { status.setText("识别中…"); }
     @Override public void onError(int error) {
         listening = false;
-        if (usingOffline && !fallbackTried && error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-            fallbackTried = true;
-            usingOffline = false;
-            status.setText("离线识别服务不可用，改用系统识别…");
+        handler.removeCallbacks(noAudioTimeout);
+        boolean serviceError = error == SpeechRecognizer.ERROR_CLIENT || error == SpeechRecognizer.ERROR_NETWORK
+            || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || error == SpeechRecognizer.ERROR_SERVER
+            || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_AUDIO;
+        if (serviceError && serviceIndex < 2) {
+            serviceIndex++;
+            status.setText("识别服务出错，切换下一个识别服务…");
             startListening();
             return;
         }
@@ -265,6 +311,7 @@ public class LingyaVoiceActivity extends Activity implements RecognitionListener
     }
     @Override public void onResults(Bundle results) {
         listening = false;
+        handler.removeCallbacks(noAudioTimeout);
         String t = best(results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION));
         if (t.isEmpty()) { status.setText("没听清，点「重说」再试"); return; }
         if (direct) {
@@ -292,6 +339,7 @@ public class LingyaVoiceActivity extends Activity implements RecognitionListener
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacks(noAudioTimeout);
         if (active == this) active = null;
         try { if (recognizer != null) recognizer.destroy(); } catch (Exception e) { }
         super.onDestroy();
