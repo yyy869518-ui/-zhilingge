@@ -79,7 +79,7 @@ function buildMessages(conv) {
   sys += '\n' + (mem ? '以下是你记得的事（来自长期记忆，真实但可能过时；不确定就别说死；不要编造记忆之外的事）：\n' + mem
     : '你现在还没有长期记忆，不要假装记得以前聊过的事。');
   sys += '\n关于敏感信息：密码、证件号、银行卡、健康、住址、手机号、他人隐私等不要写进长期记忆；如果用户给你这类信息，只简短提醒一句。';
-  if (phoneToolsActive()) sys += '\n你可以使用手机工具：phone_read_screen（读屏）、phone_click_text（按文字点按）、phone_swipe（滑动）、phone_global（返回/主页/最近任务）、phone_open_app（打开 App）。每次操作前先读屏确认；受保护的银行/支付/验证器 App 和密码框会被拒绝；以工具返回结果为准，失败/被拒绝要如实告诉用户；做完要简要汇报。';
+  if (phoneToolsActive()) sys += '\n你可以使用手机工具：phone_read_screen（读屏）、phone_click_text（按文字点按）、phone_swipe（滑动）、phone_global（返回/主页/最近任务）、phone_open_app（打开 App）。每次操作前先读屏确认；受保护的银行/支付/验证器 App 和密码框会被拒绝；以工具返回结果为准，失败/被拒绝要如实告诉用户；做完要简要汇报。手机任务要利落：先读屏、再操作，完成后直接汇报，不要反复读同一屏；最多 8 轮工具调用。';
   const list = [{ role: 'system', content: sys }];
   conv.messages.filter(function (m) { return m.content && !(m.role === 'assistant' && m.content === ''); })
     .slice(-30).forEach(function (m) { list.push({ role: m.role, content: m.content }); });
@@ -203,8 +203,9 @@ async function streamReply(api, conv) {
   const useTools = phoneToolsActive();
   const msgs = buildMessages(conv);
   let finalText = '';
+  const maxRounds = useTools ? 8 : 1;
   try {
-    for (let round = 0; round < 4; round++) {
+    for (let round = 0; round < maxRounds; round++) {
       if (currentAbort.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
       const body = { model: api.model || '', messages: msgs, stream: true };
       if (useTools) { body.tools = PHONE_TOOL_DEFS; body.tool_choice = 'auto'; }
@@ -265,7 +266,7 @@ async function streamReply(api, conv) {
         if (asst.toolTrace.length < 10) asst.toolTrace.push((PHONE_TOOL_NAME[tc.function.name] || tc.function.name) + ' → ' + String(result || '').slice(0, 140));
         renderChat();
       }
-      if (round === 3) finalText = '（手机操作到上限了）';
+      if (round === maxRounds - 1) finalText = '（手机操作到上限了）';
     }
     asst.content = finalText || (asst.toolTrace.length ? '（手机操作做完了）' : '（没有收到内容）');
     renderChat();
