@@ -302,7 +302,9 @@ async function pbCall(method, path, body) {
   return j || {};
 }
 function renderSyncState() {
-  const el = $('acctStatus'); if (el) el.textContent = account ? ('已登录：' + (account.email || '')) : '未登录';
+  const el = $('acctStatus'); if (el) el.textContent = account ? ('已登录：' + (account.email || '') + '（API、对话、记忆、状态已同步）') : '未登录';
+  const lf = $('loginFields'); if (lf) lf.style.display = (account && account.token) ? 'none' : 'block';
+  const lo = $('logoutBtn'); if (lo) lo.style.display = (account && account.token) ? 'inline-flex' : 'none';
   const si = $('syncInfo');
   if (si) si.textContent = account ? ('上次同步：' + (lastSync ? new Date(lastSync).toLocaleString('zh-CN') : '还没同步') + (syncing ? ' · 同步中…' : '')) : '登录后会自动同步 API、对话、记忆、状态。';
 }
