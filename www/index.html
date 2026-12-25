@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
-<meta name="app-version" content="0.25.7">
+<meta name="app-version" content="0.25.8">
 <title>智灵阁</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c6cf0'/%3E%3Cpath d='M18 22h28a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H30l-7 6v-6h-5a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4z' fill='white'/%3E%3Ccircle cx='26' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='34' cy='32' r='3' fill='%237c6cf0'/%3E%3Ccircle cx='42' cy='32' r='3' fill='%237c6cf0'/%3E%3C/svg%3E">
 <style>
@@ -90,6 +90,15 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .msg-actions-more[hidden]{display:none}
 .msg-usage{font-size:10px;color:var(--text2);opacity:.85;margin-top:2px}
 .chat-input-wrap{background:var(--bg2);border-top:1px solid var(--border)}
+.local-status{display:flex;align-items:center;gap:8px;padding:8px 14px 0;font-size:12px;color:var(--text2)}
+.local-status[hidden]{display:none}
+.local-status .dot{width:8px;height:8px;border-radius:50%;background:#888;flex-shrink:0}
+.local-status.starting .dot{background:#f5b74e;animation:pulse 1.2s infinite}
+.local-status.ready .dot{background:#3ecf8e}
+.local-status.generating .dot{background:#7c6cf0;animation:pulse .8s infinite}
+.local-status.closed .dot{background:#888}
+@keyframes pulse{0%{opacity:.35}50%{opacity:1}100%{opacity:.35}}
+.local-status .pill{padding:3px 9px;font-size:11px;margin-left:auto;flex-shrink:0}
 .chat-tools{display:flex;gap:6px;padding:8px 14px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
 .chat-tools::-webkit-scrollbar{display:none}
 .chat-tools .pill{flex-shrink:0}
@@ -209,6 +218,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
         <button class="settings-item" onclick="openSettingsSub('search')"><span class="si-icon">🌐</span><span class="si-text">联网搜索</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSettingsSub('image')"><span class="si-icon">🎨</span><span class="si-text">图像生成</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSettingsSub('video')"><span class="si-icon">🎬</span><span class="si-text">视频生成</span><span class="si-chev">›</span></button>
+        <button class="settings-item" onclick="openSettingsSub('perm')"><span class="si-icon">🛡️</span><span class="si-text">权限</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSettingsSub('knowledge')"><span class="si-icon">📚</span><span class="si-text">知识库</span><span class="si-chev">›</span></button>
         <button class="settings-item" onclick="openSettingsSub('memory')"><span class="si-icon">🧠</span><span class="si-text">记忆</span><span class="si-chev">›</span></button>
         <button class="settings-item phone-hide" onclick="openSettingsSub('agents')"><span class="si-icon">🤖</span><span class="si-text">子智能体模板</span><span class="si-chev">›</span></button>
@@ -250,7 +260,7 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
       <h2 class="sub-title">关于</h2>
       <div class="list-card">
-        <div class="row" style="cursor:pointer" onclick="openSettingsSub('changelog')"><span>版本 <span class="sub">（点击看更新日志）</span></span><span class="tag" id="appVersionTag">v0.25.7</span></div>
+        <div class="row" style="cursor:pointer" onclick="openSettingsSub('changelog')"><span>版本 <span class="sub">（点击看更新日志）</span></span><span class="tag" id="appVersionTag">v0.25.8</span></div>
         <div class="row" style="margin-top:8px"><span>数据版本</span><span class="sub" id="schemaTag">v1</span></div>
         <div class="row" style="margin-top:8px"><span>云同步</span><span class="sub" id="syncStatusTag">未登录</span></div>
         <div class="sub" style="margin-top:8px">智灵阁 · 私人 AI 对话工具</div>
@@ -393,6 +403,23 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       </div>
     </div>
 
+    <div class="settings-sub" id="sub-perm" hidden>
+      <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
+      <h2 class="sub-title">权限</h2>
+      <div class="list-card">
+        <div class="field"><label>AI 文件权限</label>
+          <select id="permMode" onchange="saveSettings()">
+            <option value="read">仅可查看</option>
+            <option value="workspace">工作区内修改</option>
+            <option value="full">完全权限</option>
+          </select>
+        </div>
+        <div class="sub">仅可查看：AI 只能读文件、列目录，不能写/删/改。<br>工作区内修改：只能改当前对话「工作目录」里的文件。<br>完全权限：任何路径都能读/写/删/改（AI 要用绝对路径）。</div>
+        <div class="field"><label>改文件前逐个确认</label><button class="pill" id="permApproveBtn" onclick="toggleApproveEach()">逐个确认：开</button></div>
+        <div class="sub">开启后：AI 每次写文件 / 建文件夹 / 删除 / 移动之前，都会弹窗让你批准（一次只批一次）；关了就直接执行。</div>
+      </div>
+    </div>
+
     <div class="settings-sub" id="sub-account" hidden>
       <button class="sub-back" onclick="closeSettingsSub()">‹ 返回</button>
       <h2 class="sub-title">账号与同步</h2>
@@ -436,6 +463,10 @@ code.pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;p
       <button class="pill" id="toolsBtn" onclick="toggleTools()">🧰 工具</button>
       <button class="pill" id="kbBtn" onclick="toggleKnowledge()">📚 知识</button>
       <button class="pill" id="agentsBtn" onclick="toggleAgents()">🤖 子智能体</button>
+    </div>
+    <div id="localStatus" class="local-status" hidden>
+      <span class="dot" id="localStatusDot"></span><span id="localStatusText">本地模型：未启动</span>
+      <button class="pill" id="localStatusBtn" onclick="onLocalStatusBtn()">启动</button>
     </div>
     <div id="pendingBar" class="pending-bar" hidden></div>
     <div class="chat-input">
@@ -735,7 +766,7 @@ let editingApiId = null;
 let pendingImages = [];   // 待发送图片（最多 9 张）
 
 // ================= v0.8 数据版本 / 迁移 / 同步预留 =================
-const APP_VERSION='0.25.7';
+const APP_VERSION='0.25.8';
 const SCHEMA_VERSION=1;
 let schemaVersion=LS.get('schemaVersion',0);
 function normalizeConversation(c){
@@ -834,9 +865,41 @@ const TOOL_DEFS=[
   {type:'function', function:{ name:'delete', description:'删除当前对话工作目录下的文件或文件夹', parameters:{type:'object', properties:{ path:{type:'string'} }, required:['path']} }},
   {type:'function', function:{ name:'move', description:'重命名或移动当前对话工作目录下的文件/文件夹', parameters:{type:'object', properties:{ from:{type:'string'}, to:{type:'string'} }, required:['from','to']} }}
 ];
+// ================= v0.25.8 权限三档 + 逐个批准 =================
+function permMode(){ return settings.permissionMode || 'workspace'; }
+function approveEachOn(){ return settings.approveEach !== false; }
+function refreshPermUI(){ const pm=document.getElementById('permMode'); if(pm) pm.value=permMode(); const b=document.getElementById('permApproveBtn'); if(b){ const on=approveEachOn(); b.textContent='逐个确认：'+(on?'开':'关'); b.classList.toggle('on',on); } }
+function toggleApproveEach(){ settings.approveEach=!approveEachOn(); LS.set('settings',settings); refreshPermUI(); toast(settings.approveEach?'修改前会逐个弹窗确认':'修改前不再逐个确认'); }
+function askToolPermission(title, detail){
+  return new Promise(function(resolve){
+    const old=document.getElementById('toolPermModal'); if(old){ old.remove(); }
+    const ov=document.createElement('div'); ov.id='toolPermModal'; ov.className='modal open';
+    ov.innerHTML='<div class="sheet"><h2>'+esc(title||'权限确认')+'</h2><div class="sub" style="white-space:pre-wrap;word-break:break-all">'+esc(detail||'')+'</div><div class="row-actions" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" id="toolPermNo">拒绝</button><button class="btn" id="toolPermYes">允许这一次</button></div></div>';
+    document.body.appendChild(ov);
+    function done(v){ try{ ov.remove(); }catch(e){} resolve(v); }
+    ov.querySelector('#toolPermYes').onclick=function(){ done(true); };
+    ov.querySelector('#toolPermNo').onclick=function(){ done(false); };
+  });
+}
 async function runTool(name, args, conv){
   args=args||{};
   const ws=(conv && conv.workspace) ? conv.workspace : '';
+  const _pm=permMode();
+  const _full=(_pm==='full');
+  const _isMod=['write_file','mkdir','delete','move'].indexOf(name)>=0;
+  if(_isMod){
+    if(_pm==='read') return '⛔ 当前权限是「仅可查看」，不能修改本地文件。请到 设置 → 权限 里改。';
+    if(_pm==='workspace' && !ws) return '未设置工作目录：无法在「工作区内修改」模式下改文件（对话菜单 → 📁 工作目录，或在 设置 → 权限 改成「完全权限」）。';
+    if(approveEachOn()){
+      let detail='工具：'+name+'\n';
+      if(name==='write_file') detail+='写入：'+(ws?ws+'\\':'')+String(args.path||'')+'\n内容长度：'+String(args.content==null?'':args.content).length+' 字符';
+      else if(name==='delete') detail+='删除：'+(ws?ws+'\\':'')+String(args.path||'');
+      else if(name==='mkdir') detail+='新建文件夹：'+(ws?ws+'\\':'')+String(args.path||'');
+      else if(name==='move') detail+='移动：'+String(args.from||'')+' → '+String(args.to||'');
+      const ok=await askToolPermission('AI 想修改本地文件', detail);
+      if(!ok) return '用户拒绝了这次操作（未执行）。';
+    }
+  }
   if(name==='spawn_agent'){ return await spawnAgent(args.template, args.task, args.context, conv); }
   if(PLUGIN_TOOLS[name]){
     try{ return String(await PLUGIN_TOOLS[name].run(args||{}, { hostCall: hostCall, conv: conv, settings: settings })); }
@@ -849,12 +912,12 @@ async function runTool(name, args, conv){
     catch(e){ return '计算失败：'+e.message; }
   }
   if(name==='get_time') return new Date().toLocaleString('zh-CN');
-  if(name==='read_file'){ if(!ws) return '未设置工作目录（对话菜单 → 📁 工作目录）'; const r=await hostCall('WsRead', ws, String(args.path||'')); return r==null?'（文件不存在或不可读）':r; }
-  if(name==='write_file'){ if(!ws) return '未设置工作目录（对话菜单 → 📁 工作目录）'; const r=await hostCall('WsWrite', ws, String(args.path||''), String(args.content==null?'':args.content)); return r==='OK'?'已写入':('写入失败：'+(r||'本地桥不可用')); }
-  if(name==='list_dir'){ if(!ws) return '未设置工作目录（对话菜单 → 📁 工作目录）'; const r=await hostCall('WsList', ws, String(args.path||'')); return r==null?'（目录不存在）':(r||'（空目录）'); }
-  if(name==='mkdir'){ if(!ws) return '未设置工作目录（对话菜单 → 📁 工作目录）'; const r=await hostCall('WsMkdir', ws, String(args.path||'')); return r==='OK'?'已创建':('创建失败：'+(r||'本地桥不可用')); }
-  if(name==='delete'){ if(!ws) return '未设置工作目录（对话菜单 → 📁 工作目录）'; const r=await hostCall('WsDelete', ws, String(args.path||'')); return r==='OK'?'已删除':('删除失败：'+(r||'本地桥不可用')); }
-  if(name==='move'){ if(!ws) return '未设置工作目录（对话菜单 → 📁 工作目录）'; const r=await hostCall('WsMove', ws, String(args.from||''), String(args.to||'')); return r==='OK'?'已移动':('移动失败：'+(r||'本地桥不可用')); }
+  if(name==='read_file'){ if(_full){ const r=await hostCall('AnyReadFile', String(args.path||'')); return r==null?'（文件不存在或不可读）':r; } if(!ws) return '未设置工作目录（对话菜单 → 📁 工作目录）'; const r=await hostCall('WsRead', ws, String(args.path||'')); return r==null?'（文件不存在或不可读）':r; }
+  if(name==='write_file'){ const r=_full?await hostCall('AnyWriteFile', String(args.path||''), String(args.content==null?'':args.content)):await hostCall('WsWrite', ws, String(args.path||''), String(args.content==null?'':args.content)); return r==='OK'?'已写入':('写入失败：'+(r||'本地桥不可用')); }
+  if(name==='list_dir'){ if(_full){ const r=await hostCall('AnyListDir', String(args.path||'')); return r==null?'（目录不存在）':(r||'（空目录）'); } if(!ws) return '未设置工作目录（对话菜单 → 📁 工作目录）'; const r=await hostCall('WsList', ws, String(args.path||'')); return r==null?'（目录不存在）':(r||'（空目录）'); }
+  if(name==='mkdir'){ const r=_full?await hostCall('AnyMkdir', String(args.path||'')):await hostCall('WsMkdir', ws, String(args.path||'')); return r==='OK'?'已创建':('创建失败：'+(r||'本地桥不可用')); }
+  if(name==='delete'){ const r=_full?await hostCall('AnyDelete', String(args.path||'')):await hostCall('WsDelete', ws, String(args.path||'')); return r==='OK'?'已删除':('删除失败：'+(r||'本地桥不可用')); }
+  if(name==='move'){ const r=_full?await hostCall('AnyMove', String(args.from||''), String(args.to||'')):await hostCall('WsMove', ws, String(args.from||''), String(args.to||'')); return r==='OK'?'已移动':('移动失败：'+(r||'本地桥不可用')); }
   return '未知工具：'+name;
 }
 
@@ -1333,6 +1396,12 @@ function stripLive(text){
 
 // ================= 更新日志 =================
 const CHANGELOG=[
+  {v:'0.25.8', date:'2026-12-25', items:[
+    '🎬 视频生成对话：发指令时如果本地 ComfyUI 没开，会自动启动（不用再点启动）',
+    '视频对话顶部新增状态条：正在启动… → 已就绪 → 正在生成… → 已就绪（生成完不自动关），可点「关闭」或发“关掉本地模型”关闭',
+    '新增「🛡️ 权限」设置：仅可查看 / 工作区内修改 / 完全权限 + 改文件前逐个弹窗确认（可开关）',
+    '完全权限下 AI 可用绝对路径读写删改任意位置'
+  ]},
   {v:'0.25.7', date:'2026-12-25', items:[
     '去掉聊天里的 🎨 生图 / 🎬 视频 开关按钮：普通对话只聊天',
     '新增两个专用对话：「🎨 图片生成」（云端 API，自动用 nano-banana-pro）和「🎬 视频生成」（本地 14B，带图=图生视频）',
@@ -1701,6 +1770,7 @@ function saveSettings(){
   const ll=document.getElementById('vidLocalLen'); if(ll) settings.vidLocalLen=parseInt(ll.value,10)||53;
   const lr=document.getElementById('vidLocalRes'); if(lr) settings.vidLocalRes=lr.value;
   const lst=document.getElementById('vidLocalSteps'); if(lst) settings.vidLocalSteps=parseInt(lst.value,10)||20;
+  const pm=document.getElementById('permMode'); if(pm) settings.permissionMode=pm.value;
   LS.set('settings',settings);
 }
 function toggleVoice(btn){ btn.classList.toggle('on'); settings.voiceOn=btn.classList.contains('on'); LS.set('settings',settings); if(!settings.voiceOn) stopSpeak(); toast(settings.voiceOn?'语音已开启':'语音已关闭') }
@@ -1724,6 +1794,7 @@ function applySettings(){
   const lr=document.getElementById('vidLocalRes'); if(lr) lr.value=settings.vidLocalRes||'720p';
   const lst=document.getElementById('vidLocalSteps'); if(lst) lst.value=String(settings.vidLocalSteps||20);
   refreshVidLocalUI();
+  refreshPermUI();
   const mt=document.getElementById('memoryToggle'); if(mt) mt.classList.toggle('on', settings.memoryOn!==false);
   refreshSearchStatus();
 }
@@ -1836,6 +1907,7 @@ function openConversation(id){
   const _ci=document.getElementById('chatInput');
   if(_ci) _ci.placeholder = conv && conv.kind==='image' ? '描述你想生成的图片，回车发送…' : conv && conv.kind==='video' ? '描述你想生成的视频（可先带一张图=图生视频）…' : '输入消息（Enter 发送，Shift+Enter 换行）';
   renderChat(); openChat();
+  if(typeof refreshLocalStatusForConv==='function') refreshLocalStatusForConv();
 }
 function updateConversationTitle(conv, text){
   if((!conv.title || conv.title==='新对话') && text) conv.title=text.slice(0,20);
@@ -2235,7 +2307,20 @@ async function sendMsg(){
   updateConversationTitle(conv, text);
   renderChat(); persist();
   if(conv.kind==='image'){ await replyImage(conv, text); persist(); return; }
-  if(conv.kind==='video'){ await replyVideo(conv, text); persist(); return; }
+  if(conv.kind==='video'){
+    const t=String(text||'').trim();
+    if(t.length<=24 && /(关掉|关闭|关了|停掉|停止|关)/.test(t) && /(本地|模型|comfy|视频)/i.test(t)){
+      try{ await closeLocalComfy(); }catch(e){}
+      conv.messages.push({role:'assistant',content:'已关闭本地模型（ComfyUI）。下次发视频指令会自动启动。'});
+      renderChat(); persist(); return;
+    }
+    if(t.length<=24 && /(启动|开启|打开)/.test(t) && /(本地|模型|comfy|视频)/i.test(t)){
+      try{ await ensureComfyRunning(); conv.messages.push({role:'assistant',content:'本地模型已启动，可以发视频描述了。'}); }
+      catch(e){ conv.messages.push({role:'assistant',content:'启动失败：'+(e&&e.message?e.message:e)}); }
+      renderChat(); persist(); return;
+    }
+    await replyVideo(conv, text); persist(); return;
+  }
   let searchResults=null, kbResults=null;
   const _ctx=await gatherContext(text);
   searchResults=_ctx.searchResults; kbResults=_ctx.kbResults;
@@ -2353,14 +2438,64 @@ function markApisChanged(){
 function vidLocalOn(){ return settings.vidLocal!==false; }
 function toggleVidLocal(){ settings.vidLocal=!vidLocalOn(); LS.set('settings',settings); refreshVidLocalUI(); toast(settings.vidLocal?'本地视频：开（ComfyUI，免费）':'本地视频：关（走中转站 API）'); }
 function refreshVidLocalUI(){ const b=document.getElementById('vidLocalToggle'); if(b){ const on=vidLocalOn(); b.textContent='本地模式：'+(on?'开':'关'); b.classList.toggle('on', on); } }
-async function startLocalComfy(){
-  if(!getHost()){ toast('本地服务只能在电脑版智灵阁里启动'); return; }
-  const dir=(settings.vidComfyDir||'D:\\AI\\ComfyUI\\ComfyUI_windows_portable').replace(/\\+$/,'');
-  toast('正在启动 ComfyUI…', 3000);
-  const r=await hostCall('RunProgram', dir+'\\run_nvidia_gpu.bat', '');
-  if(r===null){ toast('启动失败：本地桥不可用', 5000); return; }
-  if(typeof r==='string' && r.indexOf('ERR:')===0){ toast('启动失败：'+r.slice(4), 6000); return; }
-  toast('ComfyUI 已启动，等 30~60 秒后就能用了', 5000);
+// ================= v0.25.8 本地模型状态条 / 自动启动 / 关闭 =================
+let _localState='unknown'; let _localTimer=null;
+function comfyBase(){ return (settings.vidLocalUrl||'http://127.0.0.1:8188').replace(/\/+$/,''); }
+function comfyDir(){ return (settings.vidComfyDir||'D:\\AI\\ComfyUI\\ComfyUI_windows_portable').replace(/\\+$/,''); }
+async function comfyAlive(){ try{ const r=await hostCall('HttpGet', comfyBase()+'/system_stats'); return !!r; }catch(e){ return false; } }
+function setLocalStatus(state, text){
+  _localState=state;
+  const box=document.getElementById('localStatus'); if(!box) return;
+  const conv=getCurrentConv();
+  if(conv && conv.kind==='video') box.hidden=false; else { box.hidden=true; return; }
+  box.classList.remove('starting','ready','generating','closed'); box.classList.add(state);
+  const t=document.getElementById('localStatusText'); if(t) t.textContent=text||({starting:'本地模型：正在启动…',ready:'本地模型：已就绪',generating:'本地模型：正在生成…',closed:'本地模型：已关闭'}[state]||'本地模型');
+  const b=document.getElementById('localStatusBtn');
+  if(b) b.textContent=(state==='closed'||state==='unknown')?'启动':(state==='ready'?'关闭':'…');
+}
+async function ensureComfyRunning(){
+  if(!getHost()) throw new Error('本地模型只能在电脑版智灵阁里用');
+  if(await comfyAlive()){ setLocalStatus('ready'); return; }
+  setLocalStatus('starting','本地模型：正在启动…');
+  const r=await hostCall('RunProgram', comfyDir()+'\\run_nvidia_gpu.bat','');
+  if(r===null){ setLocalStatus('closed'); throw new Error('启动失败：本地桥不可用'); }
+  if(typeof r==='string' && r.indexOf('ERR:')===0){ setLocalStatus('closed'); throw new Error('启动失败：'+r.slice(4)); }
+  for(let i=0;i<90;i++){
+    await new Promise(function(x){ setTimeout(x,1500); });
+    if(await comfyAlive()){ setLocalStatus('ready'); return; }
+    setLocalStatus('starting','本地模型：正在启动… '+(i+1)+'s');
+  }
+  setLocalStatus('closed');
+  throw new Error('本地模型启动超时（请检查 ComfyUI 是否正常）');
+}
+async function closeLocalComfy(){
+  if(!getHost()) throw new Error('只能在电脑版里关闭');
+  const r=await hostCall('StopComfy', comfyDir());
+  setLocalStatus('closed');
+  return r;
+}
+async function startLocalComfy(){ try{ await ensureComfyRunning(); toast('本地模型已就绪'); }catch(e){ toast(e.message||'启动失败',5000); } }
+function onLocalStatusBtn(){
+  const s=_localState;
+  if(s==='ready'||s==='generating'){ closeLocalComfy(); }
+  else { (async function(){ try{ await ensureComfyRunning(); toast('本地模型已就绪'); }catch(e){ toast(e.message||'启动失败',5000); } })(); }
+}
+async function refreshLocalStatusForConv(){
+  const conv=getCurrentConv(); const box=document.getElementById('localStatus');
+  if(!conv || conv.kind!=='video'){ if(box) box.hidden=true; return; }
+  if(box) box.hidden=false;
+  if(_localState==='starting'||_localState==='generating') return;
+  const alive=await comfyAlive();
+  setLocalStatus(alive?'ready':'closed');
+}
+function startLocalStatusPolling(){
+  if(_localTimer) clearInterval(_localTimer);
+  _localTimer=setInterval(function(){
+    const conv=getCurrentConv();
+    if(!conv || conv.kind!=='video') return;
+    if(_localState==='starting'||_localState==='generating') return;
+    comfyAlive().then(function(a){ const ns=a?'ready':'closed'; if(ns!==_localState) setLocalStatus(ns); });
+  }, 8000);
 }
 function openComfyUI(){ try{ window.open(settings.vidLocalUrl||'http://127.0.0.1:8188','_blank'); }catch(e){} }
 const LOCAL_NEG='色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走';
@@ -2392,6 +2527,7 @@ function buildLocalVideoWorkflow(prompt, w, h, len, steps, imgName){
 }
 async function generateVideoLocal(prompt, imgArg, onStatus){
   if(!getHost()) throw new Error('本地视频只能在电脑版智灵阁里用');
+  await ensureComfyRunning();
   const base=(settings.vidLocalUrl||'http://127.0.0.1:8188').replace(/\/+$/,'');
   const dir=(settings.vidComfyDir||'D:\\AI\\ComfyUI\\ComfyUI_windows_portable').replace(/\\+$/,'');
   const rk=(settings.vidLocalRes||'720p');
@@ -2416,6 +2552,7 @@ async function generateVideoLocal(prompt, imgArg, onStatus){
   if(j.error) throw new Error(j.error.message||String(j.error));
   if(j.node_errors && Object.keys(j.node_errors).length) throw new Error('工作流节点错误：'+JSON.stringify(j.node_errors).slice(0,200));
   const id=j.prompt_id; if(!id) throw new Error('没有拿到任务 id');
+  setLocalStatus('generating','本地模型：正在生成视频…');
   for(let i=0;i<2880;i++){
     await new Promise(function(r){ setTimeout(r,5000); });
     const ht=await hostCall('HttpGet', base+'/history/'+id);
@@ -2426,6 +2563,7 @@ async function generateVideoLocal(prompt, imgArg, onStatus){
     if(st.status_str==='error'){
       let em='生成失败';
       (st.messages||[]).forEach(function(m){ if(m && m[0]==='execution_error' && m[1] && m[1].exception_message) em=m[1].exception_message; });
+      setLocalStatus('ready');
       throw new Error(em);
     }
     const outs=item.outputs||{}; let file=null;
@@ -2435,12 +2573,14 @@ async function generateVideoLocal(prompt, imgArg, onStatus){
       // 复制一份到应用目录（updates/），应用内用相对地址播放（http://127.0.0.1 在 https 页面里会被拦）
       const vname='zl-'+Date.now()+'.mp4';
       const dl=await hostCall('DownloadFile', vurl, vname);
+      setLocalStatus('ready');
       if(dl && typeof dl==='string' && dl.indexOf('ERR:')!==0){ return 'updates/'+vname; }
       return vurl;
     }
     if(st.status_str==='success' && !file) throw new Error('生成完成但没有拿到视频文件');
     if(onStatus) onStatus('本地生成中 '+((i+1)*5)+'s');
   }
+  setLocalStatus('ready');
   throw new Error('等待超时（4 小时）');
 }
 async function generateVideo(prompt, apiArg, onStatus, imgArg){
@@ -3450,6 +3590,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   renderConversations();
   renderApis();
   initConvStorageIdb();
+  startLocalStatusPolling();
   const av=document.getElementById('appVersionTag'); if(av) av.textContent='v'+APP_VERSION;
   const sv=document.getElementById('schemaTag'); if(sv) sv.textContent='v'+schemaVersion;
   renderAbout();
