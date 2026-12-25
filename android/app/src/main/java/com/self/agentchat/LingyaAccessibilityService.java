@@ -4,18 +4,29 @@ import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
 import android.graphics.Path;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.TextView;
+import android.widget.Toast;
 
 public class LingyaAccessibilityService extends AccessibilityService {
     public static volatile LingyaAccessibilityService instance;
     public static volatile boolean paused = false;
+    private View overlayView;
+    private WindowManager overlayWm;
 
     // 银行、支付、验证器、主流密码管理器：不读屏、不点击、不滑动。
     private static final String[] BLOCKED_PACKAGES = {
@@ -30,7 +41,60 @@ public class LingyaAccessibilityService extends AccessibilityService {
     protected void onServiceConnected() { super.onServiceConnected(); instance = this; }
 
     @Override
-    public void onDestroy() { if (instance == this) instance = null; super.onDestroy(); }
+    public void onDestroy() { hideOverlay(); if (instance == this) instance = null; super.onDestroy(); }
+
+    public static boolean overlayVisible() { return instance != null && instance.overlayView != null; }
+
+    public void showOverlay() {
+        if (overlayView != null) return;
+        try {
+            overlayWm = (WindowManager) getSystemService(WINDOW_SERVICE);
+            final float density = getResources().getDisplayMetrics().density;
+            final TextView tv = new TextView(this);
+            final GradientDrawable bg = new GradientDrawable();
+            bg.setShape(GradientDrawable.OVAL);
+            bg.setColor(paused ? 0xFFF85149 : 0xFF1F6B4A);
+            tv.setText(paused ? "停" : "芽");
+            tv.setTextColor(Color.WHITE);
+            tv.setTextSize(15);
+            tv.setGravity(Gravity.CENTER);
+            tv.setBackground(bg);
+            int size = (int) (48 * density);
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                size, size, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+            lp.x = (int) (10 * density);
+            tv.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    paused = !paused;
+                    tv.setText(paused ? "停" : "芽");
+                    bg.setColor(paused ? 0xFFF85149 : 0xFF1F6B4A);
+                    Toast.makeText(LingyaAccessibilityService.this, paused ? "已停止手机操作（长按悬浮球回到灵芽）" : "已恢复手机操作", Toast.LENGTH_SHORT).show();
+                }
+            });
+            tv.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View v) { openLingya(); return true; }
+            });
+            overlayWm.addView(tv, lp);
+            overlayView = tv;
+        } catch (Exception e) { }
+    }
+
+    public void hideOverlay() {
+        try {
+            if (overlayView != null && overlayWm != null) overlayWm.removeView(overlayView);
+        } catch (Exception e) { }
+        overlayView = null;
+    }
+
+    private void openLingya() {
+        try {
+            Intent i = getPackageManager().getLaunchIntentForPackage(getPackageName());
+            if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }
+        } catch (Exception e) { }
+    }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) { }
