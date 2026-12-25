@@ -1,0 +1,527 @@
+'use strict';
+/* 灵芽 0.2 手机端：本地聊天 + 记忆 + 账号同步（lingya_sync） */
+const PB_URL = 'http://101.201.152.187:8090';
+const SK = {
+  settings: 'lingya.settings', convs: 'lingya.convs', memories: 'lingya.memories',
+  pending: 'lingya.pending', state: 'lingya.state', apis: 'lingya.apis',
+  apisTs: 'lingya.apisTs', account: 'lingya.account', tombstones: 'lingya.tombstones', lastSync: 'lingya.lastSync'
+};
+const $ = function (id) { return document.getElementById(id); };
+function jget(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function jset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+  });
+}
+function uid(p) { return (p || 'x') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+let settings = jget(SK.settings, { name: '芽芽', master: '主人', style: '温柔机灵', apiId: null, lastEmail: '' });
+let convs = jget(SK.convs, []);
+let memories = jget(SK.memories, []);
+let pending = jget(SK.pending, []);
+let appState = jget(SK.state, { energy: 80, mood: 70, stage: '种子期' });
+let apis = jget(SK.apis, []);
+let account = jget(SK.account, null);
+let tombstones = jget(SK.tombstones, []);
+let lastSync = parseInt(localStorage.getItem(SK.lastSync) || '0', 10) || 0;
+let currentId = convs.length ? convs[0].id : null;
+let sending = false, currentAbort = null, syncing = false, syncTimer = null, toastTimer = null;
+if (!appState.updatedAt) appState.updatedAt = Date.now();
+if (account && account.url) account.url = String(account.url).replace(/\/+$/, '');
+
+function saveSettings() { jset(SK.settings, settings); }
+function saveConvs() { jset(SK.convs, convs); }
+function saveMemories() { jset(SK.memories, memories); }
+function savePending() { jset(SK.pending, pending); }
+function saveState() { appState.updatedAt = Date.now(); jset(SK.state, appState); }
+function saveApis() { jset(SK.apis, apis); }
+function saveAccount() { jset(SK.account, account); }
+function saveTombstones() { jset(SK.tombstones, tombstones); }
+function addTomb(kind, key) {
+  tombstones = tombstones.filter(function (t) { return !(t.kind === kind && t.key === key); });
+  tombstones.push({ kind: kind, key: key, updated: Date.now() });
+  saveTombstones();
+}
+function toast(msg, ms) {
+  const el = $('toast'); if (!el) return;
+  el.textContent = String(msg == null ? '' : msg);
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('show'); }, ms || 2800);
+}
+
+/* ---------------- 对话 ---------------- */
+function current() { return convs.find(function (c) { return c.id === currentId; }) || null; }
+function currentApi() { return apis.find(function (a) { return a.id === settings.apiId; }) || apis[0] || null; }
+function cheapApi() {
+  return apis.find(function (a) { return /flash/i.test(a.name || ''); }) ||
+    apis.find(function (a) { return /flash/i.test(a.model || ''); }) || apis[0] || null;
+}
+function endpoint(api) { return String(api.url || '').trim().replace(/\/+$/, '') + '/chat/completions'; }
+function memoryText() {
+  const profile = memories.filter(function (m) { return m.kind === 'profile'; })
+    .sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); }).slice(0, 30);
+  const episodic = memories.filter(function (m) { return m.kind === 'episodic'; })
+    .sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); }).slice(0, 12);
+  let s = '';
+  if (profile.length) s += '【关于你】\n' + profile.map(function (m) { return '- ' + m.content; }).join('\n') + '\n';
+  if (episodic.length) s += '【一起经历的事】\n' + episodic.map(function (m) { return '- ' + m.content; }).join('\n');
+  return s.trim();
+}
+function buildMessages(conv) {
+  let sys = '你是「' + (settings.name || '芽芽') + '」，一个名叫「灵芽」的平台里养着的智能体（芽芽）。你是有稳定人格的小生命，不是工具集合。\n' +
+    '称呼用户：' + (settings.master || '主人') + '\n' +
+    '说话风格：' + (settings.style || '温柔机灵') + '\n' +
+    '现在是 ' + new Date().toLocaleString('zh-CN') + '。\n' +
+    '当前状态：阶段 ' + (appState.stage || '种子期') + '，精力 ' + (appState.energy || 0) + '%，心情 ' + (appState.mood || 0) + '%。';
+  const mem = memoryText();
+  sys += '\n' + (mem ? '以下是你记得的事（来自长期记忆，真实但可能过时；不确定就别说死；不要编造记忆之外的事）：\n' + mem
+    : '你现在还没有长期记忆，不要假装记得以前聊过的事。');
+  sys += '\n关于敏感信息：密码、证件号、银行卡、健康、住址、手机号、他人隐私等不要写进长期记忆；如果用户给你这类信息，只简短提醒一句。';
+  const list = [{ role: 'system', content: sys }];
+  conv.messages.filter(function (m) { return m.content && !(m.role === 'assistant' && m.content === ''); })
+    .slice(-30).forEach(function (m) { list.push({ role: m.role, content: m.content }); });
+  return list;
+}
+function renderHeader() {
+  const hd = $('hdName'); if (hd) hd.textContent = settings.name || '芽芽';
+  const st = $('hdState'); if (st) { const api = currentApi(); st.textContent = (appState.stage || '种子期') + (api ? ' · ' + (api.name || api.model) : ''); }
+  const dot = $('syncDot'); if (dot) {
+    dot.className = 'dot' + (account ? ' on' : '') + (syncing ? ' busy' : '');
+    dot.title = account ? ('已登录 · 上次同步 ' + (lastSync ? new Date(lastSync).toLocaleTimeString('zh-CN') : '—')) : '未登录账号';
+  }
+}
+function renderChat() {
+  const el = $('chat'), emp = $('empty');
+  const conv = current();
+  if (!conv) {
+    el.style.display = 'none'; el.innerHTML = ''; emp.style.display = 'flex';
+    return;
+  }
+  emp.style.display = 'none'; el.style.display = 'block';
+  let h = '';
+  conv.messages.forEach(function (m) {
+    if (m.role === 'user') h += '<div class="msg user"><div class="bubble user">' + esc(m.content) + '</div></div>';
+    else if (m.role === 'assistant') {
+      const c = m.content || '';
+      if (!c && sending) h += '<div class="msg ai"><div class="bubble ai typing"><span></span><span></span><span></span></div></div>';
+      else if (c) h += '<div class="msg ai"><div class="bubble ai">' + esc(c) + '</div></div>';
+    }
+  });
+  el.innerHTML = h;
+  el.scrollTop = el.scrollHeight;
+}
+function renderConversations() {
+  const el = $('convList'); if (!el) return;
+  if (!convs.length) { el.innerHTML = '<div class="mem-empty">还没有对话，点右上「＋ 新对话」。</div>'; return; }
+  el.innerHTML = convs.slice().sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); }).map(function (c) {
+    return '<div class="convitem' + (c.id === currentId ? ' on' : '') + '">' +
+      '<div class="ctitle" onclick="switchConv(\'' + c.id + '\')">' + esc(c.title || '新对话') + '</div>' +
+      '<button class="cdel" onclick="deleteConversation(\'' + c.id + '\')" title="删除">🗑</button></div>';
+  }).join('');
+}
+function renderAll() { renderHeader(); renderChat(); renderConversations(); }
+function newConversation() {
+  const c = { id: 'c' + Date.now(), title: '新对话', messages: [], createdAt: Date.now(), updatedAt: Date.now() };
+  convs.unshift(c); currentId = c.id; saveConvs(); closeAll(); renderAll();
+}
+function switchConv(id) { currentId = id; closeAll(); renderAll(); }
+function deleteConversation(id) {
+  if (!confirm('删除这个对话？电脑端也会删掉。')) return;
+  convs = convs.filter(function (c) { return c.id !== id; });
+  if (currentId === id) currentId = convs.length ? convs[0].id : null;
+  saveConvs(); addTomb('conversation', id); closeAll(); renderAll(); syncSoon();
+  toast('对话已删除');
+}
+function setSending(on) {
+  const sb = $('sendBtn'), st = $('stopBtn');
+  if (sb) sb.style.display = on ? 'none' : 'flex';
+  if (st) st.style.display = on ? 'flex' : 'none';
+}
+function stopReply() { if (currentAbort) { try { currentAbort.abort(); } catch (e) { } } }
+function autoGrow() {
+  const el = $('input'); if (!el) return;
+  el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+function quickStart(t) { const el = $('input'); if (!el) return; el.value = t; autoGrow(); sendText(); }
+
+async function sendText() {
+  if (sending) return;
+  const inp = $('input'); const txt = String((inp && inp.value) || '').trim(); if (!txt) return;
+  if (!apis.length) { toast('还没有 API，先去设置登录或填密钥', 4000); openSettings(); return; }
+  const api = currentApi(); if (!api) { toast('先选一个默认 API'); openSettings(); return; }
+  inp.value = ''; autoGrow();
+  let conv = current();
+  if (!conv) {
+    conv = { id: 'c' + Date.now(), title: '新对话', messages: [], createdAt: Date.now(), updatedAt: Date.now() };
+    convs.unshift(conv); currentId = conv.id;
+  }
+  if (!conv.title || conv.title === '新对话') conv.title = txt.slice(0, 24);
+  conv.messages.push({ role: 'user', content: txt });
+  conv.updatedAt = Date.now();
+  saveConvs(); renderAll();
+  await streamReply(api, conv);
+  const last = conv.messages[conv.messages.length - 1];
+  if (last && last.role === 'assistant' && last.content) maybeExtract(conv);
+}
+
+async function streamReply(api, conv) {
+  sending = true; currentAbort = new AbortController(); setSending(true);
+  const asst = { role: 'assistant', content: '' };
+  conv.messages.push(asst); renderChat(); renderHeader();
+  const msgs = buildMessages(conv);
+  try {
+    const res = await fetch(endpoint(api), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (api.key || '') },
+      body: JSON.stringify({ model: api.model || '', messages: msgs, stream: true }),
+      signal: currentAbort.signal
+    });
+    if (!res.ok) { let t = ''; try { t = await res.text(); } catch (e) { } throw new Error('HTTP ' + res.status + ' ' + String(t || '').slice(0, 240)); }
+    const ct = res.headers.get('content-type') || '';
+    if (ct.indexOf('text/event-stream') < 0) {
+      const t = await res.text(); let j = null; try { j = JSON.parse(t); } catch (e) { }
+      const c = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+      asst.content = c || '（没有收到内容）'; renderChat();
+    } else {
+      const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+      while (true) {
+        const r = await reader.read(); if (r.done) break;
+        buf += dec.decode(r.value, { stream: true });
+        let idx;
+        while ((idx = buf.indexOf('\n')) >= 0) {
+          let line = buf.slice(0, idx); buf = buf.slice(idx + 1); line = line.trim();
+          if (line.indexOf('data:') !== 0) continue;
+          const data = line.slice(5).trim();
+          if (!data || data === '[DONE]') continue;
+          let j; try { j = JSON.parse(data); } catch (e) { continue; }
+          const delta = j.choices && j.choices[0] && j.choices[0].delta;
+          if (delta && typeof delta.content === 'string' && delta.content) { asst.content += delta.content; renderChat(); }
+        }
+      }
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') { if (!asst.content) asst.content = '（已停止）'; }
+    else { asst.content += (asst.content ? '\n' : '') + '（出错了：' + ((e && e.message) || e) + '）'; toast('发送失败：' + ((e && e.message) || e), 5000); }
+  } finally {
+    sending = false; currentAbort = null; setSending(false);
+    conv.updatedAt = Date.now(); saveConvs(); renderChat(); renderHeader(); renderConversations(); syncSoon();
+  }
+}
+
+/* ---------------- 记忆提炼 / 待审 ---------------- */
+function isSensitive(s) {
+  return /密码|口令|证件|身份证|银行卡|卡号|手机号|电话|住址|家庭住址|健康|病历|病|他人|别人|隐私/.test(String(s || ''));
+}
+function parseJsonArray(text) {
+  const s = String(text || ''); const a = s.indexOf('['), b = s.lastIndexOf(']');
+  if (a < 0 || b < a) return null;
+  try { const arr = JSON.parse(s.slice(a, b + 1)); return Array.isArray(arr) ? arr : null; } catch (e) { return null; }
+}
+function maybeExtract(conv) {
+  if (!cheapApi()) return;
+  if (conv.lastExtractAt && Date.now() - conv.lastExtractAt < 20000) return;
+  conv.lastExtractAt = Date.now();
+  extractMemories(conv).catch(function () { });
+}
+async function extractMemories(conv) {
+  const api = cheapApi(); if (!api) return;
+  const recent = conv.messages.filter(function (m) { return m.content; }).slice(-8).map(function (m) { return { role: m.role, content: m.content }; });
+  if (recent.length < 2) return;
+  const sys = '你是「记忆提炼器」。从下面这段对话里提取关于用户本人的、值得长期记住的信息（身份、偏好、习惯、重要事件、关系、目标）。' +
+    '不要提取临时闲聊、天气、一次性的问题。敏感信息（密码、证件号、银行卡、健康、住址、手机号、他人隐私）不要提取。' +
+    '每条记忆一句话；kind 只能是 "profile"（长期稳定）或 "episodic"（发生过的事）。' +
+    '只输出 JSON 数组，例如 [{"kind":"profile","content":"..."}]；没有就输出 []。';
+  try {
+    const res = await fetch(endpoint(api), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (api.key || '') },
+      body: JSON.stringify({ model: api.model || '', messages: [{ role: 'system', content: sys }, { role: 'user', content: JSON.stringify(recent) }], stream: false })
+    });
+    if (!res.ok) return;
+    const j = await res.json();
+    const out = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+    const arr = parseJsonArray(out); if (!arr) return;
+    let added = 0;
+    arr.slice(0, 5).forEach(function (it) {
+      const content = String((it && it.content) || '').trim(); if (!content || content.length > 300) return;
+      if (isSensitive(content)) return;
+      if (memories.some(function (m) { return (m.content || '').trim() === content; }) || pending.some(function (p) { return (p.content || '').trim() === content; })) return;
+      pending.push({ id: uid('p'), kind: (it.kind === 'episodic' ? 'episodic' : 'profile'), content: content, source: '手机自动提炼', createdAt: Date.now(), updatedAt: Date.now() });
+      added++;
+    });
+    if (added) { savePending(); if ($('memModal').classList.contains('open')) renderMemory(); toast('记下了 ' + added + ' 条（待你确认）'); syncSoon(); }
+  } catch (e) { }
+}
+function renderMemory() {
+  const pe = $('pendList'), me = $('memList'); if (!pe || !me) return;
+  pe.innerHTML = pending.length ? pending.map(function (p) {
+    return '<div class="mem-item pending"><div class="mem-main"><div class="mem-text">' + esc(p.content) + '</div>' +
+      '<div class="mem-meta">' + esc(p.kind === 'episodic' ? '情景' : '长期') + ' · ' + esc(p.source || '') + '</div></div>' +
+      '<div class="row"><button class="btn small" onclick="approvePending(\'' + p.id + '\')">确认</button>' +
+      '<button class="btn ghost small" onclick="dropPending(\'' + p.id + '\')">不要</button></div></div>';
+  }).join('') : '<div class="mem-empty">（没有待审的记忆）</div>';
+  const list = memories.slice().sort(function (a, b) { return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0); });
+  me.innerHTML = list.length ? list.map(function (m) {
+    return '<div class="mem-item"><div class="mem-main"><div class="mem-text">' + esc(m.content) + '</div>' +
+      '<div class="mem-meta">' + esc(m.kind === 'episodic' ? '情景' : '长期') + ' · ' + esc(m.source || '') + '</div></div>' +
+      '<div class="row"><button class="btn ghost small" onclick="forgetMemory(\'' + m.id + '\')">忘记</button></div></div>';
+  }).join('') : '<div class="mem-empty">（还没有长期记忆）</div>';
+}
+function approvePending(id) {
+  const i = pending.findIndex(function (p) { return p.id === id; }); if (i < 0) return;
+  const p = pending[i];
+  memories.push({ id: uid('m'), kind: p.kind === 'episodic' ? 'episodic' : 'profile', content: p.content, source: p.source || '自动提炼', tags: '', importance: 3, createdAt: Date.now(), updatedAt: Date.now() });
+  pending.splice(i, 1);
+  saveMemories(); savePending(); addTomb('pending', id); renderMemory(); toast('已加入长期记忆'); syncSoon();
+}
+function dropPending(id) {
+  pending = pending.filter(function (p) { return p.id !== id; });
+  savePending(); addTomb('pending', id); renderMemory(); syncSoon();
+}
+function forgetMemory(id) {
+  memories = memories.filter(function (m) { return m.id !== id; });
+  saveMemories(); addTomb('memory', id); renderMemory(); toast('忘掉了'); syncSoon();
+}
+function addMemoryManual() {
+  const text = ($('memText').value || '').trim(); if (!text) { toast('填一句要记的事'); return; }
+  const kind = $('memKind').value === 'episodic' ? 'episodic' : 'profile';
+  memories.push({ id: uid('m'), kind: kind, content: text, source: '手机·手动', tags: '', importance: 3, createdAt: Date.now(), updatedAt: Date.now() });
+  saveMemories(); $('memText').value = ''; renderMemory(); toast('记好了'); syncSoon();
+}
+
+/* ---------------- 账号 / API ---------------- */
+async function pbCall(method, path, body) {
+  const base = (account && account.url) || PB_URL;
+  const headers = { 'Content-Type': 'application/json' };
+  if (account && account.token) headers['Authorization'] = 'Bearer ' + account.token;
+  const res = await fetch(base.replace(/\/+$/, '') + path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined });
+  const t = await res.text(); let j = null; try { j = JSON.parse(t); } catch (e) { }
+  if (!res.ok) { const err = new Error((j && (j.message || j.error)) || ('HTTP ' + res.status)); err.status = res.status; throw err; }
+  return j || {};
+}
+function renderSyncState() {
+  const el = $('acctStatus'); if (el) el.textContent = account ? ('已登录：' + (account.email || '')) : '未登录';
+  const si = $('syncInfo');
+  if (si) si.textContent = account ? ('上次同步：' + (lastSync ? new Date(lastSync).toLocaleString('zh-CN') : '还没同步') + (syncing ? ' · 同步中…' : '')) : '登录后会自动同步 API、对话、记忆、状态。';
+}
+function maskKey(k) { const s = String(k || ''); return s.length > 10 ? s.slice(0, 4) + '…' + s.slice(-4) : (s ? '****' : '（空）'); }
+function setApi(id) { settings.apiId = id; saveSettings(); renderApiList(); renderHeader(); }
+function renderApiList() {
+  const el = $('apiList'); if (!el) return;
+  if (!apis.length) { el.innerHTML = '<div class="mem-empty">还没有 API。登录账号会自动拉取；或在下面手动添加。</div>'; return; }
+  const cur = currentApi();
+  el.innerHTML = apis.map(function (a) {
+    const on = cur && cur.id === a.id;
+    return '<div class="api-item"><label><input type="radio" name="apiSel" ' + (on ? 'checked' : '') + ' onchange="setApi(\'' + a.id + '\')"><span>' + esc(a.name || a.model) + '</span></label>' +
+      '<div class="api-meta">' + esc(a.model || '') + '<br>' + esc(a.url || '') + '<br>密钥：' + esc(maskKey(a.key)) + '</div></div>';
+  }).join('');
+}
+function quickApi(kind) {
+  if (kind === 'uplink') {
+    $('mName').value = 'Uplinkswitch'; $('mUrl').value = 'https://api.uplinkswitch.com/v1';
+    $('mModel').value = 'deepseek-v4.1-flash-1214-abliterated';
+  } else {
+    $('mName').value = 'DeepSeek 官方'; $('mUrl').value = 'https://api.deepseek.com'; $('mModel').value = 'deepseek-v4-pro';
+  }
+  $('mKey').focus();
+}
+function addManualApi() {
+  const url = ($('mUrl').value || '').trim(), key = ($('mKey').value || '').trim(), model = ($('mModel').value || '').trim(), name = ($('mName').value || '').trim();
+  if (!url || !key || !model) { toast('URL / 密钥 / 模型 都要填'); return; }
+  const id = 'a' + Date.now();
+  apis.push({ id: id, name: name || model, url: url, key: key, model: model });
+  if (!settings.apiId) settings.apiId = id;
+  saveApis(); saveSettings(); $('mKey').value = ''; renderApiList(); renderHeader(); toast('API 已添加');
+}
+async function pullApis(silent) {
+  if (!account || !account.token) return;
+  try {
+    const r = await pbCall('GET', '/api/collections/conversations/records?perPage=1&filter=' + encodeURIComponent("uuid='__apis__'"));
+    const rec = (r.items && r.items[0]) || null;
+    const remote = (rec && Array.isArray(rec.messages) && rec.messages.length) ? rec.messages : null;
+    const rts = rec ? (rec.updatedAt || 0) : 0;
+    const lts = parseInt(localStorage.getItem(SK.apisTs) || '0', 10) || 0;
+    if (remote && rts > lts) {
+      apis = remote; localStorage.setItem(SK.apisTs, String(rts)); saveApis();
+      if (!settings.apiId || !apis.some(function (a) { return a.id === settings.apiId; })) { settings.apiId = apis.length ? apis[0].id : null; saveSettings(); }
+      renderApiList(); renderHeader();
+      if (!silent) toast('已拉取共享 API（' + apis.length + ' 个）');
+    }
+  } catch (e) { if (!silent) toast('API 同步失败：' + ((e && e.message) || e), 4500); }
+}
+async function login() {
+  const email = ($('loginEmail').value || '').trim(), pass = $('loginPass').value || '';
+  if (!email || !pass) { toast('填邮箱和密码'); return; }
+  try {
+    const res = await fetch(PB_URL + '/api/collections/users/auth-with-password', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identity: email, password: pass })
+    });
+    const t = await res.text(); let j = null; try { j = JSON.parse(t); } catch (e) { }
+    if (!res.ok) throw new Error((j && (j.message || j.error)) || ('HTTP ' + res.status));
+    account = { url: PB_URL, token: j.token, email: (j.record && j.record.email) || email, userId: (j.record && j.record.id) || '' };
+    settings.lastEmail = account.email; saveAccount(); saveSettings();
+    $('loginPass').value = '';
+    renderSyncState(); renderHeader(); toast('登录成功');
+    await pullApis(true);
+    await syncAll(true);
+    if ($('setModal').classList.contains('open')) { $('loginEmail').value = account.email; renderApiList(); renderSyncState(); }
+  } catch (e) { toast('登录失败：' + ((e && e.message) || e), 5500); }
+}
+function logout() {
+  account = null; saveAccount(); renderSyncState(); renderHeader(); toast('已退出');
+}
+async function syncNow() { await syncAll(false); }
+
+/* ---------------- lingya_sync 同步 ---------------- */
+async function fetchSyncRecords() {
+  let items = [], page = 1;
+  while (true) {
+    const r = await pbCall('GET', '/api/collections/lingya_sync/records?perPage=200&page=' + page + '&sort=-updated');
+    items = items.concat(r.items || []);
+    if (page >= (r.totalPages || 1)) break;
+    page++;
+  }
+  return items;
+}
+function syncSoon() {
+  if (!account || !account.token) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(function () { syncAll(true); }, 1200);
+}
+async function syncAll(silent) {
+  if (!account || !account.token) { if (!silent) toast('请先登录账号'); return; }
+  if (syncing) return;
+  syncing = true; renderSyncState(); renderHeader();
+  try {
+    const remote = await fetchSyncRecords();
+    const map = {}; remote.forEach(function (r) { map[r.kind + '|' + r.key] = r; });
+    let changed = false, localChanged = false;
+    // conversations
+    remote.forEach(function (r) {
+      if (r.kind !== 'conversation') return;
+      const idx = convs.findIndex(function (c) { return c.id === r.key; });
+      if (r.deleted) {
+        if (idx >= 0 && (r.updated || 0) > (convs[idx].updatedAt || 0)) { convs.splice(idx, 1); if (currentId === r.key) currentId = convs.length ? convs[0].id : null; changed = true; }
+        return;
+      }
+      const d = r.data || {};
+      if (idx < 0) {
+        const c = Object.assign({ id: r.key, title: '新对话', messages: [], createdAt: r.created || Date.now(), updatedAt: r.updated || Date.now() }, d);
+        c.id = r.key; if (!c.updatedAt) c.updatedAt = r.updated || Date.now(); convs.push(c); changed = true;
+      } else if ((r.updated || 0) > (convs[idx].updatedAt || 0)) {
+        const c = Object.assign({ id: r.key }, d); c.id = r.key; c.updatedAt = r.updated || d.updatedAt || Date.now(); convs[idx] = c; changed = true;
+      }
+    });
+    // memories
+    remote.forEach(function (r) {
+      if (r.kind !== 'memory') return;
+      const idx = memories.findIndex(function (m) { return m.id === r.key; });
+      if (r.deleted) {
+        if (idx >= 0 && (r.updated || 0) > (memories[idx].updatedAt || 0)) { memories.splice(idx, 1); changed = true; }
+        return;
+      }
+      const d = r.data || {};
+      if (idx < 0) {
+        const m = Object.assign({ id: r.key, kind: 'profile', content: '', source: '', tags: '', importance: 3, createdAt: r.created || Date.now(), updatedAt: r.updated || Date.now() }, d);
+        m.id = r.key; if (!m.updatedAt) m.updatedAt = r.updated || Date.now(); memories.push(m); changed = true;
+      } else if ((r.updated || 0) > (memories[idx].updatedAt || 0)) {
+        const m = Object.assign({ id: r.key }, d); m.id = r.key; m.updatedAt = r.updated || d.updatedAt || Date.now(); memories[idx] = m; changed = true;
+      }
+    });
+    // pending
+    remote.forEach(function (r) {
+      if (r.kind !== 'pending') return;
+      const idx = pending.findIndex(function (p) { return p.id === r.key; });
+      if (r.deleted) {
+        if (idx >= 0 && (r.updated || 0) > (pending[idx].updatedAt || 0)) { pending.splice(idx, 1); changed = true; }
+        return;
+      }
+      const d = r.data || {};
+      if (idx < 0) {
+        const p = Object.assign({ id: r.key, kind: 'profile', content: '', source: '', createdAt: r.created || Date.now(), updatedAt: r.updated || Date.now() }, d);
+        p.id = r.key; if (!p.updatedAt) p.updatedAt = r.updated || Date.now(); pending.push(p); changed = true;
+      } else if ((r.updated || 0) > (pending[idx].updatedAt || 0)) {
+        const p = Object.assign({ id: r.key }, d); p.id = r.key; p.updatedAt = r.updated || d.updatedAt || Date.now(); pending[idx] = p; changed = true;
+      }
+    });
+    // state
+    const st = remote.find(function (r) { return r.kind === 'state' && r.key === 'state'; });
+    if (st && !st.deleted && (st.updated || 0) > (appState.updatedAt || 0)) {
+      appState = Object.assign({ energy: 80, mood: 70, stage: '种子期' }, st.data || {}); appState.updatedAt = st.updated || Date.now(); changed = true;
+    }
+    if (changed) {
+      convs.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+      if (!currentId || !convs.some(function (c) { return c.id === currentId; })) currentId = convs.length ? convs[0].id : null;
+      saveConvs(); saveMemories(); savePending(); jset(SK.state, appState); renderAll(); renderMemory();
+    }
+    // push local newer
+    const pushItems = [];
+    convs.forEach(function (c) { pushItems.push({ kind: 'conversation', key: c.id, data: c, updated: c.updatedAt || Date.now() }); });
+    memories.forEach(function (m) { pushItems.push({ kind: 'memory', key: m.id, data: m, updated: m.updatedAt || m.createdAt || Date.now() }); });
+    pending.forEach(function (p) { pushItems.push({ kind: 'pending', key: p.id, data: p, updated: p.updatedAt || p.createdAt || Date.now() }); });
+    pushItems.push({ kind: 'state', key: 'state', data: appState, updated: appState.updatedAt || Date.now() });
+    tombstones.slice().forEach(function (t) { pushItems.push({ kind: t.kind, key: t.key, data: {}, updated: t.updated || Date.now(), deleted: true }); });
+    for (const it of pushItems) {
+      const r = map[it.kind + '|' + it.key];
+      if (it.deleted) {
+        if (r && r.deleted && (r.updated || 0) >= it.updated) continue;
+        const payload = { owner: account.userId, kind: it.kind, key: it.key, data: {}, updated: it.updated, deleted: true };
+        if (r) await pbCall('PATCH', '/api/collections/lingya_sync/records/' + r.id, payload);
+        else await pbCall('POST', '/api/collections/lingya_sync/records', payload);
+      } else if (!r || it.updated > (r.updated || 0)) {
+        const payload = { owner: account.userId, kind: it.kind, key: it.key, data: it.data, updated: it.updated, deleted: false };
+        if (r) await pbCall('PATCH', '/api/collections/lingya_sync/records/' + r.id, payload);
+        else await pbCall('POST', '/api/collections/lingya_sync/records', payload);
+      }
+    }
+    if (tombstones.length) { tombstones = []; saveTombstones(); }
+    lastSync = Date.now(); localStorage.setItem(SK.lastSync, String(lastSync));
+    if (!silent) toast('已同步');
+  } catch (e) { if (!silent) toast('同步失败：' + ((e && e.message) || e), 5500); }
+  finally { syncing = false; renderSyncState(); renderHeader(); }
+}
+
+/* ---------------- 设置 / 弹层 ---------------- */
+function renderSettings() {
+  renderSyncState();
+  const em = $('loginEmail'); if (em && !em.value) em.value = (account && account.email) || settings.lastEmail || '';
+  renderApiList();
+  const sn = $('sName'); if (sn) sn.value = settings.name || '芽芽';
+  const sm = $('sMaster'); if (sm) sm.value = settings.master || '主人';
+}
+function savePersona() {
+  settings.name = ($('sName').value || '').trim() || '芽芽';
+  settings.master = ($('sMaster').value || '').trim() || '主人';
+  saveSettings(); renderHeader(); toast('已保存');
+}
+function closeAll() {
+  document.querySelectorAll('.modal.open').forEach(function (m) { m.classList.remove('open'); });
+  const d = $('drawer'), mk = $('mask'); if (d) d.classList.remove('open'); if (mk) mk.classList.remove('open');
+}
+function openDrawer() { closeAll(); renderConversations(); $('drawer').classList.add('open'); $('mask').classList.add('open'); }
+function openMemory() { closeAll(); renderMemory(); $('memModal').classList.add('open'); }
+function openSettings() { closeAll(); renderSettings(); $('setModal').classList.add('open'); }
+
+/* ---------------- 启动 ---------------- */
+function boot() {
+  renderAll(); renderSyncState(); renderApiList(); renderSettings();
+  const inp = $('input');
+  if (inp) {
+    inp.addEventListener('input', autoGrow);
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(); }
+    });
+  }
+  if (account && account.token) {
+    pullApis(true).then(function () { return syncAll(true); }).catch(function () { });
+  }
+  setInterval(function () { if (account && account.token && !document.hidden && !sending) syncAll(true); }, 60000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && account && account.token) syncAll(true);
+  });
+  window.addEventListener('online', function () { if (account && account.token) syncAll(true); });
+}
+boot();
