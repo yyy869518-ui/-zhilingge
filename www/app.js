@@ -487,12 +487,70 @@ async function syncAll(silent) {
 }
 
 /* ---------------- 设置 / 弹层 ---------------- */
+/* ---------------- 0.3a 手机能力（无障碍） ---------------- */
+function nativeLingya() {
+  try { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LingyaNative) || null; } catch (e) { return null; }
+}
+function phoneLog(action, result) {
+  try {
+    let a = jget('lingya.phoneAudit', []);
+    a.unshift({ ts: Date.now(), action: String(action), result: String(result || '').slice(0, 300) });
+    jset('lingya.phoneAudit', a.slice(0, 50)); renderPhoneAudit();
+  } catch (e) { }
+}
+function renderPhoneAudit() {
+  const el = $('phoneAudit'); if (!el) return;
+  const a = jget('lingya.phoneAudit', []);
+  el.innerHTML = a.length ? a.slice(0, 8).map(function (x) {
+    return new Date(x.ts).toLocaleTimeString('zh-CN') + ' · ' + esc(x.action) + ' → ' + esc(x.result.slice(0, 100));
+  }).join('<br>') : '（还没有）';
+}
+async function phoneStatus() {
+  const el = $('phoneStatus'); if (!el) return;
+  const p = nativeLingya();
+  if (!p) { el.textContent = '无障碍：原生插件不可用（请用手机 App）'; return; }
+  try {
+    const s = await p.status();
+    el.textContent = '无障碍：' + (s.accessibility ? '已开启' : '未开启') + (s.paused ? ' · 已停止' : '') + (s.currentPackage ? ' · 当前 ' + s.currentPackage : '');
+  } catch (e) { el.textContent = '无障碍：状态读取失败（' + ((e && e.message) || e) + '）'; }
+}
+async function phoneOpenAccessibility() {
+  const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
+  try { await p.openAccessibilitySettings(); toast('在系统设置里找到「灵芽·手机操作」并开启'); } catch (e) { toast('打开失败：' + ((e && e.message) || e)); }
+}
+async function phoneRead() {
+  const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
+  try { const r = await p.readScreen(); $('phoneOut').textContent = r.result || ''; phoneLog('读屏', r.result || ''); } catch (e) { const m = '读取失败：' + ((e && e.message) || e); $('phoneOut').textContent = m; phoneLog('读屏', m); }
+}
+async function phoneClick() {
+  const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
+  const t = ($('phoneClickText').value || '').trim(); if (!t) { toast('填要点击的文字'); return; }
+  try { const r = await p.clickText({ text: t }); $('phoneOut').textContent = r.result || ''; phoneLog('点按「' + t + '」', r.result || ''); } catch (e) { toast('失败：' + ((e && e.message) || e)); }
+}
+async function phoneAction(a) {
+  const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
+  try { const r = await p.global({ action: a }); $('phoneOut').textContent = r.result || ''; phoneLog('全局 ' + a, r.result || ''); } catch (e) { toast('失败：' + ((e && e.message) || e)); }
+}
+async function phoneSwipe(dir) {
+  const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
+  try { const r = await p.swipe({ direction: dir }); $('phoneOut').textContent = r.result || ''; phoneLog('滑动 ' + dir, r.result || ''); } catch (e) { toast('失败：' + ((e && e.message) || e)); }
+}
+async function phoneStop() {
+  const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
+  try { const r = await p.stop(); $('phoneOut').textContent = r.result || ''; phoneLog('停止操作', r.result || ''); phoneStatus(); } catch (e) { toast('失败：' + ((e && e.message) || e)); }
+}
+async function phoneResume() {
+  const p = nativeLingya(); if (!p) { phoneStatus(); return; }
+  try { const r = await p.resume(); $('phoneOut').textContent = r.result || ''; phoneLog('恢复操作', r.result || ''); phoneStatus(); } catch (e) { toast('失败：' + ((e && e.message) || e)); }
+}
+
 function renderSettings() {
   renderSyncState();
   const em = $('loginEmail'); if (em && !em.value) em.value = (account && account.email) || settings.lastEmail || '';
   renderApiList();
   const sn = $('sName'); if (sn) sn.value = settings.name || '芽芽';
   const sm = $('sMaster'); if (sm) sm.value = settings.master || '主人';
+  phoneStatus(); renderPhoneAudit();
 }
 function savePersona() {
   settings.name = ($('sName').value || '').trim() || '芽芽';
