@@ -1,6 +1,6 @@
 {
-  "appId": "com.self.agentchat",
-  "appName": "智灵阁",
+  "appId": "com.self.lingya",
+  "appName": "灵芽",
   "webDir": "www",
   "android": {
     "allowMixedContent": true
