@@ -79,7 +79,7 @@ function buildMessages(conv) {
   sys += '\n' + (mem ? '以下是你记得的事（来自长期记忆，真实但可能过时；不确定就别说死；不要编造记忆之外的事）：\n' + mem
     : '你现在还没有长期记忆，不要假装记得以前聊过的事。');
   sys += '\n关于敏感信息：密码、证件号、银行卡、健康、住址、手机号、他人隐私等不要写进长期记忆；如果用户给你这类信息，只简短提醒一句。';
-  if (phoneToolsActive()) sys += '\n你可以使用手机工具：phone_read_screen（读屏）、phone_click_text（按文字点按）、phone_swipe（滑动）、phone_global（返回/主页/最近任务）、phone_open_app（打开 App）。每次操作前先读屏确认；受保护的银行/支付/验证器 App 和密码框会被拒绝；以工具返回结果为准，失败/被拒绝要如实告诉用户；做完要简要汇报。手机任务要利落：先读屏、再操作，完成后直接汇报，不要反复读同一屏或重复同一操作；重复的工具调用会被系统跳过；最多 8 轮工具调用，能用更少轮就结束。';
+  if (phoneToolsActive()) sys += '\n你可以使用手机工具：phone_read_screen（读屏）、phone_click_text（按文字点按）、phone_swipe（滑动）、phone_global（返回/主页/最近任务）、phone_open_app（打开 App）。每次操作前先读屏确认；受保护的银行/支付/验证器 App 和密码框会被拒绝；以工具返回结果为准，失败/被拒绝要如实告诉用户；做完要简要汇报。手机任务要利落：先读屏、再操作，完成后直接汇报，不要反复读同一屏或重复同一操作；重复的工具调用会被系统跳过；初始额度 ' + roundSetting() + ' 轮；不够时系统会弹窗问用户是否追加、最多累计 24 轮，能用更少轮就结束。';
   const list = [{ role: 'system', content: sys }];
   conv.messages.filter(function (m) { return m.content && !(m.role === 'assistant' && m.content === ''); })
     .slice(-30).forEach(function (m) { list.push({ role: m.role, content: m.content }); });
@@ -101,6 +101,69 @@ const PHONE_TOOL_DEFS = [
   { type: 'function', function: { name: 'phone_open_app', description: '按应用名称或包名打开一个 App（例如 设置、备忘录、微信）。', parameters: { type: 'object', properties: { name: { type: 'string', description: 'App 名称（系统显示名）或包名' } }, required: ['name'] } } }
 ];
 const PHONE_TOOL_NAME = { phone_read_screen: '读屏', phone_click_text: '点按', phone_swipe: '滑动', phone_global: '全局操作', phone_open_app: '打开 App' };
+let pendingVoiceCommand = null;
+let moreRoundsResolve = null;
+function roundSetting() { const n = Number(settings.phoneRounds); return [8, 16, 24].indexOf(n) >= 0 ? n : 8; }
+function setPhoneRounds(n) {
+  settings.phoneRounds = [8, 16, 24].indexOf(Number(n)) >= 0 ? Number(n) : 8;
+  saveSettings(); refreshPhoneRoundButtons(); toast('手机操作初始轮数：' + settings.phoneRounds + ' 轮');
+}
+function refreshPhoneRoundButtons() {
+  [8, 16, 24].forEach(function (n) { const b = $('phoneRounds' + n); if (b) b.textContent = n + ' 轮' + (roundSetting() === n ? ' ✓' : ''); });
+}
+function voiceMode() { return settings.voiceMode === 'direct' ? 'direct' : 'edit'; }
+function setVoiceMode(m) {
+  settings.voiceMode = (m === 'direct') ? 'direct' : 'edit'; saveSettings(); refreshVoiceModeButtons(); pushVoiceMode();
+  toast('语音转文字后：' + (settings.voiceMode === 'direct' ? '直接发送' : '先编辑再发'));
+}
+function refreshVoiceModeButtons() {
+  const e = $('voiceEditBtn'), d = $('voiceDirectBtn');
+  if (e) e.textContent = '语音：先编辑再发' + (voiceMode() === 'edit' ? ' ✓' : '');
+  if (d) d.textContent = '语音：直接发送' + (voiceMode() === 'direct' ? ' ✓' : '');
+}
+function pushVoiceMode() {
+  const p = nativeLingya();
+  if (p && p.setVoiceMode) { try { const r = p.setVoiceMode({ mode: voiceMode() }); if (r && r.catch) r.catch(function () { }); } catch (e) { } }
+}
+function startVoiceTest() {
+  const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
+  try { const r = p.startVoice(); if (r && r.catch) r.catch(function (e) { toast('打开语音失败：' + ((e && e.message) || e)); }); }
+  catch (e) { toast('打开语音失败：' + ((e && e.message) || e)); }
+}
+function handleVoiceCommand(data) {
+  const text = String((data && data.text) || '').trim(); if (!text) { toast('没听清'); return; }
+  if (sending) { pendingVoiceCommand = text; toast('芽芽还在忙，这条语音已排队', 2500); return; }
+  sendVoiceText(text);
+}
+function sendVoiceText(text) {
+  let conv = current();
+  if (!conv) {
+    conv = { id: 'c' + Date.now(), title: '（语音）' + text.slice(0, 20), messages: [], createdAt: Date.now(), updatedAt: Date.now() };
+    convs.unshift(conv); currentId = conv.id;
+  }
+  closeAll();
+  const inp = $('input'); if (!inp) return;
+  inp.value = '（语音）' + text; autoGrow(); sendText();
+}
+function askMoreRounds(used) {
+  return new Promise(function (resolve) {
+    moreRoundsResolve = resolve;
+    const t = $('moreRoundsText');
+    if (t) t.textContent = '本次手机操作已用 ' + used + ' 轮。继续会再给 8 轮（最多累计 24 轮），并产生额外 API 调用。';
+    const m = $('moreRoundsMask'); if (m) m.style.display = 'flex';
+  });
+}
+function answerMoreRounds(ok) {
+  const m = $('moreRoundsMask'); if (m) m.style.display = 'none';
+  const r = moreRoundsResolve; moreRoundsResolve = null; if (r) r(!!ok);
+}
+function initVoiceListener() {
+  const p = nativeLingya();
+  if (p && p.addListener) {
+    try { const r = p.addListener('voice', function (d) { handleVoiceCommand(d); }); if (r && r.catch) r.catch(function () { }); }
+    catch (e) { }
+  }
+}
 function sleep(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
 function phoneToolsActive() { return settings.phoneTools === true && window.__phoneAccess === true; }
 async function runPhoneTool(name, args) {
@@ -166,6 +229,7 @@ function setSending(on) {
   if (st) st.style.display = on ? 'flex' : 'none';
 }
 function stopReply() {
+  if (moreRoundsResolve) answerMoreRounds(false);
   if (currentAbort) { try { currentAbort.abort(); } catch (e) { } }
   const p = nativeLingya();
   if (p && settings.phoneTools === true) { try { p.stop(); } catch (e) { } }
@@ -194,6 +258,13 @@ async function sendText() {
   await streamReply(api, conv);
   const last = conv.messages[conv.messages.length - 1];
   if (last && last.role === 'assistant' && last.content) maybeExtract(conv);
+  if (pendingVoiceCommand) {
+    const q = pendingVoiceCommand; pendingVoiceCommand = null;
+    setTimeout(function () {
+      if (sending) { pendingVoiceCommand = q; return; }
+      const i = $('input'); if (i) { i.value = '（语音）' + q; autoGrow(); sendText(); }
+    }, 200);
+  }
 }
 
 async function streamReply(api, conv) {
@@ -203,11 +274,18 @@ async function streamReply(api, conv) {
   const useTools = phoneToolsActive();
   const msgs = buildMessages(conv);
   let finalText = '';
-  const maxRounds = useTools ? 8 : 1;
+  const hardCap = 24;
+  let budget = useTools ? roundSetting() : 1;
   const phoneCallCounts = {}; let phoneReadCount = 0;
   try {
-    for (let round = 0; round < maxRounds; round++) {
+    for (let round = 0; round < hardCap; round++) {
       if (currentAbort.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+      if (useTools && round >= budget) {
+        if (budget >= hardCap) { finalText = '（手机操作到上限了）'; break; }
+        const more = await askMoreRounds(budget);
+        if (!more) { finalText = '（已按你的要求停止）'; break; }
+        budget = Math.min(hardCap, budget + 8);
+      }
       const body = { model: api.model || '', messages: msgs, stream: true };
       if (useTools) { body.tools = PHONE_TOOL_DEFS; body.tool_choice = 'auto'; }
       const res = await fetch(endpoint(api), {
@@ -265,7 +343,8 @@ async function streamReply(api, conv) {
         const sig = tc.function.name + '|' + JSON.stringify(args || {});
         phoneCallCounts[sig] = (phoneCallCounts[sig] || 0) + 1;
         let result = '';
-        if (phoneCallCounts[sig] > 2) {
+        const repeatLimit = tc.function.name === 'phone_swipe' ? 6 : 2;
+        if (phoneCallCounts[sig] > repeatLimit) {
           result = 'ERR: 检测到重复操作，已跳过；请直接汇报结果并结束，不要再次调用';
         } else if (tc.function.name === 'phone_read_screen' && phoneReadCount >= 3) {
           result = 'ERR: 本次任务读屏已达 3 次上限，请直接汇报结果并结束';
@@ -279,9 +358,9 @@ async function streamReply(api, conv) {
         renderChat();
       }
       if (!executedAny) { finalText = roundText || '（检测到重复操作，已停止，保持当前界面）'; break; }
-      if (round === maxRounds - 1) finalText = '（手机操作到上限了）';
     }
-    asst.content = finalText || (asst.toolTrace.length ? '（手机操作做完了）' : '（没有收到内容）');
+    if (!finalText) finalText = asst.toolTrace.length ? '（手机操作到上限了）' : '（没有收到内容）';
+    asst.content = finalText;
     renderChat();
   } catch (e) {
     if (e && e.name === 'AbortError') { if (!asst.content) asst.content = '（已停止）'; }
@@ -658,6 +737,7 @@ function renderSettings() {
   const sn = $('sName'); if (sn) sn.value = settings.name || '芽芽';
   const sm = $('sMaster'); if (sm) sm.value = settings.master || '主人';
   phoneStatus(); renderPhoneAudit(); refreshPhoneToolsBtn();
+  refreshPhoneRoundButtons(); refreshVoiceModeButtons(); pushVoiceMode();
 }
 function savePersona() {
   settings.name = ($('sName').value || '').trim() || '芽芽';
@@ -675,6 +755,7 @@ function openSettings() { closeAll(); renderSettings(); $('setModal').classList.
 /* ---------------- 启动 ---------------- */
 function boot() {
   renderAll(); renderSyncState(); renderApiList(); renderSettings(); refreshPhoneToolsBtn();
+  refreshPhoneRoundButtons(); refreshVoiceModeButtons(); pushVoiceMode(); initVoiceListener();
   phoneStatus();
   const inp = $('input');
   if (inp) {
