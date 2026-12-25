@@ -192,6 +192,18 @@ h3:first-of-type{margin-top:8px}
       <button class="btn ghost" onclick="phoneOverlay(false)">隐藏悬浮球</button>
     </div>
     <div class="row"><input id="phoneOpenAppName" class="grow" placeholder="打开 App（如 设置）…"><button class="btn small" onclick="phoneOpenApp()">打开</button></div>
+    <div class="row">
+      <span class="hint" style="margin:0;align-self:center">手机操作轮数</span>
+      <button class="btn ghost small" id="phoneRounds8" onclick="setPhoneRounds(8)">8 轮</button>
+      <button class="btn ghost small" id="phoneRounds16" onclick="setPhoneRounds(16)">16 轮</button>
+      <button class="btn ghost small" id="phoneRounds24" onclick="setPhoneRounds(24)">24 轮</button>
+    </div>
+    <div class="row">
+      <button class="btn ghost" id="voiceEditBtn" onclick="setVoiceMode('edit')">语音：先编辑再发</button>
+      <button class="btn ghost" id="voiceDirectBtn" onclick="setVoiceMode('direct')">语音：直接发送</button>
+    </div>
+    <div class="row"><button class="btn ghost" onclick="startVoiceTest()">试说一句</button></div>
+    <div class="hint">长按悬浮球开始说话、松手结束。语音先用手机自带识别（免费）；识别不准用「先编辑再发」修改。当前单击悬浮球仍是停止/恢复；菜单和自定义快捷下一版接入。</div>
     <div class="hint">读屏 / 点按 / 滑动需要系统「无障碍」权限（开启时系统会警告）。银行、支付、验证器等默认不读不操作；密码输入框会自动跳过。当前是手动测试；AI 自动操作下一步接入。</div>
     <div class="row"><button class="btn ghost" onclick="phoneRead()">读取当前屏幕</button></div>
     <div class="row"><input id="phoneClickText" class="grow" placeholder="要点击的文字…"><button class="btn small" onclick="phoneClick()">点按</button></div>
@@ -223,6 +235,17 @@ h3:first-of-type{margin-top:8px}
     <div class="field"><label>称呼你</label><input id="sMaster" placeholder="主人"></div>
     <button class="btn ghost" onclick="savePersona()">保存</button>
     <div class="ver">灵芽 0.2.0 · 手机端</div>
+  </div>
+</div>
+
+<div id="moreRoundsMask" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9999;align-items:center;justify-content:center;padding:24px">
+  <div style="background:#1a1f2a;border:1px solid #2a3040;border-radius:16px;padding:18px;max-width:340px;width:100%;color:#e9e9ef">
+    <div style="font-size:16px;font-weight:600;margin-bottom:8px">手机操作还需要更多轮数</div>
+    <div id="moreRoundsText" class="hint" style="margin:0 0 14px"></div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn ghost small" onclick="answerMoreRounds(false)">停止</button>
+      <button class="btn small" onclick="answerMoreRounds(true)">再给 8 轮</button>
+    </div>
   </div>
 </div>
 
