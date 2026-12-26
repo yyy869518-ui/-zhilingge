@@ -34,6 +34,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.OutputStream;
@@ -49,8 +50,14 @@ public class LingyaAccessibilityService extends AccessibilityService {
     private View voiceView;
     private WindowManager voiceWm;
     private EditText voiceEdit;
+    private TextView voiceTitle;
     private boolean voiceDirect = false;
     private boolean voiceDelivered = false;
+    // 当前页悬浮回复/工具状态卡片
+    private View chatView;
+    private WindowManager chatWm;
+    private TextView chatText;
+    private TextView chatTitle;
     private final Handler voiceHandler = new Handler(Looper.getMainLooper());
     private final Runnable voiceAutoSend = new Runnable() {
         @Override public void run() {
@@ -73,7 +80,7 @@ public class LingyaAccessibilityService extends AccessibilityService {
     protected void onServiceConnected() { super.onServiceConnected(); instance = this; }
 
     @Override
-    public void onDestroy() { hideVoicePanel(); hideOverlay(); if (instance == this) instance = null; super.onDestroy(); }
+    public void onDestroy() { hideChatOverlay(); hideVoicePanel(); hideOverlay(); if (instance == this) instance = null; super.onDestroy(); }
 
     public static boolean overlayVisible() { return instance != null && instance.overlayView != null; }
 
@@ -196,6 +203,7 @@ public class LingyaAccessibilityService extends AccessibilityService {
             return;
         }
         try {
+            hideChatOverlay();
             voiceWm = (WindowManager) getSystemService(WINDOW_SERVICE);
             voiceDirect = "direct".equals(getSharedPreferences("lingya_prefs", MODE_PRIVATE).getString("voiceMode", "edit"));
             voiceDelivered = false;
@@ -211,11 +219,11 @@ public class LingyaAccessibilityService extends AccessibilityService {
             bg.setColor(0xFF171B24);
             panel.setBackground(bg);
 
-            TextView title = new TextView(this);
-            title.setText(voiceDirect ? "语音输入（识别后自动发送）" : "语音输入（识别后可修改再发）");
-            title.setTextColor(0xFFE9E9EF);
-            title.setTextSize(16);
-            panel.addView(title);
+            voiceTitle = new TextView(this);
+            voiceTitle.setText(voiceDirect ? "语音输入（识别后自动发送）" : "语音输入（识别后可修改再发）");
+            voiceTitle.setTextColor(0xFFE9E9EF);
+            voiceTitle.setTextSize(16);
+            panel.addView(voiceTitle);
 
             TextView hint = new TextView(this);
             hint.setText("点下方键盘上的麦克风图标说话（搜狗/讯飞键盘都可以）；识别出的文字会填到下面。");
@@ -242,9 +250,24 @@ public class LingyaAccessibilityService extends AccessibilityService {
             row.setPadding(0, dp(10), 0, 0);
             Button cancelBtn = makeVoiceButton("取消", 0xFF2A3040, 0xFFE9E9EF);
             Button imeBtn = makeVoiceButton("切换输入法", 0xFF2A3040, 0xFFE9E9EF);
+            Button modeBtn = makeVoiceButton("切换模式", 0xFF2A3040, 0xFFE9E9EF);
             Button sendBtn = makeVoiceButton("发送", 0xFF7C6CF0, 0xFFFFFFFF);
             cancelBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { hideVoicePanel(); } });
             imeBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { switchVoiceIme(); } });
+            modeBtn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    voiceDirect = !voiceDirect;
+                    getSharedPreferences("lingya_prefs", MODE_PRIVATE).edit()
+                        .putString("voiceMode", voiceDirect ? "direct" : "edit").apply();
+                    if (voiceTitle != null) voiceTitle.setText(voiceDirect ? "语音输入（识别后自动发送）" : "语音输入（识别后可修改再发）");
+                    toast("语音转文字后：" + (voiceDirect ? "直接发送" : "先编辑再发"));
+                    if (voiceDirect && voiceEdit != null) {
+                        String t = voiceEdit.getText() == null ? "" : voiceEdit.getText().toString().trim();
+                        voiceHandler.removeCallbacks(voiceAutoSend);
+                        if (!t.isEmpty()) voiceHandler.postDelayed(voiceAutoSend, 1800);
+                    }
+                }
+            });
             sendBtn.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     deliverVoice(voiceEdit == null ? "" : voiceEdit.getText().toString());
@@ -252,6 +275,7 @@ public class LingyaAccessibilityService extends AccessibilityService {
             });
             row.addView(cancelBtn);
             row.addView(imeBtn);
+            row.addView(modeBtn);
             row.addView(sendBtn);
             panel.addView(row);
 
@@ -350,6 +374,78 @@ public class LingyaAccessibilityService extends AccessibilityService {
             voiceDelivered = false;
             toast("发送失败：" + e.getMessage());
         }
+    }
+
+    /** 当前页悬浮回复/工具状态卡片，由后台 H5 推送文字。 */
+    public void updateChatOverlay(String text, boolean busy) {
+        String t = text == null ? "" : text.trim();
+        if (t.isEmpty()) { hideChatOverlay(); return; }
+        try {
+            if (chatView == null) {
+                chatWm = (WindowManager) getSystemService(WINDOW_SERVICE);
+                FrameLayout root = new FrameLayout(this);
+                root.setPadding(dp(12), 0, dp(12), 0);
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(dp(14), dp(10), dp(14), dp(10));
+                GradientDrawable bg = new GradientDrawable();
+                bg.setCornerRadius(dp(18));
+                bg.setColor(0xFF171B24);
+                card.setBackground(bg);
+
+                LinearLayout head = new LinearLayout(this);
+                head.setOrientation(LinearLayout.HORIZONTAL);
+                head.setGravity(Gravity.CENTER_VERTICAL);
+                chatTitle = new TextView(this);
+                chatTitle.setText("芽芽");
+                chatTitle.setTextColor(0xFFE9E9EF);
+                chatTitle.setTextSize(15);
+                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+                head.addView(chatTitle, tlp);
+                Button close = makeVoiceButton("×", 0xFF2A3040, 0xFFE9E9EF);
+                close.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { hideChatOverlay(); }
+                });
+                head.addView(close);
+                card.addView(head);
+
+                ScrollView sc = new ScrollView(this);
+                chatText = new TextView(this);
+                chatText.setTextColor(0xFFDFE2EC);
+                chatText.setTextSize(14);
+                chatText.setLineSpacing(dp(2), 1f);
+                chatText.setText(t);
+                sc.addView(chatText);
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(220));
+                card.addView(sc, slp);
+
+                root.addView(card, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+                WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT);
+                lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+                lp.y = dp(70);
+                chatWm.addView(root, lp);
+                chatView = root;
+            }
+            if (chatText != null) chatText.setText(t);
+            if (chatTitle != null) chatTitle.setText(busy ? "芽芽 · 正在处理…" : "芽芽");
+        } catch (Exception e) {
+            hideChatOverlay();
+        }
+    }
+
+    public void hideChatOverlay() {
+        try {
+            if (chatView != null && chatWm != null) chatWm.removeView(chatView);
+        } catch (Exception e) { }
+        chatView = null;
+        chatText = null;
+        chatTitle = null;
     }
 
     @Override
