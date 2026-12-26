@@ -899,6 +899,10 @@ function doPermission(granted) {
   if (!pkg || !perm) { toast('包名和权限都要填'); return; }
   runDoCall('deviceOwnerSetPermission', { package: pkg, permission: perm, granted: granted ? true : false });
 }
+function doKiosk(enter) {
+  if (enter && !confirm('只用于专用机：进入 Kiosk 后手机只能在灵芽里操作。确认现在能退出再继续。')) return;
+  runDoCall(enter ? 'deviceOwnerEnterKiosk' : 'deviceOwnerExitKiosk', {});
+}
 function copyDeviceOwnerCommand() {
   const cmd = (deviceOwnerData && deviceOwnerData.command) || ($('doCommand') && $('doCommand').textContent) || '';
   if (!cmd) { toast('还没有命令'); return; }
