@@ -8,22 +8,38 @@ import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
+import android.provider.Settings;
+import com.self.agentchat.admin.AgentDeviceAdminReceiver;
 
 /** 前台常驻服务：让灵芽进程和后台对话在切换 App 后尽量不被系统回收。 */
 public class LingyaKeepAliveService extends Service {
     private static final String CHANNEL_ID = "lingya_keepalive";
     private static final int NOTIFY_ID = 1001;
     private PowerManager.WakeLock screenLock;
+    private Handler watchdog;
+    private final Runnable watchdogTask = new Runnable() {
+        @Override
+        public void run() {
+            try { keepScreenOnForDeviceOwner(); } catch (Exception e) { }
+            try { ensureWirelessDebuggingForDeviceOwner(); } catch (Exception e) { }
+            if (watchdog != null) watchdog.postDelayed(this, 15000);
+        }
+    };
 
     @Override
     public void onCreate() {
         super.onCreate();
         startAsForeground();
         keepScreenOnForDeviceOwner();
+        watchdog = new Handler(Looper.getMainLooper());
+        watchdog.postDelayed(watchdogTask, 15000);
     }
 
     private void keepScreenOnForDeviceOwner() {
@@ -33,6 +49,11 @@ public class LingyaKeepAliveService extends Service {
             if (screenLock != null && screenLock.isHeld()) return;
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (pm == null) return;
+            if (screenLock != null && screenLock.isHeld()) {
+                if (pm.isInteractive()) return;
+                try { screenLock.release(); } catch (Exception e) { }
+                screenLock = null;
+            }
             screenLock = pm.newWakeLock(
                 PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
                 "Lingya:screenOn");
@@ -41,8 +62,21 @@ public class LingyaKeepAliveService extends Service {
         } catch (Exception e) { }
     }
 
+    private void ensureWirelessDebuggingForDeviceOwner() {
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+            if (dpm == null || !dpm.isDeviceOwnerApp(getPackageName())) return;
+            int on = Settings.Global.getInt(getContentResolver(), "adb_wifi_enabled", -1);
+            if (on == 0) {
+                ComponentName admin = new ComponentName(this, AgentDeviceAdminReceiver.class);
+                dpm.setGlobalSetting(admin, "adb_wifi_enabled", "1");
+            }
+        } catch (Exception e) { }
+    }
+
     @Override
     public void onDestroy() {
+        try { if (watchdog != null) watchdog.removeCallbacks(watchdogTask); } catch (Exception e) { }
         try { if (screenLock != null && screenLock.isHeld()) screenLock.release(); } catch (Exception e) { }
         super.onDestroy();
     }
