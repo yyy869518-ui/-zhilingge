@@ -78,6 +78,42 @@ public class LingyaNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void notificationStatus(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("enabled", LingyaNotificationService.isEnabled(getContext()));
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void notificationState(PluginCall call) {
+        call.resolve(result(LingyaNotificationService.snapshot(getContext())));
+    }
+
+    @PluginMethod
+    public void setNotificationApp(PluginCall call) {
+        LingyaNotificationService.setAppAllowed(getContext(), call.getString("pkg", ""), call.getBoolean("allowed", false));
+        call.resolve(result("OK: 通知开关已保存"));
+    }
+
+    @PluginMethod
+    public void clearNotifications(PluginCall call) {
+        LingyaNotificationService.clearRecent(getContext());
+        call.resolve(result("OK: 已清空通知"));
+    }
+
+    @PluginMethod
+    public void openNotificationSettings(PluginCall call) {
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("打开通知读取设置失败：" + e.getMessage());
+        }
+    }
+
+    @PluginMethod
     public void setWhitelist(PluginCall call) {
         boolean on = call.getBoolean("on", false);
         String raw = call.getString("packages", "");
