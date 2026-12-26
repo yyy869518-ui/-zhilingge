@@ -1,12 +1,15 @@
 package com.self.agentchat;
 
 import android.accessibilityservice.AccessibilityService;
+import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.admin.DevicePolicyManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.os.Build;
 import android.provider.Settings;
 import com.self.agentchat.admin.AgentDeviceAdminReceiver;
 import android.text.TextUtils;
@@ -187,6 +190,58 @@ public class LingyaNativePlugin extends Plugin {
             doAudit((hidden ? "隐藏 App " : "恢复 App ") + pkg.trim());
             call.resolve(result(ok ? ("OK: " + (hidden ? "已隐藏 " : "已恢复 ") + pkg.trim()) : "ERR: 操作失败"));
         } catch (Exception e) { call.resolve(result("ERR: " + e.getMessage())); }
+    }
+
+    @PluginMethod
+    public void deviceOwnerEnterKiosk(PluginCall call) {
+        try {
+            if (!isDeviceOwner()) { call.resolve(result("ERR: 尚未激活 Device Owner")); return; }
+            DevicePolicyManager dpm = (DevicePolicyManager) getContext().getSystemService(Context.DEVICE_POLICY_SERVICE);
+            ComponentName admin = new ComponentName(getContext(), AgentDeviceAdminReceiver.class);
+            dpm.setLockTaskPackages(admin, new String[]{getContext().getPackageName()});
+            Activity act = getActivity();
+            if (act == null) { call.resolve(result("ERR: 当前没有前台 Activity")); return; }
+            act.runOnUiThread(new Runnable() {
+                @Override public void run() { try { act.startLockTask(); } catch (Exception e) { } }
+            });
+            doAudit("进入 Kiosk");
+            call.resolve(result("OK: 已进入 Kiosk（在设置页点退出 Kiosk）"));
+        } catch (Exception e) { call.resolve(result("ERR: " + e.getMessage())); }
+    }
+
+    @PluginMethod
+    public void deviceOwnerExitKiosk(PluginCall call) {
+        try {
+            Activity act = getActivity();
+            if (act != null) {
+                act.runOnUiThread(new Runnable() {
+                    @Override public void run() { try { act.stopLockTask(); } catch (Exception e) { } }
+                });
+            }
+            try {
+                DevicePolicyManager dpm = (DevicePolicyManager) getContext().getSystemService(Context.DEVICE_POLICY_SERVICE);
+                ComponentName admin = new ComponentName(getContext(), AgentDeviceAdminReceiver.class);
+                if (dpm != null && dpm.isDeviceOwnerApp(getContext().getPackageName())) {
+                    dpm.setLockTaskPackages(admin, new String[]{});
+                }
+            } catch (Exception e) { }
+            doAudit("退出 Kiosk");
+            call.resolve(result("OK: 已退出 Kiosk"));
+        } catch (Exception e) { call.resolve(result("ERR: " + e.getMessage())); }
+    }
+
+    @PluginMethod
+    public void deviceOwnerKioskStatus(PluginCall call) {
+        JSObject o = new JSObject();
+        try {
+            ActivityManager am = (ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE);
+            int state = (Build.VERSION.SDK_INT >= 23 && am != null) ? am.getLockTaskModeState() : 0;
+            o.put("inKiosk", state != ActivityManager.LOCK_TASK_MODE_NONE);
+            o.put("state", state);
+        } catch (Exception e) {
+            o.put("error", e.getMessage());
+        }
+        call.resolve(o);
     }
 
     @PluginMethod
