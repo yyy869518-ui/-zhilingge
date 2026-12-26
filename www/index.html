@@ -216,7 +216,10 @@ h3:first-of-type{margin-top:8px}
     <div id="notifList" class="hint"></div>
     <div class="hint">先做只读提醒，不自动操作通知；按 App 开关，银行/支付/验证器类默认跳过。通知内容只存本机。</div>
     <div class="hint">读屏 / 点按 / 滑动需要系统「无障碍」权限（开启时系统会警告）。银行、支付、验证器等默认不读不操作；密码输入框会自动跳过。当前是手动测试；AI 自动操作下一步接入。</div>
-    <div class="row"><button class="btn ghost" onclick="phoneRead()">读取当前屏幕</button></div>
+    <div class="row">
+      <button class="btn ghost" onclick="phoneRead()">读取当前屏幕</button>
+      <button class="btn ghost" onclick="phoneOcr()">本地 OCR 当前屏幕</button>
+    </div>
     <div class="row"><input id="phoneClickText" class="grow" placeholder="要点击的文字…"><button class="btn small" onclick="phoneClick()">点按</button></div>
     <div class="row">
       <button class="btn ghost small" onclick="phoneAction('back')">返回</button>
