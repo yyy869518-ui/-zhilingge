@@ -39,6 +39,10 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions;
 import java.io.OutputStream;
 
 public class LingyaAccessibilityService extends AccessibilityService {
@@ -228,6 +232,73 @@ public class LingyaAccessibilityService extends AccessibilityService {
 
     private void toast(String s) {
         Toast.makeText(this, s == null ? "" : s, Toast.LENGTH_SHORT).show();
+    }
+
+    public interface OcrCallback { void onResult(String text); }
+
+    /** 无障碍静态截屏 + 本地中文 OCR，不接 MediaProjection、不花钱。 */
+    public void ocrCurrentScreen(final OcrCallback cb) {
+        if (Build.VERSION.SDK_INT < 30) { cb.onResult("ERR: 系统版本不支持一键截屏"); return; }
+        final boolean ballWas = overlayView != null;
+        try {
+            hideVoicePanel();
+            hideChatOverlay();
+            if (ballWas) hideOverlay();
+            takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new AccessibilityService.TakeScreenshotCallback() {
+                @Override public void onSuccess(AccessibilityService.ScreenshotResult result) {
+                    Bitmap copy = null;
+                    try {
+                        Bitmap bmp = Bitmap.wrapHardwareBuffer(result.getHardwareBuffer(), result.getColorSpace());
+                        if (bmp != null) copy = bmp.copy(Bitmap.Config.ARGB_8888, false);
+                    } catch (Exception e) {
+                        copy = null;
+                    } finally {
+                        try { if (result.getHardwareBuffer() != null) result.getHardwareBuffer().close(); } catch (Exception e) { }
+                    }
+                    if (copy == null) {
+                        if (ballWas) showOverlay();
+                        cb.onResult("ERR: 截屏失败");
+                        return;
+                    }
+                    try {
+                        final Bitmap image = copy;
+                        final TextRecognizer rec = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build());
+                        rec.process(InputImage.fromBitmap(image, 0))
+                            .addOnSuccessListener(new com.google.android.gms.tasks.OnSuccessListener<com.google.mlkit.vision.text.Text>() {
+                                @Override public void onSuccess(com.google.mlkit.vision.text.Text text) {
+                                    String out = text == null ? "" : text.getText();
+                                    if (out == null) out = "";
+                                    out = out.trim();
+                                    if (out.length() > 5000) out = out.substring(0, 5000);
+                                    if (ballWas) showOverlay();
+                                    cb.onResult(out.isEmpty() ? "ERR: 没识别到文字" : ("OK: 本地 OCR\n" + out));
+                                    try { rec.close(); } catch (Exception e) { }
+                                    try { image.recycle(); } catch (Exception e) { }
+                                }
+                            })
+                            .addOnFailureListener(new com.google.android.gms.tasks.OnFailureListener() {
+                                @Override public void onFailure(Exception e) {
+                                    if (ballWas) showOverlay();
+                                    cb.onResult("ERR: OCR 失败：" + e.getMessage());
+                                    try { rec.close(); } catch (Exception ex) { }
+                                    try { image.recycle(); } catch (Exception ex) { }
+                                }
+                            });
+                    } catch (Exception e) {
+                        if (ballWas) showOverlay();
+                        try { copy.recycle(); } catch (Exception ex) { }
+                        cb.onResult("ERR: OCR 失败：" + e.getMessage());
+                    }
+                }
+                @Override public void onFailure(int errorCode) {
+                    if (ballWas) showOverlay();
+                    cb.onResult("ERR: 截屏失败（" + errorCode + "）");
+                }
+            });
+        } catch (Exception e) {
+            if (ballWas) showOverlay();
+            cb.onResult("ERR: OCR 失败：" + e.getMessage());
+        }
     }
 
     public boolean voicePanelVisible() { return voiceView != null; }
