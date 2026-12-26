@@ -37,12 +37,8 @@ public class LingyaAccessibilityService extends AccessibilityService {
     public static volatile boolean paused = false;
     private View overlayView;
     private WindowManager overlayWm;
-    private View menuView;
-    private WindowManager menuWm;
     private TextView ballView;
     private GradientDrawable ballBg;
-    private final Handler uiHandler = new Handler(Looper.getMainLooper());
-    private final Runnable hideMenuTask = new Runnable() { @Override public void run() { hideMenu(); } };
 
     // 银行、支付、验证器、主流密码管理器：不读屏、不点击、不滑动。
     private static final String[] BLOCKED_PACKAGES = {
@@ -82,12 +78,12 @@ public class LingyaAccessibilityService extends AccessibilityService {
                 PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
             lp.x = (int) (10 * density);
-            // 单击：展开/收起小菜单；长按：只做语音输入。
+            // 悬浮球只做语音对话入口：单击或长按都打开语音输入，没有菜单。
             ballView.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { toggleMenu(); }
+                @Override public void onClick(View v) { startVoice(); }
             });
             ballView.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override public boolean onLongClick(View v) { hideMenu(); startVoice(); return true; }
+                @Override public boolean onLongClick(View v) { startVoice(); return true; }
             });
             overlayWm.addView(ballView, lp);
             overlayView = ballView;
@@ -95,8 +91,6 @@ public class LingyaAccessibilityService extends AccessibilityService {
     }
 
     public void hideOverlay() {
-        hideMenu();
-        uiHandler.removeCallbacks(hideMenuTask);
         try {
             if (overlayView != null && overlayWm != null) overlayWm.removeView(overlayView);
         } catch (Exception e) { }
@@ -109,96 +103,6 @@ public class LingyaAccessibilityService extends AccessibilityService {
         if (ballView == null || ballBg == null) return;
         ballView.setText(paused ? "停" : "芽");
         ballBg.setColor(paused ? 0xFFF85149 : 0xFF1F6B4A);
-    }
-
-    private void toggleMenu() {
-        if (menuView != null) hideMenu(); else showMenu();
-    }
-
-    private void showMenu() {
-        if (menuView != null) return;
-        try {
-            final float density = getResources().getDisplayMetrics().density;
-            LinearLayout box = new LinearLayout(this);
-            box.setOrientation(LinearLayout.VERTICAL);
-            box.setGravity(Gravity.CENTER);
-            // 固定第 1 个：停止/继续；第 2 个：回灵芽。
-            addMenuButton(box, paused ? "继续" : "停止", paused ? 0xFF1F6B4A : 0xFFF85149, new Runnable() {
-                @Override public void run() {
-                    paused = !paused; refreshBall(); hideMenu();
-                    Toast.makeText(LingyaAccessibilityService.this, paused ? "已停止手机操作" : "已恢复手机操作", Toast.LENGTH_SHORT).show();
-                }
-            });
-            addMenuButton(box, "回灵芽", 0xFF2A5F8A, new Runnable() {
-                @Override public void run() { hideMenu(); openLingya(); }
-            });
-            SharedPreferences prefs = getSharedPreferences("lingya_prefs", MODE_PRIVATE);
-            final String s1 = prefs.getString("shortcut1", "none");
-            final String s2 = prefs.getString("shortcut2", "none");
-            if (isShortcut(s1)) addMenuButton(box, shortcutLabel(s1), 0xFF4B5563, new Runnable() {
-                @Override public void run() { hideMenu(); runShortcut(s1); }
-            });
-            if (isShortcut(s2)) addMenuButton(box, shortcutLabel(s2), 0xFF4B5563, new Runnable() {
-                @Override public void run() { hideMenu(); runShortcut(s2); }
-            });
-            menuWm = (WindowManager) getSystemService(WINDOW_SERVICE);
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-                PixelFormat.TRANSLUCENT);
-            lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
-            lp.x = (int) (66 * density);
-            menuWm.addView(box, lp);
-            menuView = box;
-            uiHandler.removeCallbacks(hideMenuTask);
-            uiHandler.postDelayed(hideMenuTask, 6000);
-        } catch (Exception e) { menuView = null; }
-    }
-
-    private void addMenuButton(LinearLayout box, String label, int bgColor, final Runnable action) {
-        float density = getResources().getDisplayMetrics().density;
-        TextView b = new TextView(this);
-        b.setText(label);
-        b.setTextColor(Color.WHITE);
-        b.setTextSize(12);
-        b.setGravity(Gravity.CENTER);
-        GradientDrawable g = new GradientDrawable();
-        g.setShape(GradientDrawable.OVAL);
-        g.setColor(bgColor);
-        b.setBackground(g);
-        int size = (int) (54 * density);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-        lp.topMargin = (int) (8 * density);
-        b.setLayoutParams(lp);
-        b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { action.run(); } });
-        box.addView(b);
-    }
-
-    private void hideMenu() {
-        uiHandler.removeCallbacks(hideMenuTask);
-        try {
-            if (menuView != null && menuWm != null) menuWm.removeView(menuView);
-        } catch (Exception e) { }
-        menuView = null;
-        menuWm = null;
-    }
-
-    private boolean isShortcut(String s) { return s != null && !"none".equals(s) && !s.isEmpty(); }
-
-    private String shortcutLabel(String s) {
-        if ("screenshot".equals(s)) return "截屏";
-        if ("back".equals(s)) return "返回";
-        if ("home".equals(s)) return "主页";
-        if ("recents".equals(s)) return "最近";
-        return "";
-    }
-
-    private void runShortcut(String s) {
-        if ("screenshot".equals(s)) { takeScreenshotNow(); return; }
-        if ("back".equals(s)) performGlobalAction(GLOBAL_ACTION_BACK);
-        else if ("home".equals(s)) performGlobalAction(GLOBAL_ACTION_HOME);
-        else if ("recents".equals(s)) performGlobalAction(GLOBAL_ACTION_RECENTS);
     }
 
     private void takeScreenshotNow() {
@@ -249,13 +153,6 @@ public class LingyaAccessibilityService extends AccessibilityService {
             try { if (os != null) os.close(); } catch (Exception e) { }
             try { bmp.recycle(); } catch (Exception e) { }
         }
-    }
-
-    private void openLingya() {
-        try {
-            Intent i = getPackageManager().getLaunchIntentForPackage(getPackageName());
-            if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }
-        } catch (Exception e) { }
     }
 
     private void startVoice() {
