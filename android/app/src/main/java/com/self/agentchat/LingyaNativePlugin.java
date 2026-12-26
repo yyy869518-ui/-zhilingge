@@ -78,6 +78,30 @@ public class LingyaNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void startRecording(PluginCall call) {
+        try {
+            Intent i = new Intent(getContext(), LingyaRecordActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve(result("OK: 请在系统弹窗点开始录制"));
+        } catch (Exception e) {
+            call.reject("打开录屏授权失败：" + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void stopRecording(PluginCall call) {
+        try {
+            Intent i = new Intent(getContext(), LingyaRecordService.class);
+            i.setAction(LingyaRecordService.ACTION_STOP);
+            getContext().startService(i);
+            call.resolve(result("OK: 正在停止录屏"));
+        } catch (Exception e) {
+            call.reject("停止录屏失败：" + e.getMessage());
+        }
+    }
+
+    @PluginMethod
     public void ocrScreen(PluginCall call) {
         if (LingyaAccessibilityService.instance == null) {
             call.resolve(result("ERR: 无障碍服务未开启"));
