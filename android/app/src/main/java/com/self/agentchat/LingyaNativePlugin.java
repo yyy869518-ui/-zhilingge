@@ -115,6 +115,50 @@ public class LingyaNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void screenshot(PluginCall call) {
+        if (LingyaAccessibilityService.instance == null) {
+            JSObject o = new JSObject(); o.put("result", "ERR: 无障碍服务未开启"); call.resolve(o); return;
+        }
+        LingyaAccessibilityService.instance.captureScreenshotData(new LingyaAccessibilityService.ShotCallback() {
+            @Override public void onResult(String image, String error) {
+                JSObject o = new JSObject();
+                if (error != null || image == null) {
+                    o.put("result", "ERR: " + (error == null ? "截屏失败" : error));
+                } else {
+                    o.put("result", "OK: 已截屏");
+                    o.put("image", image);
+                }
+                call.resolve(o);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void tapXY(PluginCall call) {
+        int x = call.getInt("x", 0);
+        int y = call.getInt("y", 0);
+        call.resolve(result(LingyaAccessibilityService.tapAt(x, y)));
+    }
+
+    @PluginMethod
+    public void longPress(PluginCall call) {
+        int x = call.getInt("x", 0);
+        int y = call.getInt("y", 0);
+        int ms = call.getInt("ms", 800);
+        call.resolve(result(LingyaAccessibilityService.longPressAt(x, y, ms)));
+    }
+
+    @PluginMethod
+    public void inputText(PluginCall call) {
+        call.resolve(result(LingyaAccessibilityService.inputText(call.getString("text", ""))));
+    }
+
+    @PluginMethod
+    public void dumpControls(PluginCall call) {
+        call.resolve(result(LingyaAccessibilityService.dumpControls()));
+    }
+
+    @PluginMethod
     public void notificationStatus(PluginCall call) {
         JSObject o = new JSObject();
         o.put("enabled", LingyaNotificationService.isEnabled(getContext()));
