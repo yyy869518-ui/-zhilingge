@@ -828,6 +828,16 @@ async function phoneOcr() {
     $('phoneOut').textContent = m; phoneLog('本地 OCR', m);
   }
 }
+async function startRecording() {
+  const p = nativeLingya(); if (!p || !p.startRecording) { toast('手机端才可用'); return; }
+  try { const r = await p.startRecording(); toast((r && r.result) || '请在系统弹窗点开始录制', 3500); }
+  catch (e) { toast('打开录屏失败：' + ((e && e.message) || e)); }
+}
+async function stopRecording() {
+  const p = nativeLingya(); if (!p || !p.stopRecording) { toast('手机端才可用'); return; }
+  try { const r = await p.stopRecording(); toast((r && r.result) || '正在停止录屏'); }
+  catch (e) { toast('停止录屏失败：' + ((e && e.message) || e)); }
+}
 async function phoneClick() {
   const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
   const t = ($('phoneClickText').value || '').trim(); if (!t) { toast('填要点击的文字'); return; }
