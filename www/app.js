@@ -864,11 +864,40 @@ async function refreshDeviceOwner() {
     deviceOwnerData = r || {};
     if (st) st.textContent = 'Device Owner：' + (r.deviceOwner ? '已激活' : '未启用') +
       (r.adminActive ? ' · 设备管理器已激活' : ' · 设备管理器未激活') +
-      '（当前手机是 A 档普通模式）';
+      (r.deviceOwner ? '（当前手机是 B 档 Device Owner）' : '（当前手机是 A 档普通模式）');
     if (cmd) cmd.textContent = r.command || '';
+    const ctl = $('doControls');
+    if (ctl) ctl.style.display = r.deviceOwner ? 'block' : 'none';
+    const aud = $('doAudit');
+    if (aud) aud.textContent = r.audit ? ('B 档操作记录：\n' + r.audit) : '';
   } catch (e) {
     if (st) st.textContent = 'Device Owner 状态读取失败：' + ((e && e.message) || e);
   }
+}
+async function runDoCall(method, args) {
+  const p = nativeLingya();
+  if (!p || !p[method]) { toast('手机端才可用'); return; }
+  try {
+    const r = await p[method](args || {});
+    const msg = (r && r.result) || '完成';
+    const out = $('doOut'); if (out) out.textContent = msg;
+    toast(msg, 3000);
+    refreshDeviceOwner();
+  } catch (e) {
+    toast('B 档操作失败：' + ((e && e.message) || e), 3500);
+  }
+}
+function doUninstallBlock(blocked) { runDoCall('deviceOwnerSetUninstallBlocked', { blocked: blocked ? true : false }); }
+function doHide(hidden) {
+  const pkg = (($('doPkg') && $('doPkg').value) || '').trim();
+  if (!pkg) { toast('填要隐藏/恢复的包名'); return; }
+  runDoCall('deviceOwnerSetAppHidden', { package: pkg, hidden: hidden ? true : false });
+}
+function doPermission(granted) {
+  const pkg = (($('doPkgPerm') && $('doPkgPerm').value) || '').trim();
+  const perm = (($('doPerm') && $('doPerm').value) || '').trim();
+  if (!pkg || !perm) { toast('包名和权限都要填'); return; }
+  runDoCall('deviceOwnerSetPermission', { package: pkg, permission: perm, granted: granted ? true : false });
 }
 function copyDeviceOwnerCommand() {
   const cmd = (deviceOwnerData && deviceOwnerData.command) || ($('doCommand') && $('doCommand').textContent) || '';
