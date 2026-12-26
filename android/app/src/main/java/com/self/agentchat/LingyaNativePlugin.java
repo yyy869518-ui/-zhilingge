@@ -78,6 +78,49 @@ public class LingyaNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setWhitelist(PluginCall call) {
+        boolean on = call.getBoolean("on", false);
+        String raw = call.getString("packages", "");
+        String normalized = normalizeWhitelist(raw);
+        getContext().getSharedPreferences("lingya_prefs", Context.MODE_PRIVATE).edit()
+            .putBoolean("whitelistOn", on)
+            .putString("whitelist", normalized).apply();
+        call.resolve(result("OK: 白名单已保存"));
+    }
+
+    private String normalizeWhitelist(String raw) {
+        if (raw == null) raw = "";
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<String>();
+        String[] parts = raw.split("[,，;；\\n]+");
+        PackageManager pm = getContext().getPackageManager();
+        Intent main = new Intent(Intent.ACTION_MAIN, null);
+        main.addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> apps = pm.queryIntentActivities(main, 0);
+        for (String part : parts) {
+            String token = part.trim();
+            if (token.isEmpty()) continue;
+            if (token.indexOf(".") >= 0) { out.add(token); continue; }
+            boolean found = false;
+            for (ResolveInfo ri : apps) {
+                CharSequence label = ri.loadLabel(pm);
+                String lbl = label == null ? "" : label.toString();
+                if (lbl.equalsIgnoreCase(token) || lbl.contains(token)) {
+                    out.add(ri.activityInfo.packageName);
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) out.add(token);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String s : out) {
+            if (sb.length() > 0) sb.append(',');
+            sb.append(s);
+        }
+        return sb.toString();
+    }
+
+    @PluginMethod
     public void gestureAudit(PluginCall call) {
         call.resolve(result(LingyaAccessibilityService.gestureAudit()));
     }
