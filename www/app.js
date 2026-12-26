@@ -772,8 +772,8 @@ function renderNotifications() {
     const allowed = notifData.allowed || [];
     apps.innerHTML = notifData.seen.length ? notifData.seen.map(function (a) {
       const on = allowed.indexOf(a.pkg) >= 0;
-      return '<div class="row" style="margin:4px 0"><span class="grow">' + esc(a.label || a.pkg) + '</span>' +
-        '<button class="btn ghost small" onclick="toggleNotifApp(\'' + encodeURIComponent(a.pkg) + '\', ' + (!on) + ')">' + (on ? '禁止' : '允许') + '</button></div>';
+      return '<div class="row" style="margin:4px 0"><button class="btn ghost small" onclick="toggleNotifApp(\'' + encodeURIComponent(a.pkg) + '\', ' + (!on) + ')">' + (on ? '禁止' : '允许') + '</button>' +
+        '<span class="grow" style="margin-left:8px">' + esc(a.label || a.pkg) + '</span></div>';
     }).join('') : '（还没有收到通知。先在系统里开启通知读取，再让 App 发一条通知。）';
   }
   if (list) {
