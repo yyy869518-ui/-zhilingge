@@ -78,6 +78,19 @@ public class LingyaNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void ocrScreen(PluginCall call) {
+        if (LingyaAccessibilityService.instance == null) {
+            call.resolve(result("ERR: 无障碍服务未开启"));
+            return;
+        }
+        LingyaAccessibilityService.instance.ocrCurrentScreen(new LingyaAccessibilityService.OcrCallback() {
+            @Override public void onResult(String text) {
+                call.resolve(result(text));
+            }
+        });
+    }
+
+    @PluginMethod
     public void notificationStatus(PluginCall call) {
         JSObject o = new JSObject();
         o.put("enabled", LingyaNotificationService.isEnabled(getContext()));
