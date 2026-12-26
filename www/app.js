@@ -163,8 +163,10 @@ async function runPhoneTool(name, args) {
     else if (name === 'phone_global') { r = await p.global({ action: String((args && args.action) || 'back') }); await sleep(700); }
     else if (name === 'phone_open_app') { r = await p.openApp({ name: String((args && args.name) || '') }); await sleep(1300); }
     else return 'ERR: 未知手机工具 ' + name;
-    return (r && r.result) || '';
-  } catch (e) { return 'ERR: ' + ((e && e.message) || e); }
+    const out = (r && r.result) || '';
+    aiPhoneLog(name, out);
+    return out;
+  } catch (e) { const err = 'ERR: ' + ((e && e.message) || e); aiPhoneLog(name, err); return err; }
 }
 
 function renderChat() {
@@ -681,6 +683,30 @@ function renderPhoneAudit() {
     return new Date(x.ts).toLocaleTimeString('zh-CN') + ' · ' + esc(x.action) + ' → ' + esc(x.result.slice(0, 100));
   }).join('<br>') : '（还没有）';
 }
+function aiPhoneLog(action, result) {
+  try {
+    let a = jget('lingya.aiPhoneAudit', []);
+    a.unshift({ ts: Date.now(), action: String(action || ''), result: String(result || '').slice(0, 300) });
+    jset('lingya.aiPhoneAudit', a.slice(0, 80)); renderAiPhoneAudit();
+  } catch (e) { }
+}
+function renderAiPhoneAudit() {
+  const el = $('aiPhoneAudit'); if (!el) return;
+  const a = jget('lingya.aiPhoneAudit', []);
+  el.innerHTML = a.length ? a.slice(0, 8).map(function (x) {
+    return new Date(x.ts).toLocaleTimeString('zh-CN') + ' · ' + esc(x.action) + ' → ' + esc(x.result.slice(0, 100));
+  }).join('<br>') : '（还没有）';
+}
+async function renderGestureAudit() {
+  const el = $('gestureAudit'); if (!el) return;
+  const p = nativeLingya();
+  if (!p || !p.gestureAudit) { el.textContent = '（手机端才可用）'; return; }
+  try {
+    const r = await p.gestureAudit();
+    const t = String((r && r.result) || '').trim();
+    el.textContent = t || '（还没有）';
+  } catch (e) { el.textContent = '（读取失败）'; }
+}
 async function phoneStatus() {
   const el = $('phoneStatus'); if (!el) return;
   const p = nativeLingya();
@@ -751,7 +777,7 @@ function renderSettings() {
   renderApiList();
   const sn = $('sName'); if (sn) sn.value = settings.name || '芽芽';
   const sm = $('sMaster'); if (sm) sm.value = settings.master || '主人';
-  phoneStatus(); renderPhoneAudit(); refreshPhoneToolsBtn();
+  phoneStatus(); renderPhoneAudit(); renderAiPhoneAudit(); renderGestureAudit(); refreshPhoneToolsBtn();
   refreshPhoneRoundButtons();
 }
 function savePersona() {
