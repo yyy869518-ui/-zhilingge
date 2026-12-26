@@ -80,7 +80,7 @@ function buildMessages(conv) {
   sys += '\n' + (mem ? '以下是你记得的事（来自长期记忆，真实但可能过时；不确定就别说死；不要编造记忆之外的事）：\n' + mem
     : '你现在还没有长期记忆，不要假装记得以前聊过的事。');
   sys += '\n关于敏感信息：密码、证件号、银行卡、健康、住址、手机号、他人隐私等不要写进长期记忆；如果用户给你这类信息，只简短提醒一句。';
-  if (phoneToolsActive()) sys += '\n你可以使用手机工具：phone_read_screen（读屏）、phone_click_text（按文字点按）、phone_swipe（滑动）、phone_global（返回/主页/最近任务）、phone_open_app（打开 App）。每次操作前先读屏确认；受保护的银行/支付/验证器 App 和密码框会被拒绝；以工具返回结果为准，失败/被拒绝要如实告诉用户；做完要简要汇报。手机任务要利落：先读屏、再操作，完成后直接汇报，不要反复读同一屏或重复同一操作；重复的工具调用会被系统跳过；初始额度 ' + roundSetting() + ' 轮；不够时系统会弹窗问用户是否追加、最多累计 24 轮，能用更少轮就结束。';
+  if (phoneToolsActive()) sys += '\n你可以使用手机工具：phone_read_screen（读屏）、phone_click_text（按文字点按）、phone_swipe（滑动）、phone_global（返回/主页/最近任务）、phone_open_app（打开 App）、phone_ocr_screen（本地 OCR 识别屏幕文字）。每次操作前先读屏确认；受保护的银行/支付/验证器 App 和密码框会被拒绝；以工具返回结果为准，失败/被拒绝要如实告诉用户；做完要简要汇报。手机任务要利落：先读屏、再操作，完成后直接汇报，不要反复读同一屏或重复同一操作；重复的工具调用会被系统跳过；初始额度 ' + roundSetting() + ' 轮；不够时系统会弹窗问用户是否追加、最多累计 24 轮，能用更少轮就结束。';
   const list = [{ role: 'system', content: sys }];
   conv.messages.filter(function (m) { return m.content && !(m.role === 'assistant' && m.content === ''); })
     .slice(-30).forEach(function (m) { list.push({ role: m.role, content: m.content }); });
@@ -99,9 +99,10 @@ const PHONE_TOOL_DEFS = [
   { type: 'function', function: { name: 'phone_click_text', description: '在当前手机界面点按包含指定文字的控件。', parameters: { type: 'object', properties: { text: { type: 'string', description: '界面上的原文文字' } }, required: ['text'] } } },
   { type: 'function', function: { name: 'phone_swipe', description: '在当前手机界面向某个方向滑动。', parameters: { type: 'object', properties: { direction: { type: 'string', enum: ['up', 'down', 'left', 'right'] } }, required: ['direction'] } } },
   { type: 'function', function: { name: 'phone_global', description: '执行手机全局操作：返回 / 主页 / 最近任务。', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['back', 'home', 'recents'] } }, required: ['action'] } } },
-  { type: 'function', function: { name: 'phone_open_app', description: '按应用名称或包名打开一个 App（例如 设置、备忘录、微信）。', parameters: { type: 'object', properties: { name: { type: 'string', description: 'App 名称（系统显示名）或包名' } }, required: ['name'] } } }
+  { type: 'function', function: { name: 'phone_open_app', description: '按应用名称或包名打开一个 App（例如 设置、备忘录、微信）。', parameters: { type: 'object', properties: { name: { type: 'string', description: 'App 名称（系统显示名）或包名' } }, required: ['name'] } } },
+  { type: 'function', function: { name: 'phone_ocr_screen', description: '用本地 OCR 识别当前手机屏幕上的文字；免费、离线，适合控件读不到文字或需要看图片里的文字时。', parameters: { type: 'object', properties: {}, required: [] } } }
 ];
-const PHONE_TOOL_NAME = { phone_read_screen: '读屏', phone_click_text: '点按', phone_swipe: '滑动', phone_global: '全局操作', phone_open_app: '打开 App' };
+const PHONE_TOOL_NAME = { phone_read_screen: '读屏', phone_click_text: '点按', phone_swipe: '滑动', phone_global: '全局操作', phone_open_app: '打开 App', phone_ocr_screen: '本地 OCR' };
 let pendingVoiceCommand = null;
 let moreRoundsResolve = null;
 function roundSetting() { const n = Number(settings.phoneRounds); return [8, 16, 24].indexOf(n) >= 0 ? n : 8; }
@@ -162,6 +163,7 @@ async function runPhoneTool(name, args) {
     else if (name === 'phone_swipe') { r = await p.swipe({ direction: String((args && args.direction) || 'up') }); await sleep(700); }
     else if (name === 'phone_global') { r = await p.global({ action: String((args && args.action) || 'back') }); await sleep(700); }
     else if (name === 'phone_open_app') { r = await p.openApp({ name: String((args && args.name) || '') }); await sleep(1300); }
+    else if (name === 'phone_ocr_screen') { r = await p.ocrScreen(); }
     else return 'ERR: 未知手机工具 ' + name;
     const out = (r && r.result) || '';
     aiPhoneLog(name, out);
@@ -814,6 +816,17 @@ async function phoneOpenAccessibility() {
 async function phoneRead() {
   const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
   try { const r = await p.readScreen(); $('phoneOut').textContent = r.result || ''; phoneLog('读屏', r.result || ''); } catch (e) { const m = '读取失败：' + ((e && e.message) || e); $('phoneOut').textContent = m; phoneLog('读屏', m); }
+}
+async function phoneOcr() {
+  const p = nativeLingya(); if (!p || !p.ocrScreen) { toast('手机端才可用'); return; }
+  try {
+    const r = await p.ocrScreen();
+    $('phoneOut').textContent = (r && r.result) || '';
+    phoneLog('本地 OCR', (r && r.result) || '');
+  } catch (e) {
+    const m = 'OCR 失败：' + ((e && e.message) || e);
+    $('phoneOut').textContent = m; phoneLog('本地 OCR', m);
+  }
 }
 async function phoneClick() {
   const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
