@@ -749,6 +749,52 @@ function saveWhitelist() {
   settings.whitelist = (($('whitelistInput') && $('whitelistInput').value) || '').trim(); saveSettings(); pushWhitelist();
   toast('白名单已保存');
 }
+let notifData = { enabled: false, seen: [], items: [], allowed: [], audit: '' };
+async function openNotificationSettings() {
+  const p = nativeLingya(); if (!p || !p.openNotificationSettings) { toast('手机端才可用'); return; }
+  try { await p.openNotificationSettings(); } catch (e) { toast('打开失败：' + ((e && e.message) || e)); }
+}
+async function refreshNotifications() {
+  const p = nativeLingya(); const st = $('notifStatus'); if (!p || !p.notificationState) { if (st) st.textContent = '通知读取：原生插件不可用'; return; }
+  try {
+    const r = await p.notificationState();
+    notifData = JSON.parse((r && r.result) || '{}');
+    if (!Array.isArray(notifData.seen)) notifData.seen = [];
+    if (!Array.isArray(notifData.items)) notifData.items = [];
+    if (!Array.isArray(notifData.allowed)) notifData.allowed = [];
+    renderNotifications();
+  } catch (e) { if (st) st.textContent = '通知读取状态失败：' + ((e && e.message) || e); }
+}
+function renderNotifications() {
+  const st = $('notifStatus'), apps = $('notifApps'), list = $('notifList');
+  if (st) st.textContent = '通知读取权限：' + (notifData.enabled ? '已开启' : '未开启') + ' · 仅只读提醒';
+  if (apps) {
+    const allowed = notifData.allowed || [];
+    apps.innerHTML = notifData.seen.length ? notifData.seen.map(function (a) {
+      const on = allowed.indexOf(a.pkg) >= 0;
+      return '<div class="row" style="margin:4px 0"><span class="grow">' + esc(a.label || a.pkg) + '</span>' +
+        '<button class="btn ghost small" onclick="toggleNotifApp(\'' + encodeURIComponent(a.pkg) + '\', ' + (!on) + ')">' + (on ? '禁止' : '允许') + '</button></div>';
+    }).join('') : '（还没有收到通知。先在系统里开启通知读取，再让 App 发一条通知。）';
+  }
+  if (list) {
+    const items = (notifData.items || []).slice(-8).reverse();
+    let h = items.length ? items.map(function (x) {
+      return '<div style="margin:4px 0">' + new Date(x.time).toLocaleTimeString('zh-CN') + ' · ' + esc(x.label || x.pkg) + (x.title ? ' · ' + esc(x.title) : '') + (x.text ? '：' + esc(x.text) : '') + '</div>';
+    }).join('') : '（还没有通知内容）';
+    if (notifData.audit) h += '<div style="margin-top:8px;color:#6f7484">审计：' + esc(String(notifData.audit).split('\n').slice(0, 5).join(' / ')) + '</div>';
+    list.innerHTML = h;
+  }
+}
+async function toggleNotifApp(pkgEncoded, allowed) {
+  const pkg = decodeURIComponent(pkgEncoded || '');
+  const p = nativeLingya(); if (!p || !p.setNotificationApp) return;
+  try { await p.setNotificationApp({ pkg: pkg, allowed: !!allowed }); await refreshNotifications(); toast(allowed ? '已允许读取这个 App 的通知' : '已禁止读取这个 App 的通知'); }
+  catch (e) { toast('保存失败：' + ((e && e.message) || e)); }
+}
+async function clearNotifications() {
+  const p = nativeLingya(); if (!p || !p.clearNotifications) { toast('手机端才可用'); return; }
+  try { await p.clearNotifications(); await refreshNotifications(); toast('通知已清空'); } catch (e) { toast('清空失败'); }
+}
 async function phoneOverlay(on) {
   const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
   try {
@@ -797,7 +843,7 @@ function renderSettings() {
   renderApiList();
   const sn = $('sName'); if (sn) sn.value = settings.name || '芽芽';
   const sm = $('sMaster'); if (sm) sm.value = settings.master || '主人';
-  phoneStatus(); renderPhoneAudit(); renderAiPhoneAudit(); renderGestureAudit(); refreshPhoneToolsBtn(); refreshWhitelist(); pushWhitelist();
+  phoneStatus(); renderPhoneAudit(); renderAiPhoneAudit(); renderGestureAudit(); refreshPhoneToolsBtn(); refreshWhitelist(); pushWhitelist(); refreshNotifications();
   refreshPhoneRoundButtons();
 }
 function savePersona() {
