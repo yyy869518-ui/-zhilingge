@@ -28,6 +28,8 @@ let lastSync = parseInt(localStorage.getItem(SK.lastSync) || '0', 10) || 0;
 let currentId = convs.length ? convs[0].id : null;
 let sending = false, currentAbort = null, syncing = false, syncTimer = null, toastTimer = null;
 let overlayActive = false, overlayUserText = '';
+let pendingShotImages = [];
+let shotCount = 0;
 if (!appState.updatedAt) appState.updatedAt = Date.now();
 if (account && account.url) account.url = String(account.url).replace(/\/+$/, '');
 
@@ -80,7 +82,7 @@ function buildMessages(conv) {
   sys += '\n' + (mem ? '以下是你记得的事（来自长期记忆，真实但可能过时；不确定就别说死；不要编造记忆之外的事）：\n' + mem
     : '你现在还没有长期记忆，不要假装记得以前聊过的事。');
   sys += '\n关于敏感信息：密码、证件号、银行卡、健康、住址、手机号、他人隐私等不要写进长期记忆；如果用户给你这类信息，只简短提醒一句。';
-  if (phoneToolsActive()) sys += '\n你可以使用手机工具：phone_read_screen（读屏）、phone_click_text（按文字点按）、phone_swipe（滑动）、phone_global（返回/主页/最近任务）、phone_open_app（打开 App）、phone_ocr_screen（本地 OCR 识别屏幕文字）。每次操作前先读屏确认；受保护的银行/支付/验证器 App 和密码框会被拒绝；以工具返回结果为准，失败/被拒绝要如实告诉用户；做完要简要汇报。手机任务要利落：先读屏、再操作，完成后直接汇报，不要反复读同一屏或重复同一操作；重复的工具调用会被系统跳过；初始额度 ' + roundSetting() + ' 轮；不够时系统会弹窗问用户是否追加、最多累计 24 轮，能用更少轮就结束。';
+  if (phoneToolsActive()) sys += '\n你可以使用手机工具：phone_read_screen（读屏）、phone_click_text（按文字点按）、phone_swipe（滑动）、phone_global（返回/主页/最近任务）、phone_open_app（打开 App）、phone_ocr_screen（本地 OCR 识别屏幕文字）、phone_screenshot（截屏给视觉模型看）、phone_tap_xy（按坐标点按）、phone_long_press（长按）、phone_input_text（输入文字）、phone_scroll（滚动）、phone_dump_controls（控件坐标列表）。需要看图片或视频画面时用 phone_screenshot；坐标拿不准就先用 phone_dump_controls。每次操作前先读屏确认；受保护的银行/支付/验证器 App 和密码框会被拒绝；以工具返回结果为准，失败/被拒绝要如实告诉用户；做完要简要汇报。手机任务要利落：先读屏、再操作，完成后直接汇报，不要反复读同一屏或重复同一操作；重复的工具调用会被系统跳过；初始额度 ' + roundSetting() + ' 轮；不够时系统会弹窗问用户是否追加、最多累计 24 轮，能用更少轮就结束。';
   const list = [{ role: 'system', content: sys }];
   conv.messages.filter(function (m) { return m.content && !(m.role === 'assistant' && m.content === ''); })
     .slice(-30).forEach(function (m) { list.push({ role: m.role, content: m.content }); });
@@ -100,9 +102,15 @@ const PHONE_TOOL_DEFS = [
   { type: 'function', function: { name: 'phone_swipe', description: '在当前手机界面向某个方向滑动。', parameters: { type: 'object', properties: { direction: { type: 'string', enum: ['up', 'down', 'left', 'right'] } }, required: ['direction'] } } },
   { type: 'function', function: { name: 'phone_global', description: '执行手机全局操作：返回 / 主页 / 最近任务。', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['back', 'home', 'recents'] } }, required: ['action'] } } },
   { type: 'function', function: { name: 'phone_open_app', description: '按应用名称或包名打开一个 App（例如 设置、备忘录、微信）。', parameters: { type: 'object', properties: { name: { type: 'string', description: 'App 名称（系统显示名）或包名' } }, required: ['name'] } } },
-  { type: 'function', function: { name: 'phone_ocr_screen', description: '用本地 OCR 识别当前手机屏幕上的文字；免费、离线，适合控件读不到文字或需要看图片里的文字时。', parameters: { type: 'object', properties: {}, required: [] } } }
+  { type: 'function', function: { name: 'phone_ocr_screen', description: '用本地 OCR 识别当前手机屏幕上的文字；免费、离线，适合控件读不到文字或需要看图片里的文字时。', parameters: { type: 'object', properties: {}, required: [] } } },
+  { type: 'function', function: { name: 'phone_screenshot', description: '截取当前手机屏幕并把图片交给视觉模型看。适合需要看图片、视频画面、图标或布局时；图会附在下一条消息里。', parameters: { type: 'object', properties: {}, required: [] } } },
+  { type: 'function', function: { name: 'phone_tap_xy', description: '按屏幕坐标点按（像素坐标，原点左上角）。', parameters: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] } } },
+  { type: 'function', function: { name: 'phone_long_press', description: '按屏幕坐标长按，默认 800ms。', parameters: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' }, ms: { type: 'number' } }, required: ['x', 'y'] } } },
+  { type: 'function', function: { name: 'phone_input_text', description: '往当前聚焦的输入框里输入文字（替换原有内容）。先点输入框再调这个。', parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } } },
+  { type: 'function', function: { name: 'phone_scroll', description: '在当前屏幕按方向滚动：up/down/left/right。', parameters: { type: 'object', properties: { direction: { type: 'string', enum: ['up', 'down', 'left', 'right'] } }, required: ['direction'] } } },
+  { type: 'function', function: { name: 'phone_dump_controls', description: '列出当前屏幕可点击/可输入/可滚动控件的文字、边界和中心坐标，拿来精确点按。', parameters: { type: 'object', properties: {}, required: [] } } }
 ];
-const PHONE_TOOL_NAME = { phone_read_screen: '读屏', phone_click_text: '点按', phone_swipe: '滑动', phone_global: '全局操作', phone_open_app: '打开 App', phone_ocr_screen: '本地 OCR' };
+const PHONE_TOOL_NAME = { phone_read_screen: '读屏', phone_click_text: '点按', phone_swipe: '滑动', phone_global: '全局操作', phone_open_app: '打开 App', phone_ocr_screen: '本地 OCR', phone_screenshot: '截图', phone_tap_xy: '坐标点按', phone_long_press: '长按', phone_input_text: '输入文字', phone_scroll: '滚动', phone_dump_controls: '控件列表' };
 let pendingVoiceCommand = null;
 let moreRoundsResolve = null;
 function roundSetting() { const n = Number(settings.phoneRounds); return [8, 16, 24].indexOf(n) >= 0 ? n : 8; }
@@ -164,6 +172,18 @@ async function runPhoneTool(name, args) {
     else if (name === 'phone_global') { r = await p.global({ action: String((args && args.action) || 'back') }); await sleep(700); }
     else if (name === 'phone_open_app') { r = await p.openApp({ name: String((args && args.name) || '') }); await sleep(1300); }
     else if (name === 'phone_ocr_screen') { r = await p.ocrScreen(); }
+    else if (name === 'phone_screenshot') {
+      if (shotCount >= 3) return 'ERR: 本次最多截屏 3 次';
+      if (!p.screenshot) return 'ERR: 原生截屏不可用';
+      r = await p.screenshot();
+      shotCount++;
+      if (r && r.image) pendingShotImages.push(r.image);
+    }
+    else if (name === 'phone_tap_xy') { r = await p.tapXY({ x: Number(args && args.x) || 0, y: Number(args && args.y) || 0 }); await sleep(500); }
+    else if (name === 'phone_long_press') { r = await p.longPress({ x: Number(args && args.x) || 0, y: Number(args && args.y) || 0, ms: Number(args && args.ms) || 800 }); await sleep(700); }
+    else if (name === 'phone_input_text') { r = await p.inputText({ text: String((args && args.text) || '') }); await sleep(400); }
+    else if (name === 'phone_scroll') { r = await p.swipe({ direction: String((args && args.direction) || 'up') }); await sleep(700); }
+    else if (name === 'phone_dump_controls') { r = await p.dumpControls(); }
     else return 'ERR: 未知手机工具 ' + name;
     const out = (r && r.result) || '';
     aiPhoneLog(name, out);
@@ -288,6 +308,7 @@ async function sendText() {
 
 async function streamReply(api, conv) {
   sending = true; currentAbort = new AbortController(); setSending(true);
+  pendingShotImages = []; shotCount = 0;
   const asst = { role: 'assistant', content: '', toolTrace: [] };
   conv.messages.push(asst); renderChat(); renderHeader(); overlayUpdate();
   const useTools = phoneToolsActive();
@@ -375,6 +396,12 @@ async function streamReply(api, conv) {
         msgs.push({ role: 'tool', tool_call_id: tc.id || ('call' + Date.now()), content: String(result || '') });
         if (asst.toolTrace.length < 10) asst.toolTrace.push((PHONE_TOOL_NAME[tc.function.name] || tc.function.name) + ' → ' + String(result || '').slice(0, 140));
         renderChat(); overlayUpdate();
+      }
+      if (pendingShotImages.length) {
+        const parts = [{ type: 'text', text: '这是刚截的手机屏幕。请结合图片继续刚才的任务；不要重复截图，除非屏幕已变化。' }];
+        pendingShotImages.forEach(function (u) { parts.push({ type: 'image_url', image_url: { url: u } }); });
+        pendingShotImages = [];
+        msgs.push({ role: 'user', content: parts });
       }
       if (!executedAny) { finalText = roundText || '（检测到重复操作，已停止，保持当前界面）'; break; }
     }
