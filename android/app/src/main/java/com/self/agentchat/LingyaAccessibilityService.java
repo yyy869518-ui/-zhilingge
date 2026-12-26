@@ -24,7 +24,9 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.DisplayMetrics;
 import android.view.Display;
+import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
@@ -105,12 +107,24 @@ public class LingyaAccessibilityService extends AccessibilityService {
                 PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
             lp.x = (int) (10 * density);
-            // 悬浮球只做语音对话入口：单击打开/收起当前页悬浮语音框，长按打开。
-            ballView.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { toggleVoicePanel(); }
+            // 单击/长按打开语音；双击是隐藏急停，不再放可见菜单。
+            final GestureDetector gesture = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+                @Override public boolean onSingleTapConfirmed(MotionEvent e) {
+                    toggleVoicePanel();
+                    auditGesture(voiceView != null ? "单击打开语音" : "单击收起语音");
+                    return true;
+                }
+                @Override public void onLongPress(MotionEvent e) {
+                    showVoicePanel();
+                    auditGesture("长按打开语音");
+                }
+                @Override public boolean onDoubleTap(MotionEvent e) {
+                    toggleEmergencyStop();
+                    return true;
+                }
             });
-            ballView.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override public boolean onLongClick(View v) { showVoicePanel(); return true; }
+            ballView.setOnTouchListener(new View.OnTouchListener() {
+                @Override public boolean onTouch(View v, MotionEvent event) { return gesture.onTouchEvent(event); }
             });
             overlayWm.addView(ballView, lp);
             overlayView = ballView;
@@ -130,6 +144,32 @@ public class LingyaAccessibilityService extends AccessibilityService {
         if (ballView == null || ballBg == null) return;
         ballView.setText(paused ? "停" : "芽");
         ballBg.setColor(paused ? 0xFFF85149 : 0xFF1F6B4A);
+    }
+
+    /** 用户手势与 AI 工具审计分开存放，避免把用户操作误当成 AI 自己做的。 */
+    private void auditGesture(String action) {
+        try {
+            SharedPreferences p = getSharedPreferences("lingya_prefs", MODE_PRIVATE);
+            String old = p.getString("gestureAudit", "");
+            String line = new java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.getDefault())
+                .format(new java.util.Date()) + " " + action;
+            String next = line + "\n" + old;
+            if (next.length() > 4000) next = next.substring(0, 4000);
+            p.edit().putString("gestureAudit", next).apply();
+        } catch (Exception e) { }
+    }
+
+    public static String gestureAudit() {
+        if (instance == null) return "";
+        return instance.getSharedPreferences("lingya_prefs", MODE_PRIVATE).getString("gestureAudit", "");
+    }
+
+    private void toggleEmergencyStop() {
+        paused = !paused;
+        refreshBall();
+        if (paused) { hideVoicePanel(); hideChatOverlay(); }
+        auditGesture(paused ? "双击急停" : "双击恢复");
+        toast(paused ? "已停止手机操作；再双击小球恢复" : "已恢复手机操作");
     }
 
     private void takeScreenshotNow() {
