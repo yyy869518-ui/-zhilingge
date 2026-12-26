@@ -183,8 +183,6 @@ h3:first-of-type{margin-top:8px}
     <div class="row">
       <button class="btn" onclick="phoneOpenAccessibility()">去开启无障碍</button>
       <button class="btn ghost" onclick="phoneStatus()">刷新状态</button>
-      <button class="btn ghost" onclick="phoneStop()">停止操作</button>
-      <button class="btn ghost" onclick="phoneResume()">恢复</button>
     </div>
     <div class="row">
       <button class="btn ghost" id="phoneToolsBtn" onclick="togglePhoneTools()">AI 手机操作：关</button>
@@ -211,7 +209,9 @@ h3:first-of-type{margin-top:8px}
       <button class="btn ghost small" onclick="phoneSwipe('down')">下滑</button>
     </div>
     <div id="phoneOut" class="hint" style="white-space:pre-wrap;word-break:break-word"></div>
-    <div class="hint">最近手机操作：</div><div id="phoneAudit" class="hint"></div>
+    <div class="hint">最近手动测试：</div><div id="phoneAudit" class="hint"></div>
+    <div class="hint">AI 操作记录：</div><div id="aiPhoneAudit" class="hint"></div>
+    <div class="hint">用户手势记录：</div><div id="gestureAudit" class="hint"></div>
 
     <h3>API 与密钥</h3>
     <div id="apiList"></div>
