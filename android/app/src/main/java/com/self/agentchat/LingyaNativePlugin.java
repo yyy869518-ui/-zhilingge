@@ -78,6 +78,15 @@ public class LingyaNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void overlayChat(PluginCall call) {
+        if (LingyaAccessibilityService.instance != null) {
+            LingyaAccessibilityService.instance.updateChatOverlay(
+                call.getString("text", ""), call.getBoolean("busy", false));
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
     public void status(PluginCall call) {
         JSObject r = new JSObject();
         r.put("accessibility", LingyaAccessibilityService.isEnabled(getContext()));
