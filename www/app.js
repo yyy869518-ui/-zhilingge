@@ -729,6 +729,26 @@ function togglePhoneTools() {
   if (settings.phoneTools) toast(window.__phoneAccess ? 'AI 手机操作已开；芽芽会先读屏再操作' : '已开，但无障碍未开启/已停止，芽芽还用不了', 3500);
   else toast('AI 手机操作已关');
 }
+function whitelistOn() { return settings.whitelistOn === true; }
+function refreshWhitelist() {
+  const b = $('whitelistBtn'); if (b) b.textContent = '仅允许白名单：' + (whitelistOn() ? '开' : '关');
+  const i = $('whitelistInput'); if (i) i.value = settings.whitelist || '';
+}
+function pushWhitelist() {
+  const p = nativeLingya(); if (!p || !p.setWhitelist) return;
+  try {
+    const r = p.setWhitelist({ on: whitelistOn(), packages: settings.whitelist || '' });
+    if (r && r.catch) r.catch(function () { });
+  } catch (e) { }
+}
+function toggleWhitelist() {
+  settings.whitelistOn = !whitelistOn(); saveSettings(); refreshWhitelist(); pushWhitelist();
+  toast(whitelistOn() ? '只允许白名单里的 App' : '白名单限制已关');
+}
+function saveWhitelist() {
+  settings.whitelist = (($('whitelistInput') && $('whitelistInput').value) || '').trim(); saveSettings(); pushWhitelist();
+  toast('白名单已保存');
+}
 async function phoneOverlay(on) {
   const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
   try {
@@ -777,7 +797,7 @@ function renderSettings() {
   renderApiList();
   const sn = $('sName'); if (sn) sn.value = settings.name || '芽芽';
   const sm = $('sMaster'); if (sm) sm.value = settings.master || '主人';
-  phoneStatus(); renderPhoneAudit(); renderAiPhoneAudit(); renderGestureAudit(); refreshPhoneToolsBtn();
+  phoneStatus(); renderPhoneAudit(); renderAiPhoneAudit(); renderGestureAudit(); refreshPhoneToolsBtn(); refreshWhitelist(); pushWhitelist();
   refreshPhoneRoundButtons();
 }
 function savePersona() {
@@ -796,7 +816,7 @@ function openSettings() { closeAll(); renderSettings(); $('setModal').classList.
 /* ---------------- 启动 ---------------- */
 function boot() {
   renderAll(); renderSyncState(); renderApiList(); renderSettings(); refreshPhoneToolsBtn();
-  refreshPhoneRoundButtons(); initVoiceListener();
+  refreshPhoneRoundButtons(); refreshWhitelist(); pushWhitelist(); initVoiceListener();
   phoneStatus();
   const inp = $('input');
   if (inp) {
