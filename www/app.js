@@ -855,6 +855,32 @@ async function phoneOcr() {
     $('phoneOut').textContent = m; phoneLog('本地 OCR', m);
   }
 }
+let deviceOwnerData = null;
+async function refreshDeviceOwner() {
+  const p = nativeLingya(); const st = $('doStatus'), cmd = $('doCommand');
+  if (!p || !p.deviceOwnerStatus) { if (st) st.textContent = 'Device Owner：原生插件不可用'; return; }
+  try {
+    const r = await p.deviceOwnerStatus();
+    deviceOwnerData = r || {};
+    if (st) st.textContent = 'Device Owner：' + (r.deviceOwner ? '已激活' : '未启用') +
+      (r.adminActive ? ' · 设备管理器已激活' : ' · 设备管理器未激活') +
+      '（当前手机是 A 档普通模式）';
+    if (cmd) cmd.textContent = r.command || '';
+  } catch (e) {
+    if (st) st.textContent = 'Device Owner 状态读取失败：' + ((e && e.message) || e);
+  }
+}
+function copyDeviceOwnerCommand() {
+  const cmd = (deviceOwnerData && deviceOwnerData.command) || ($('doCommand') && $('doCommand').textContent) || '';
+  if (!cmd) { toast('还没有命令'); return; }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(cmd).then(function () { toast('命令已复制'); }).catch(function () { toast('复制失败，长按命令手动复制'); });
+      return;
+    }
+  } catch (e) { }
+  toast('复制失败，长按命令手动复制');
+}
 async function startRecording() {
   const p = nativeLingya(); if (!p || !p.startRecording) { toast('手机端才可用'); return; }
   try { const r = await p.startRecording(); toast((r && r.result) || '请在系统弹窗点开始录制', 3500); }
@@ -893,7 +919,7 @@ function renderSettings() {
   renderApiList();
   const sn = $('sName'); if (sn) sn.value = settings.name || '芽芽';
   const sm = $('sMaster'); if (sm) sm.value = settings.master || '主人';
-  phoneStatus(); renderPhoneAudit(); renderAiPhoneAudit(); renderGestureAudit(); refreshPhoneToolsBtn(); refreshWhitelist(); pushWhitelist(); refreshNotifications();
+  phoneStatus(); renderPhoneAudit(); renderAiPhoneAudit(); renderGestureAudit(); refreshPhoneToolsBtn(); refreshWhitelist(); pushWhitelist(); refreshNotifications(); refreshDeviceOwner();
   refreshPhoneRoundButtons();
 }
 function savePersona() {
@@ -912,7 +938,7 @@ function openSettings() { closeAll(); renderSettings(); $('setModal').classList.
 /* ---------------- 启动 ---------------- */
 function boot() {
   renderAll(); renderSyncState(); renderApiList(); renderSettings(); refreshPhoneToolsBtn();
-  refreshPhoneRoundButtons(); refreshWhitelist(); pushWhitelist(); initVoiceListener();
+  refreshPhoneRoundButtons(); refreshWhitelist(); pushWhitelist(); refreshDeviceOwner(); initVoiceListener();
   phoneStatus();
   const inp = $('input');
   if (inp) {
