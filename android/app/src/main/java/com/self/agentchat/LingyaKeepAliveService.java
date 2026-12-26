@@ -7,18 +7,44 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.app.admin.DevicePolicyManager;
+import android.content.Context;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.PowerManager;
 
 /** 前台常驻服务：让灵芽进程和后台对话在切换 App 后尽量不被系统回收。 */
 public class LingyaKeepAliveService extends Service {
     private static final String CHANNEL_ID = "lingya_keepalive";
     private static final int NOTIFY_ID = 1001;
+    private PowerManager.WakeLock screenLock;
 
     @Override
     public void onCreate() {
         super.onCreate();
         startAsForeground();
+        keepScreenOnForDeviceOwner();
+    }
+
+    private void keepScreenOnForDeviceOwner() {
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+            if (dpm == null || !dpm.isDeviceOwnerApp(getPackageName())) return;
+            if (screenLock != null && screenLock.isHeld()) return;
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm == null) return;
+            screenLock = pm.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "Lingya:screenOn");
+            screenLock.setReferenceCounted(false);
+            screenLock.acquire();
+        } catch (Exception e) { }
+    }
+
+    @Override
+    public void onDestroy() {
+        try { if (screenLock != null && screenLock.isHeld()) screenLock.release(); } catch (Exception e) { }
+        super.onDestroy();
     }
 
     @Override
