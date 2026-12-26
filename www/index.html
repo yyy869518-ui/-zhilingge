@@ -242,6 +242,11 @@ h3:first-of-type{margin-top:8px}
         <button class="btn ghost" onclick="doPermission(true)">授予权限</button>
         <button class="btn ghost" onclick="doPermission(false)">撤销权限</button>
       </div>
+      <div class="row">
+        <button class="btn ghost" onclick="doKiosk(true)">进入 Kiosk（实验）</button>
+        <button class="btn ghost" onclick="doKiosk(false)">退出 Kiosk</button>
+      </div>
+      <div class="hint">Kiosk 只对 B 档专用机；进入后手机只能在灵芽里操作；要先确认能退出再用。</div>
       <div class="hint" id="doOut"></div>
       <div class="hint" id="doAudit"></div>
     </div>
