@@ -1,10 +1,14 @@
 package com.self.agentchat;
 
+import android.accessibilityservice.AccessibilityService;
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.provider.Settings;
+import com.self.agentchat.admin.AgentDeviceAdminReceiver;
 import android.text.TextUtils;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -112,6 +116,28 @@ public class LingyaNativePlugin extends Plugin {
                 call.resolve(result(text));
             }
         });
+    }
+
+    @PluginMethod
+    public void deviceOwnerStatus(PluginCall call) {
+        JSObject o = new JSObject();
+        try {
+            Context c = getContext();
+            DevicePolicyManager dpm = (DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE);
+            ComponentName admin = new ComponentName(c, AgentDeviceAdminReceiver.class);
+            boolean owner = false, active = false;
+            if (dpm != null) {
+                owner = dpm.isDeviceOwnerApp(c.getPackageName());
+                active = dpm.isAdminActive(admin);
+            }
+            o.put("deviceOwner", owner);
+            o.put("adminActive", active);
+            o.put("component", admin.flattenToString());
+            o.put("command", "adb shell dpm set-device-owner " + c.getPackageName() + "/" + admin.getClassName());
+        } catch (Exception e) {
+            o.put("error", e.getMessage());
+        }
+        call.resolve(o);
     }
 
     @PluginMethod
