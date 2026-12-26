@@ -78,6 +78,11 @@ public class LingyaNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void gestureAudit(PluginCall call) {
+        call.resolve(result(LingyaAccessibilityService.gestureAudit()));
+    }
+
+    @PluginMethod
     public void overlayChat(PluginCall call) {
         if (LingyaAccessibilityService.instance != null) {
             LingyaAccessibilityService.instance.updateChatOverlay(
