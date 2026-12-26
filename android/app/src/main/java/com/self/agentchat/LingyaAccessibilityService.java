@@ -273,10 +273,10 @@ public class LingyaAccessibilityService extends AccessibilityService {
                     deliverVoice(voiceEdit == null ? "" : voiceEdit.getText().toString());
                 }
             });
-            row.addView(cancelBtn);
-            row.addView(imeBtn);
-            row.addView(modeBtn);
-            row.addView(sendBtn);
+            addVoiceRowButton(row, cancelBtn);
+            addVoiceRowButton(row, imeBtn);
+            addVoiceRowButton(row, modeBtn);
+            addVoiceRowButton(row, sendBtn);
             panel.addView(row);
 
             voiceEdit.addTextChangedListener(new TextWatcher() {
@@ -331,13 +331,20 @@ public class LingyaAccessibilityService extends AccessibilityService {
         Button b = new Button(this);
         b.setText(text);
         b.setTextColor(textColor);
-        b.setTextSize(14);
+        b.setTextSize(13);
         b.setAllCaps(false);
         b.setBackgroundColor(bgColor);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.leftMargin = dp(8);
         b.setLayoutParams(lp);
         return b;
+    }
+
+    private void addVoiceRowButton(LinearLayout row, Button b) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp.leftMargin = dp(4);
+        b.setLayoutParams(lp);
+        row.addView(b);
     }
 
     private void showVoiceKeyboard() {
@@ -396,17 +403,18 @@ public class LingyaAccessibilityService extends AccessibilityService {
                 LinearLayout head = new LinearLayout(this);
                 head.setOrientation(LinearLayout.HORIZONTAL);
                 head.setGravity(Gravity.CENTER_VERTICAL);
-                chatTitle = new TextView(this);
-                chatTitle.setText("芽芽");
-                chatTitle.setTextColor(0xFFE9E9EF);
-                chatTitle.setTextSize(15);
-                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
-                head.addView(chatTitle, tlp);
                 Button close = makeVoiceButton("×", 0xFF2A3040, 0xFFE9E9EF);
                 close.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) { hideChatOverlay(); }
                 });
                 head.addView(close);
+                chatTitle = new TextView(this);
+                chatTitle.setText("芽芽");
+                chatTitle.setTextColor(0xFFE9E9EF);
+                chatTitle.setTextSize(15);
+                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+                tlp.leftMargin = dp(8);
+                head.addView(chatTitle, tlp);
                 card.addView(head);
 
                 ScrollView sc = new ScrollView(this);
@@ -417,7 +425,7 @@ public class LingyaAccessibilityService extends AccessibilityService {
                 chatText.setText(t);
                 sc.addView(chatText);
                 LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(220));
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(170));
                 card.addView(sc, slp);
 
                 root.addView(card, new FrameLayout.LayoutParams(
