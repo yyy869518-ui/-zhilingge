@@ -67,6 +67,8 @@ public class LingyaAccessibilityService extends AccessibilityService {
     private WindowManager chatWm;
     private TextView chatText;
     private TextView chatTitle;
+    private long controlScanStart;
+    private int controlScanNodes;
     private final Handler voiceHandler = new Handler(Looper.getMainLooper());
     private final Runnable voiceAutoSend = new Runnable() {
         @Override public void run() {
@@ -263,26 +265,39 @@ public class LingyaAccessibilityService extends AccessibilityService {
                         cb.onResult(null, "截屏失败");
                         return;
                     }
-                    try {
-                        int w = copy.getWidth(), h = copy.getHeight();
-                        int max = 1280;
-                        if (w > max || h > max) {
-                            float scale = Math.min((float) max / w, (float) max / h);
-                            Bitmap scaled = Bitmap.createScaledBitmap(copy, Math.max(1, (int) (w * scale)), Math.max(1, (int) (h * scale)), true);
-                            copy.recycle();
-                            copy = scaled;
+                    final Bitmap source = copy;
+                    new Thread(new Runnable() {
+                        @Override public void run() {
+                            String image = null;
+                            String err = null;
+                            Bitmap b = source;
+                            try {
+                                int w = b.getWidth(), h = b.getHeight();
+                                int max = 1280;
+                                if (w > max || h > max) {
+                                    float scale = Math.min((float) max / w, (float) max / h);
+                                    Bitmap scaled = Bitmap.createScaledBitmap(b, Math.max(1, (int) (w * scale)), Math.max(1, (int) (h * scale)), true);
+                                    b.recycle();
+                                    b = scaled;
+                                }
+                                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                                b.compress(Bitmap.CompressFormat.JPEG, 82, out);
+                                image = "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+                            } catch (Exception e) {
+                                err = e.getMessage();
+                            } finally {
+                                try { b.recycle(); } catch (Exception e) { }
+                            }
+                            final String fImage = image;
+                            final String fErr = err;
+                            new Handler(Looper.getMainLooper()).post(new Runnable() {
+                                @Override public void run() {
+                                    if (ballWas) showOverlay();
+                                    cb.onResult(fImage, fErr);
+                                }
+                            });
                         }
-                        ByteArrayOutputStream out = new ByteArrayOutputStream();
-                        copy.compress(Bitmap.CompressFormat.JPEG, 82, out);
-                        String b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
-                        if (ballWas) showOverlay();
-                        cb.onResult("data:image/jpeg;base64," + b64, null);
-                    } catch (Exception e) {
-                        if (ballWas) showOverlay();
-                        cb.onResult(null, e.getMessage());
-                    } finally {
-                        try { copy.recycle(); } catch (Exception e) { }
-                    }
+                    }).start();
                 }
                 @Override public void onFailure(int errorCode) {
                     if (ballWas) showOverlay();
@@ -350,6 +365,8 @@ public class LingyaAccessibilityService extends AccessibilityService {
             AccessibilityNodeInfo root = instance.getRootInActiveWindow();
             if (root == null) return "ERR: 读不到当前屏幕";
             StringBuilder sb = new StringBuilder();
+            instance.controlScanStart = System.currentTimeMillis();
+            instance.controlScanNodes = 0;
             instance.collectControls(root, sb, 0);
             String out = sb.toString().trim();
             if (out.length() == 0) return "ERR: 当前屏幕没有可操作控件";
@@ -360,6 +377,8 @@ public class LingyaAccessibilityService extends AccessibilityService {
 
     private void collectControls(AccessibilityNodeInfo node, StringBuilder sb, int depth) {
         if (node == null || depth > 25 || sb.length() > 5000) return;
+        if (controlScanNodes > 400 || System.currentTimeMillis() - controlScanStart > 800) return;
+        controlScanNodes++;
         try {
             if (node.isVisibleToUser() && !node.isPassword()) {
                 boolean op = node.isClickable() || node.isLongClickable() || node.isEditable() || node.isScrollable();
