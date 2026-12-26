@@ -543,7 +543,28 @@ public class LingyaAccessibilityService extends AccessibilityService {
     private String blockedMsg() {
         String p = currentPackage();
         if (isBlocked(p)) return "BLOCKED: 受保护 App（" + p + "）不读取、不操作";
+        if (whitelistEnabled() && !isWhitelisted(p)) {
+            return "BLOCKED: 当前 App（" + p + "）不在白名单，不读取、不操作";
+        }
         return null;
+    }
+
+    private boolean whitelistEnabled() {
+        try {
+            return getSharedPreferences("lingya_prefs", MODE_PRIVATE).getBoolean("whitelistOn", false);
+        } catch (Exception e) { return false; }
+    }
+
+    private boolean isWhitelisted(String pkg) {
+        if (TextUtils.isEmpty(pkg)) return false;
+        try {
+            String list = getSharedPreferences("lingya_prefs", MODE_PRIVATE).getString("whitelist", "");
+            if (TextUtils.isEmpty(list)) return false;
+            for (String s : list.split(",")) {
+                if (pkg.equals(s.trim())) return true;
+            }
+        } catch (Exception e) { }
+        return false;
     }
 
     private String doRead() {
