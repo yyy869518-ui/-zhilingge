@@ -15,9 +15,11 @@ import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
+import android.util.Base64;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.TextUtils;
@@ -43,6 +45,7 @@ import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions;
+import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 
 public class LingyaAccessibilityService extends AccessibilityService {
@@ -235,6 +238,150 @@ public class LingyaAccessibilityService extends AccessibilityService {
     }
 
     public interface OcrCallback { void onResult(String text); }
+    public interface ShotCallback { void onResult(String image, String error); }
+
+    /** 无障碍静态截屏，压成 JPEG data URI 给视觉模型；截图时临时隐藏灵芽自己的悬浮球和卡片。 */
+    public void captureScreenshotData(final ShotCallback cb) {
+        if (Build.VERSION.SDK_INT < 30) { cb.onResult(null, "系统版本不支持一键截屏"); return; }
+        final boolean ballWas = overlayView != null;
+        try {
+            hideVoicePanel();
+            hideChatOverlay();
+            if (ballWas) hideOverlay();
+            takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new AccessibilityService.TakeScreenshotCallback() {
+                @Override public void onSuccess(AccessibilityService.ScreenshotResult result) {
+                    Bitmap copy = null;
+                    try {
+                        Bitmap bmp = Bitmap.wrapHardwareBuffer(result.getHardwareBuffer(), result.getColorSpace());
+                        if (bmp != null) copy = bmp.copy(Bitmap.Config.ARGB_8888, false);
+                    } catch (Exception e) { copy = null; }
+                    finally {
+                        try { if (result.getHardwareBuffer() != null) result.getHardwareBuffer().close(); } catch (Exception e) { }
+                    }
+                    if (copy == null) {
+                        if (ballWas) showOverlay();
+                        cb.onResult(null, "截屏失败");
+                        return;
+                    }
+                    try {
+                        int w = copy.getWidth(), h = copy.getHeight();
+                        int max = 1280;
+                        if (w > max || h > max) {
+                            float scale = Math.min((float) max / w, (float) max / h);
+                            Bitmap scaled = Bitmap.createScaledBitmap(copy, Math.max(1, (int) (w * scale)), Math.max(1, (int) (h * scale)), true);
+                            copy.recycle();
+                            copy = scaled;
+                        }
+                        ByteArrayOutputStream out = new ByteArrayOutputStream();
+                        copy.compress(Bitmap.CompressFormat.JPEG, 82, out);
+                        String b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+                        if (ballWas) showOverlay();
+                        cb.onResult("data:image/jpeg;base64," + b64, null);
+                    } catch (Exception e) {
+                        if (ballWas) showOverlay();
+                        cb.onResult(null, e.getMessage());
+                    } finally {
+                        try { copy.recycle(); } catch (Exception e) { }
+                    }
+                }
+                @Override public void onFailure(int errorCode) {
+                    if (ballWas) showOverlay();
+                    cb.onResult(null, "截屏失败（" + errorCode + "）");
+                }
+            });
+        } catch (Exception e) {
+            if (ballWas) showOverlay();
+            cb.onResult(null, e.getMessage());
+        }
+    }
+
+    public static String tapAt(int x, int y) {
+        String err = check(); if (err != null) return err;
+        String b = instance.blockedMsg(); if (b != null) return b;
+        return instance.tap(x, y) ? "OK: 已点按 (" + x + "," + y + ")" : "ERR: 点按失败";
+    }
+
+    public static String longPressAt(int x, int y, int ms) {
+        String err = check(); if (err != null) return err;
+        String b = instance.blockedMsg(); if (b != null) return b;
+        if (Build.VERSION.SDK_INT < 24) return "ERR: 系统版本不支持手势";
+        try {
+            int dur = ms <= 0 ? 800 : Math.min(ms, 3000);
+            Path p = new Path(); p.moveTo(x, y);
+            GestureDescription.StrokeDescription s = new GestureDescription.StrokeDescription(p, 0, dur);
+            GestureDescription g = new GestureDescription.Builder().addStroke(s).build();
+            return instance.dispatchGesture(g, null, null) ? "OK: 已长按 " + dur + "ms" : "ERR: 长按失败";
+        } catch (Exception e) { return "ERR: " + e.getMessage(); }
+    }
+
+    public static String inputText(String text) {
+        String err = check(); if (err != null) return err;
+        String b = instance.blockedMsg(); if (b != null) return b;
+        if (TextUtils.isEmpty(text)) return "ERR: 缺少要输入的文字";
+        try {
+            AccessibilityNodeInfo root = instance.getRootInActiveWindow();
+            if (root == null) return "ERR: 读不到当前屏幕";
+            AccessibilityNodeInfo target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+            if (target == null || !target.isEditable()) target = instance.findEditable(root, 0);
+            if (target == null) return "ERR: 没找到输入框，请先点一下输入框";
+            Bundle args = new Bundle();
+            args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+            return target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) ? "OK: 已输入文字" : "ERR: 输入失败";
+        } catch (Exception e) { return "ERR: " + e.getMessage(); }
+    }
+
+    private AccessibilityNodeInfo findEditable(AccessibilityNodeInfo node, int depth) {
+        if (node == null || depth > 25) return null;
+        try {
+            if (node.isVisibleToUser() && node.isEditable() && !node.isPassword()) return node;
+            int n = node.getChildCount();
+            for (int i = 0; i < n; i++) {
+                AccessibilityNodeInfo r = findEditable(node.getChild(i), depth + 1);
+                if (r != null) return r;
+            }
+        } catch (Exception e) { }
+        return null;
+    }
+
+    public static String dumpControls() {
+        String err = check(); if (err != null) return err;
+        String b = instance.blockedMsg(); if (b != null) return b;
+        try {
+            AccessibilityNodeInfo root = instance.getRootInActiveWindow();
+            if (root == null) return "ERR: 读不到当前屏幕";
+            StringBuilder sb = new StringBuilder();
+            instance.collectControls(root, sb, 0);
+            String out = sb.toString().trim();
+            if (out.length() == 0) return "ERR: 当前屏幕没有可操作控件";
+            if (out.length() > 5000) out = out.substring(0, 5000);
+            return "OK: 控件列表（当前 App=" + currentPackage() + "）\n" + out;
+        } catch (Exception e) { return "ERR: " + e.getMessage(); }
+    }
+
+    private void collectControls(AccessibilityNodeInfo node, StringBuilder sb, int depth) {
+        if (node == null || depth > 25 || sb.length() > 5000) return;
+        try {
+            if (node.isVisibleToUser() && !node.isPassword()) {
+                boolean op = node.isClickable() || node.isLongClickable() || node.isEditable() || node.isScrollable();
+                if (op) {
+                    CharSequence t = node.getText();
+                    CharSequence d = node.getContentDescription();
+                    String label = !TextUtils.isEmpty(t) ? t.toString() : (!TextUtils.isEmpty(d) ? d.toString() : "");
+                    label = label.replace('\n', ' ').trim();
+                    if (label.length() > 80) label = label.substring(0, 80);
+                    Rect r = new Rect(); node.getBoundsInScreen(r);
+                    if (r.width() > 0 && r.height() > 0) {
+                        sb.append('[').append(label.isEmpty() ? "(无文字)" : label).append("] ");
+                        sb.append(node.isEditable() ? "输入 " : (node.isScrollable() ? "滚动 " : ""));
+                        sb.append("(").append(r.left).append(',').append(r.top).append('-').append(r.right).append(',').append(r.bottom).append(')');
+                        sb.append(" 中心=(").append(r.centerX()).append(',').append(r.centerY()).append(")\n");
+                    }
+                }
+            }
+            int n = node.getChildCount();
+            for (int i = 0; i < n; i++) collectControls(node.getChild(i), sb, depth + 1);
+        } catch (Exception e) { }
+    }
 
     /** 无障碍静态截屏 + 本地中文 OCR，不接 MediaProjection、不花钱。 */
     public void ocrCurrentScreen(final OcrCallback cb) {
