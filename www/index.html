@@ -223,6 +223,28 @@ h3:first-of-type{margin-top:8px}
       <button class="btn ghost" onclick="refreshDeviceOwner()">刷新状态</button>
       <button class="btn ghost" onclick="copyDeviceOwnerCommand()">复制命令</button>
     </div>
+    <div id="doControls" style="display:none">
+      <div class="hint">B 档能力（默认全关；只对专用机）：防卸载、隐藏/恢复 App、授予/撤销运行时权限。Kiosk 下一轮做，避免把手机锁死。</div>
+      <div class="row">
+        <button class="btn ghost" onclick="doUninstallBlock(true)">防卸载：禁止卸灵芽</button>
+        <button class="btn ghost" onclick="doUninstallBlock(false)">允许卸载</button>
+      </div>
+      <div class="row">
+        <input id="doPkg" placeholder="要隐藏/恢复的包名，如 com.android.deskclock" />
+        <button class="btn ghost" onclick="doHide(true)">隐藏</button>
+        <button class="btn ghost" onclick="doHide(false)">恢复</button>
+      </div>
+      <div class="row">
+        <input id="doPkgPerm" placeholder="包名" />
+        <input id="doPerm" placeholder="权限，如 android.permission.RECORD_AUDIO" />
+      </div>
+      <div class="row">
+        <button class="btn ghost" onclick="doPermission(true)">授予权限</button>
+        <button class="btn ghost" onclick="doPermission(false)">撤销权限</button>
+      </div>
+      <div class="hint" id="doOut"></div>
+      <div class="hint" id="doAudit"></div>
+    </div>
     <h3>录屏（本地）</h3>
     <div class="row">
       <button class="btn ghost" onclick="startRecording()">开始录屏</button>
