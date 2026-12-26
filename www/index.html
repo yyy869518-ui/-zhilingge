@@ -215,6 +215,14 @@ h3:first-of-type{margin-top:8px}
     <div id="notifApps" class="hint"></div>
     <div id="notifList" class="hint"></div>
     <div class="hint">先做只读提醒，不自动操作通知；按 App 开关，银行/支付/验证器类默认跳过。通知内容只存本机。</div>
+    <h3>Device Owner（0.5 B 档）</h3>
+    <div class="hint" id="doStatus">Device Owner：读取中…</div>
+    <div class="hint">只用于专用备用机。需要恢复出厂、开机不登录账号，再用电脑执行下面的命令；当前手机不要强行激活。</div>
+    <div class="hint" id="doCommand" style="word-break:break-all;font-family:monospace;user-select:all"></div>
+    <div class="row">
+      <button class="btn ghost" onclick="refreshDeviceOwner()">刷新状态</button>
+      <button class="btn ghost" onclick="copyDeviceOwnerCommand()">复制命令</button>
+    </div>
     <h3>录屏（本地）</h3>
     <div class="row">
       <button class="btn ghost" onclick="startRecording()">开始录屏</button>
