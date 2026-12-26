@@ -118,6 +118,24 @@ public class LingyaNativePlugin extends Plugin {
         });
     }
 
+    private boolean isDeviceOwner() {
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) getContext().getSystemService(Context.DEVICE_POLICY_SERVICE);
+            return dpm != null && dpm.isDeviceOwnerApp(getContext().getPackageName());
+        } catch (Exception e) { return false; }
+    }
+
+    private void doAudit(String action) {
+        try {
+            android.content.SharedPreferences p = getContext().getSharedPreferences("lingya_prefs", Context.MODE_PRIVATE);
+            String old = p.getString("doAudit", "");
+            String line = new java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(new java.util.Date()) + " " + action;
+            String next = line + "\n" + old;
+            if (next.length() > 4000) next = next.substring(0, 4000);
+            p.edit().putString("doAudit", next).apply();
+        } catch (Exception e) { }
+    }
+
     @PluginMethod
     public void deviceOwnerStatus(PluginCall call) {
         JSObject o = new JSObject();
@@ -134,10 +152,61 @@ public class LingyaNativePlugin extends Plugin {
             o.put("adminActive", active);
             o.put("component", admin.flattenToString());
             o.put("command", "adb shell dpm set-device-owner " + c.getPackageName() + "/" + admin.getClassName());
+            o.put("audit", c.getSharedPreferences("lingya_prefs", Context.MODE_PRIVATE).getString("doAudit", ""));
         } catch (Exception e) {
             o.put("error", e.getMessage());
         }
         call.resolve(o);
+    }
+
+    @PluginMethod
+    public void deviceOwnerSetUninstallBlocked(PluginCall call) {
+        try {
+            if (!isDeviceOwner()) { call.resolve(result("ERR: 尚未激活 Device Owner")); return; }
+            String pkg = call.getString("package", getContext().getPackageName());
+            boolean blocked = call.getBoolean("blocked", false);
+            DevicePolicyManager dpm = (DevicePolicyManager) getContext().getSystemService(Context.DEVICE_POLICY_SERVICE);
+            ComponentName admin = new ComponentName(getContext(), AgentDeviceAdminReceiver.class);
+            dpm.setUninstallBlocked(admin, pkg, blocked);
+            doAudit((blocked ? "防卸载开 " : "防卸载关 ") + pkg);
+            call.resolve(result("OK: " + (blocked ? "已禁止卸载 " : "已允许卸载 ") + pkg));
+        } catch (Exception e) { call.resolve(result("ERR: " + e.getMessage())); }
+    }
+
+    @PluginMethod
+    public void deviceOwnerSetAppHidden(PluginCall call) {
+        try {
+            if (!isDeviceOwner()) { call.resolve(result("ERR: 尚未激活 Device Owner")); return; }
+            String pkg = call.getString("package", "");
+            boolean hidden = call.getBoolean("hidden", false);
+            if (pkg == null || pkg.trim().isEmpty()) { call.resolve(result("ERR: 缺少包名")); return; }
+            if (pkg.equals(getContext().getPackageName())) { call.resolve(result("ERR: 不能隐藏灵芽自己")); return; }
+            DevicePolicyManager dpm = (DevicePolicyManager) getContext().getSystemService(Context.DEVICE_POLICY_SERVICE);
+            ComponentName admin = new ComponentName(getContext(), AgentDeviceAdminReceiver.class);
+            boolean ok = dpm.setApplicationHidden(admin, pkg.trim(), hidden);
+            doAudit((hidden ? "隐藏 App " : "恢复 App ") + pkg.trim());
+            call.resolve(result(ok ? ("OK: " + (hidden ? "已隐藏 " : "已恢复 ") + pkg.trim()) : "ERR: 操作失败"));
+        } catch (Exception e) { call.resolve(result("ERR: " + e.getMessage())); }
+    }
+
+    @PluginMethod
+    public void deviceOwnerSetPermission(PluginCall call) {
+        try {
+            if (!isDeviceOwner()) { call.resolve(result("ERR: 尚未激活 Device Owner")); return; }
+            String pkg = call.getString("package", "");
+            String perm = call.getString("permission", "");
+            boolean granted = call.getBoolean("granted", false);
+            if (pkg == null || pkg.trim().isEmpty() || perm == null || perm.trim().isEmpty()) {
+                call.resolve(result("ERR: 包名和权限都要填")); return;
+            }
+            DevicePolicyManager dpm = (DevicePolicyManager) getContext().getSystemService(Context.DEVICE_POLICY_SERVICE);
+            ComponentName admin = new ComponentName(getContext(), AgentDeviceAdminReceiver.class);
+            int state = granted ? DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+                                : DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED;
+            dpm.setPermissionGrantState(admin, pkg.trim(), perm.trim(), state);
+            doAudit((granted ? "授予权限 " : "撤销权限 ") + pkg.trim() + " " + perm.trim());
+            call.resolve(result("OK: 权限状态已设置"));
+        } catch (Exception e) { call.resolve(result("ERR: " + e.getMessage())); }
     }
 
     @PluginMethod
