@@ -19,7 +19,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.util.DisplayMetrics;
 import android.view.Display;
 import android.view.Gravity;
@@ -27,6 +29,10 @@ import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -39,6 +45,20 @@ public class LingyaAccessibilityService extends AccessibilityService {
     private WindowManager overlayWm;
     private TextView ballView;
     private GradientDrawable ballBg;
+    // 当前页悬浮语音框（不是 Activity，不切任务、不带出灵芽主界面）
+    private View voiceView;
+    private WindowManager voiceWm;
+    private EditText voiceEdit;
+    private boolean voiceDirect = false;
+    private boolean voiceDelivered = false;
+    private final Handler voiceHandler = new Handler(Looper.getMainLooper());
+    private final Runnable voiceAutoSend = new Runnable() {
+        @Override public void run() {
+            if (!voiceDirect || voiceDelivered || voiceEdit == null) return;
+            String t = voiceEdit.getText() == null ? "" : voiceEdit.getText().toString().trim();
+            if (!t.isEmpty()) deliverVoice(t);
+        }
+    };
 
     // 银行、支付、验证器、主流密码管理器：不读屏、不点击、不滑动。
     private static final String[] BLOCKED_PACKAGES = {
@@ -53,7 +73,7 @@ public class LingyaAccessibilityService extends AccessibilityService {
     protected void onServiceConnected() { super.onServiceConnected(); instance = this; }
 
     @Override
-    public void onDestroy() { hideOverlay(); if (instance == this) instance = null; super.onDestroy(); }
+    public void onDestroy() { hideVoicePanel(); hideOverlay(); if (instance == this) instance = null; super.onDestroy(); }
 
     public static boolean overlayVisible() { return instance != null && instance.overlayView != null; }
 
@@ -78,12 +98,12 @@ public class LingyaAccessibilityService extends AccessibilityService {
                 PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
             lp.x = (int) (10 * density);
-            // 悬浮球只做语音对话入口：单击或长按都打开语音输入，没有菜单。
+            // 悬浮球只做语音对话入口：单击打开/收起当前页悬浮语音框，长按打开。
             ballView.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { startVoice(); }
+                @Override public void onClick(View v) { toggleVoicePanel(); }
             });
             ballView.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override public boolean onLongClick(View v) { startVoice(); return true; }
+                @Override public boolean onLongClick(View v) { showVoicePanel(); return true; }
             });
             overlayWm.addView(ballView, lp);
             overlayView = ballView;
@@ -155,12 +175,181 @@ public class LingyaAccessibilityService extends AccessibilityService {
         }
     }
 
-    private void startVoice() {
+    private int dp(int v) {
+        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void toast(String s) {
+        Toast.makeText(this, s == null ? "" : s, Toast.LENGTH_SHORT).show();
+    }
+
+    public boolean voicePanelVisible() { return voiceView != null; }
+
+    public void toggleVoicePanel() {
+        if (voiceView != null) hideVoicePanel(); else showVoicePanel();
+    }
+
+    /** 在当前页面上直接显示语音框，不启动 Activity、不切任务。 */
+    public void showVoicePanel() {
+        if (voiceView != null) {
+            if (voiceEdit != null) { voiceEdit.requestFocus(); showVoiceKeyboard(); }
+            return;
+        }
         try {
-            Intent i = new Intent(this, LingyaVoiceActivity.class);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            startActivity(i);
+            voiceWm = (WindowManager) getSystemService(WINDOW_SERVICE);
+            voiceDirect = "direct".equals(getSharedPreferences("lingya_prefs", MODE_PRIVATE).getString("voiceMode", "edit"));
+            voiceDelivered = false;
+
+            FrameLayout root = new FrameLayout(this);
+            root.setPadding(dp(12), 0, dp(12), 0);
+
+            LinearLayout panel = new LinearLayout(this);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            panel.setPadding(dp(18), dp(14), dp(18), dp(14));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(18));
+            bg.setColor(0xFF171B24);
+            panel.setBackground(bg);
+
+            TextView title = new TextView(this);
+            title.setText(voiceDirect ? "语音输入（识别后自动发送）" : "语音输入（识别后可修改再发）");
+            title.setTextColor(0xFFE9E9EF);
+            title.setTextSize(16);
+            panel.addView(title);
+
+            TextView hint = new TextView(this);
+            hint.setText("点下方键盘上的麦克风图标说话（搜狗/讯飞键盘都可以）；识别出的文字会填到下面。");
+            hint.setTextColor(0xFF8B90A0);
+            hint.setTextSize(13);
+            LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            hlp.topMargin = dp(4);
+            panel.addView(hint, hlp);
+
+            voiceEdit = new EditText(this);
+            voiceEdit.setHint("在这里说话/修改文字…");
+            voiceEdit.setHintTextColor(0xFF8B90A0);
+            voiceEdit.setTextColor(0xFFFFFFFF);
+            voiceEdit.setTextSize(16);
+            voiceEdit.setBackgroundColor(0xFF212836);
+            voiceEdit.setPadding(dp(10), dp(10), dp(10), dp(10));
+            LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            elp.topMargin = dp(10);
+            panel.addView(voiceEdit, elp);
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.END);
+            row.setPadding(0, dp(10), 0, 0);
+            Button cancelBtn = makeVoiceButton("取消", 0xFF2A3040, 0xFFE9E9EF);
+            Button imeBtn = makeVoiceButton("切换输入法", 0xFF2A3040, 0xFFE9E9EF);
+            Button sendBtn = makeVoiceButton("发送", 0xFF7C6CF0, 0xFFFFFFFF);
+            cancelBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { hideVoicePanel(); } });
+            imeBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { switchVoiceIme(); } });
+            sendBtn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    deliverVoice(voiceEdit == null ? "" : voiceEdit.getText().toString());
+                }
+            });
+            row.addView(cancelBtn);
+            row.addView(imeBtn);
+            row.addView(sendBtn);
+            panel.addView(row);
+
+            voiceEdit.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+                @Override public void afterTextChanged(Editable s) {
+                    if (voiceDirect && !voiceDelivered) {
+                        voiceHandler.removeCallbacks(voiceAutoSend);
+                        String t = s == null ? "" : s.toString().trim();
+                        if (!t.isEmpty()) voiceHandler.postDelayed(voiceAutoSend, 1800);
+                    }
+                }
+            });
+
+            root.addView(panel, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            lp.y = dp(70);
+            lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+            voiceWm.addView(root, lp);
+            voiceView = root;
+            showVoiceKeyboard();
+        } catch (Exception e) {
+            voiceView = null;
+            voiceEdit = null;
+            voiceWm = null;
+            toast("打开语音框失败：" + e.getMessage());
+        }
+    }
+
+    public void hideVoicePanel() {
+        voiceHandler.removeCallbacks(voiceAutoSend);
+        try {
+            if (voiceEdit != null) {
+                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.hideSoftInputFromWindow(voiceEdit.getWindowToken(), 0);
+            }
         } catch (Exception e) { }
+        try {
+            if (voiceView != null && voiceWm != null) voiceWm.removeView(voiceView);
+        } catch (Exception e) { }
+        voiceView = null;
+        voiceEdit = null;
+        voiceWm = null;
+    }
+
+    private Button makeVoiceButton(String text, int bgColor, int textColor) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setTextColor(textColor);
+        b.setTextSize(14);
+        b.setAllCaps(false);
+        b.setBackgroundColor(bgColor);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = dp(8);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private void showVoiceKeyboard() {
+        if (voiceEdit == null) return;
+        voiceEdit.requestFocus();
+        voiceEdit.postDelayed(new Runnable() {
+            @Override public void run() {
+                try {
+                    InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) imm.showSoftInput(voiceEdit, InputMethodManager.SHOW_IMPLICIT);
+                } catch (Exception e) { }
+            }
+        }, 250);
+    }
+
+    private void switchVoiceIme() {
+        try {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.showInputMethodPicker();
+        } catch (Exception e) { }
+    }
+
+    private void deliverVoice(String text) {
+        String t = text == null ? "" : text.trim();
+        if (t.isEmpty()) { toast("识别结果为空"); return; }
+        if (voiceDelivered) return;
+        voiceDelivered = true;
+        voiceHandler.removeCallbacks(voiceAutoSend);
+        try {
+            LingyaNativePlugin.emitVoice(t);
+            toast("已发给芽芽");
+            hideVoicePanel();
+        } catch (Exception e) {
+            voiceDelivered = false;
+            toast("发送失败：" + e.getMessage());
+        }
     }
 
     @Override
