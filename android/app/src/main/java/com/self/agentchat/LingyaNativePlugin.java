@@ -63,6 +63,11 @@ public class LingyaNativePlugin extends Plugin {
     @PluginMethod
     public void startVoice(PluginCall call) {
         try {
+            if (LingyaAccessibilityService.instance != null) {
+                LingyaAccessibilityService.instance.toggleVoicePanel();
+                call.resolve(result(LingyaAccessibilityService.instance.voicePanelVisible() ? "OK: 打开语音" : "OK: 已收起语音"));
+                return;
+            }
             Intent i = new Intent(getContext(), LingyaVoiceActivity.class);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             getContext().startActivity(i);
