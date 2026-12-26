@@ -130,24 +130,6 @@ function startVoiceTest() {
   try { const r = p.startVoice(); if (r && r.catch) r.catch(function (e) { toast('打开语音失败：' + ((e && e.message) || e)); }); }
   catch (e) { toast('打开语音失败：' + ((e && e.message) || e)); }
 }
-function refreshShortcuts() {
-  const s1 = $('shortcut1'), s2 = $('shortcut2');
-  if (s1) s1.value = settings.shortcut1 || 'none';
-  if (s2) s2.value = settings.shortcut2 || 'none';
-  pushShortcuts();
-}
-function pushShortcuts() {
-  const p = nativeLingya(); if (!p || !p.setShortcuts) return;
-  try {
-    const r = p.setShortcuts({ shortcut1: settings.shortcut1 || 'none', shortcut2: settings.shortcut2 || 'none' });
-    if (r && r.catch) r.catch(function () { });
-  } catch (e) { }
-}
-function saveShortcuts() {
-  settings.shortcut1 = ($('shortcut1') && $('shortcut1').value) || 'none';
-  settings.shortcut2 = ($('shortcut2') && $('shortcut2').value) || 'none';
-  saveSettings(); pushShortcuts(); toast('自定义快捷已保存');
-}
 function handleVoiceCommand(data) {
   const text = String((data && data.text) || '').trim(); if (!text) { toast('没听清'); return; }
   if (sending) { pendingVoiceCommand = text; toast('芽芽还在忙，这条语音已排队', 2500); return; }
@@ -755,7 +737,7 @@ function renderSettings() {
   const sn = $('sName'); if (sn) sn.value = settings.name || '芽芽';
   const sm = $('sMaster'); if (sm) sm.value = settings.master || '主人';
   phoneStatus(); renderPhoneAudit(); refreshPhoneToolsBtn();
-  refreshPhoneRoundButtons(); refreshVoiceModeButtons(); pushVoiceMode(); refreshShortcuts();
+  refreshPhoneRoundButtons(); refreshVoiceModeButtons(); pushVoiceMode();
 }
 function savePersona() {
   settings.name = ($('sName').value || '').trim() || '芽芽';
@@ -773,7 +755,7 @@ function openSettings() { closeAll(); renderSettings(); $('setModal').classList.
 /* ---------------- 启动 ---------------- */
 function boot() {
   renderAll(); renderSyncState(); renderApiList(); renderSettings(); refreshPhoneToolsBtn();
-  refreshPhoneRoundButtons(); refreshVoiceModeButtons(); pushVoiceMode(); initVoiceListener(); refreshShortcuts();
+  refreshPhoneRoundButtons(); refreshVoiceModeButtons(); pushVoiceMode(); initVoiceListener();
   phoneStatus();
   const inp = $('input');
   if (inp) {
