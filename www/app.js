@@ -27,6 +27,7 @@ let tombstones = jget(SK.tombstones, []);
 let lastSync = parseInt(localStorage.getItem(SK.lastSync) || '0', 10) || 0;
 let currentId = convs.length ? convs[0].id : null;
 let sending = false, currentAbort = null, syncing = false, syncTimer = null, toastTimer = null;
+let overlayActive = false, overlayUserText = '';
 if (!appState.updatedAt) appState.updatedAt = Date.now();
 if (account && account.url) account.url = String(account.url).replace(/\/+$/, '');
 
@@ -110,20 +111,6 @@ function setPhoneRounds(n) {
 }
 function refreshPhoneRoundButtons() {
   [8, 16, 24].forEach(function (n) { const b = $('phoneRounds' + n); if (b) b.textContent = n + ' 轮' + (roundSetting() === n ? ' ✓' : ''); });
-}
-function voiceMode() { return settings.voiceMode === 'direct' ? 'direct' : 'edit'; }
-function setVoiceMode(m) {
-  settings.voiceMode = (m === 'direct') ? 'direct' : 'edit'; saveSettings(); refreshVoiceModeButtons(); pushVoiceMode();
-  toast('语音转文字后：' + (settings.voiceMode === 'direct' ? '直接发送' : '先编辑再发'));
-}
-function refreshVoiceModeButtons() {
-  const e = $('voiceEditBtn'), d = $('voiceDirectBtn');
-  if (e) e.textContent = '语音：先编辑再发' + (voiceMode() === 'edit' ? ' ✓' : '');
-  if (d) d.textContent = '语音：直接发送' + (voiceMode() === 'direct' ? ' ✓' : '');
-}
-function pushVoiceMode() {
-  const p = nativeLingya();
-  if (p && p.setVoiceMode) { try { const r = p.setVoiceMode({ mode: voiceMode() }); if (r && r.catch) r.catch(function () { }); } catch (e) { } }
 }
 function startVoiceTest() {
   const p = nativeLingya(); if (!p) { toast('手机端才可用'); return; }
@@ -228,6 +215,31 @@ function setSending(on) {
   if (sb) sb.style.display = on ? 'none' : 'flex';
   if (st) st.style.display = on ? 'flex' : 'none';
 }
+function overlayClear() {
+  const p = nativeLingya();
+  if (p && p.overlayChat) { try { const r = p.overlayChat({ text: '', busy: false }); if (r && r.catch) r.catch(function () { }); } catch (e) { } }
+}
+function overlayUpdate() {
+  if (!overlayActive) return;
+  const p = nativeLingya(); if (!p || !p.overlayChat) return;
+  const conv = current();
+  let body = overlayUserText ? ('你：' + overlayUserText) : '';
+  let last = null;
+  if (conv) {
+    for (let i = conv.messages.length - 1; i >= 0; i--) {
+      if (conv.messages[i].role === 'assistant') { last = conv.messages[i]; break; }
+    }
+  }
+  if (last) {
+    const content = last.content || '';
+    body += (body ? '\n\n' : '') + '芽芽：' + (content || (sending ? '思考中…' : ''));
+    if (last.toolTrace && last.toolTrace.length) body += '\n\n🔧 ' + last.toolTrace.slice(-4).join('\n🔧 ');
+  } else if (sending) {
+    body += (body ? '\n\n' : '') + '芽芽：思考中…';
+  }
+  if (!body) return;
+  try { const r = p.overlayChat({ text: body, busy: sending }); if (r && r.catch) r.catch(function () { }); } catch (e) { }
+}
 function stopReply() {
   if (moreRoundsResolve) answerMoreRounds(false);
   if (currentAbort) { try { currentAbort.abort(); } catch (e) { } }
@@ -245,6 +257,9 @@ async function sendText() {
   const inp = $('input'); const txt = String((inp && inp.value) || '').trim(); if (!txt) return;
   if (!apis.length) { toast('还没有 API，先去设置登录或填密钥', 4000); openSettings(); return; }
   const api = currentApi(); if (!api) { toast('先选一个默认 API'); openSettings(); return; }
+  const fromVoice = txt.indexOf('（语音）') === 0;
+  if (fromVoice) { overlayActive = true; overlayUserText = txt; }
+  else { overlayActive = false; overlayUserText = ''; overlayClear(); }
   inp.value = ''; autoGrow();
   let conv = current();
   if (!conv) {
@@ -254,7 +269,7 @@ async function sendText() {
   if (!conv.title || conv.title === '新对话') conv.title = txt.slice(0, 24);
   conv.messages.push({ role: 'user', content: txt });
   conv.updatedAt = Date.now();
-  saveConvs(); renderAll();
+  saveConvs(); renderAll(); overlayUpdate();
   await streamReply(api, conv);
   const last = conv.messages[conv.messages.length - 1];
   if (last && last.role === 'assistant' && last.content) maybeExtract(conv);
@@ -270,7 +285,7 @@ async function sendText() {
 async function streamReply(api, conv) {
   sending = true; currentAbort = new AbortController(); setSending(true);
   const asst = { role: 'assistant', content: '', toolTrace: [] };
-  conv.messages.push(asst); renderChat(); renderHeader();
+  conv.messages.push(asst); renderChat(); renderHeader(); overlayUpdate();
   const useTools = phoneToolsActive();
   const msgs = buildMessages(conv);
   let finalText = '';
@@ -355,19 +370,19 @@ async function streamReply(api, conv) {
         }
         msgs.push({ role: 'tool', tool_call_id: tc.id || ('call' + Date.now()), content: String(result || '') });
         if (asst.toolTrace.length < 10) asst.toolTrace.push((PHONE_TOOL_NAME[tc.function.name] || tc.function.name) + ' → ' + String(result || '').slice(0, 140));
-        renderChat();
+        renderChat(); overlayUpdate();
       }
       if (!executedAny) { finalText = roundText || '（检测到重复操作，已停止，保持当前界面）'; break; }
     }
     if (!finalText) finalText = asst.toolTrace.length ? '（手机操作到上限了）' : '（没有收到内容）';
     asst.content = finalText;
-    renderChat();
+    renderChat(); overlayUpdate();
   } catch (e) {
     if (e && e.name === 'AbortError') { if (!asst.content) asst.content = '（已停止）'; }
     else { asst.content += (asst.content ? '\n' : '') + '（出错了：' + ((e && e.message) || e) + '）'; toast('发送失败：' + ((e && e.message) || e), 5000); }
   } finally {
     sending = false; currentAbort = null; setSending(false);
-    conv.updatedAt = Date.now(); saveConvs(); renderChat(); renderHeader(); renderConversations(); syncSoon();
+    conv.updatedAt = Date.now(); saveConvs(); renderChat(); renderHeader(); renderConversations(); overlayUpdate(); syncSoon();
   }
 }
 
@@ -737,7 +752,7 @@ function renderSettings() {
   const sn = $('sName'); if (sn) sn.value = settings.name || '芽芽';
   const sm = $('sMaster'); if (sm) sm.value = settings.master || '主人';
   phoneStatus(); renderPhoneAudit(); refreshPhoneToolsBtn();
-  refreshPhoneRoundButtons(); refreshVoiceModeButtons(); pushVoiceMode();
+  refreshPhoneRoundButtons();
 }
 function savePersona() {
   settings.name = ($('sName').value || '').trim() || '芽芽';
@@ -755,7 +770,7 @@ function openSettings() { closeAll(); renderSettings(); $('setModal').classList.
 /* ---------------- 启动 ---------------- */
 function boot() {
   renderAll(); renderSyncState(); renderApiList(); renderSettings(); refreshPhoneToolsBtn();
-  refreshPhoneRoundButtons(); refreshVoiceModeButtons(); pushVoiceMode(); initVoiceListener();
+  refreshPhoneRoundButtons(); initVoiceListener();
   phoneStatus();
   const inp = $('input');
   if (inp) {
