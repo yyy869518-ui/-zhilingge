@@ -262,7 +262,7 @@ public class LingyaAccessibilityService extends AccessibilityService {
                     }
                     try {
                         final Bitmap image = copy;
-                        final TextRecognizer rec = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build());
+                        final TextRecognizer rec = TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build());
                         rec.process(InputImage.fromBitmap(image, 0))
                             .addOnSuccessListener(new com.google.android.gms.tasks.OnSuccessListener<com.google.mlkit.vision.text.Text>() {
                                 @Override public void onSuccess(com.google.mlkit.vision.text.Text text) {
